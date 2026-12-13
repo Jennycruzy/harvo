@@ -33,16 +33,16 @@ check_ident() {
 
 scan_text() { # $1 = label, stdin = text
   local t; t="$(cat)"
-  if printf '%s' "$t" | grep -Eiq "$BANNED_WORDS"; then bad "$1: banned word: $(printf '%s' "$t" | grep -Eio "$BANNED_WORDS" | sort -u | tr '\n' ' ')"; fi
-  if printf '%s' "$t" | grep -Eq "$BANNED_LABELS"; then bad "$1: internal label"; fi
-  if printf '%s' "$t" | grep -Eiq "$BANNED_ATTR"; then bad "$1: attribution text"; fi
-  if printf '%s' "$t" | grep -Eiq "$BANNED_NAMES"; then bad "$1: private name or path"; fi
+  if grep -Eiq "$BANNED_WORDS" <<<"$t"; then bad "$1: banned word: $(grep -Eio "$BANNED_WORDS" <<<"$t" | sort -u | tr '\n' ' ')"; fi
+  if grep -Eq "$BANNED_LABELS" <<<"$t"; then bad "$1: internal label"; fi
+  if grep -Eiq "$BANNED_ATTR" <<<"$t"; then bad "$1: attribution text"; fi
+  if grep -Eiq "$BANNED_NAMES" <<<"$t"; then bad "$1: private name or path"; fi
 }
 
 scan_secrets() { # stdin = text
   local t p; t="$(cat)"
   while read -r p; do
-    [ -n "$p" ] && printf '%s' "$t" | grep -Fq -- "$p" && bad "key value prefix found in content"
+    [ -n "$p" ] && grep -Fq -- "$p" <<<"$t" && bad "key value prefix found in content"
   done < <(secret_prefixes)
 }
 
@@ -55,14 +55,14 @@ case "$mode" in
       case "$b" in .env|.env.*) [ "$b" = ".env.example" ] || bad "env file staged: $f" ;; esac
     done < <(git diff --cached --name-only --diff-filter=ACMR)
     diff="$(git diff --cached -U0 --diff-filter=ACMR -- . ':!scripts/check-repo.sh' ':!package-lock.json' ':!app/package-lock.json' | grep -E '^\+[^+]' || true)"
-    printf '%s' "$diff" | scan_text "staged changes"
-    git diff --cached -U0 | grep -E '^\+[^+]' | scan_secrets
+    scan_text "staged changes" <<<"$diff"
+    scan_secrets < <(git diff --cached -U0 | grep -E '^\+[^+]')
     ;;
   commit-msg)
     check_ident
     msg="$(grep -v '^#' "${2:?message file}")"
-    printf '%s' "$msg" | scan_text "commit message"
-    printf '%s' "$msg" | scan_secrets
+    scan_text "commit message" <<<"$msg"
+    scan_secrets <<<"$msg"
     ;;
   all)
     # whole tree and history
@@ -73,7 +73,7 @@ case "$mode" in
     git log --format='%an <%ae>|%cn <%ce>' | while IFS='|' read -r a c; do
       [ "$a" = "$EXPECT_AUTHOR" ] && [ "$c" = "$EXPECT_AUTHOR" ] || { echo "check-repo: wrong identity in history: $a | $c" >&2; exit 1; }
     done || fail=1
-    git log --format='%B' | scan_text "history"
+    scan_text "history" < <(git log --format='%B')
     for d in .next app/.next dist; do
       [ -d "$d" ] && grep -rIl -F -f <(secret_prefixes) "$d" >/dev/null 2>&1 && bad "key value prefix in $d"
     done
