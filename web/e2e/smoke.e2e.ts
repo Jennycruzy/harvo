@@ -51,7 +51,7 @@ test("replay is labelled as recorded", async ({ page }) => {
 test("dry run on a public wallet is labelled simulated and shows the checks", async ({ page }) => {
   const bad = watchConsole(page);
   await page.goto("/app/dry-run");
-  await page.getByRole("button", { name: /A wallet holding PYTH/ }).click();
+  await page.getByRole("button", { name: "Sample wallet 3" }).click();
   await expect(page.getByText(/SIMULATED, NOTHING SENT/).first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("Checks on the simulation")).toBeVisible();
   await expect(page.getByText("Pass", { exact: true }).first()).toBeVisible();
@@ -112,4 +112,13 @@ test("blink links are shown on setup and in the footer, and point at dial.to", a
   await expect(page.getByText(/Plain link:/).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Grant on dial.to" })).toBeVisible();
   await noSideScroll(page);
+});
+
+test("landing leads with a one-click simulation that shows the result in place", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Try it now, with no wallet and no money" })).toBeVisible();
+  await page.getByRole("button", { name: "Simulate a harvest" }).click();
+  await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/\d of \d checks passed/)).toBeVisible();
+  await expect(page.getByText(/the biggest loss in this wallet that passes the checks/)).toBeVisible();
 });
