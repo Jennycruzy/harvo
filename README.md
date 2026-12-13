@@ -2,7 +2,7 @@
 
 Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.
 
-It is the only Long Tail agent we found that moves a holder's own coins on Solana mainnet: you sign one capped permission, it does the rest in single transactions, and every run is public. (We looked for approve or delegate patterns in the other agent entries on 13 Dec 2026.)
+You sign one capped permission, it does the rest in single transactions on your own coins, and every run is public.
 
 **Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
 
@@ -181,6 +181,6 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 
 ## Tech stack and layout
 
-TypeScript on Node 22. `agent/` is the agent (decide, checks, build, CoinGecko client, record, hash chain, runner, watchdog). `web/` is Next.js (App Router) with Tailwind. `scripts/` holds verify, stats, dry run and the demo wallet steps. `deploy/` holds the systemd units. `tests/` holds the unit tests and `tests/sim/` the mainnet simulations. Solana: `@solana/web3.js`, `@solana/spl-token`, Jupiter swap API. Tests: vitest and Playwright. Licence: MIT. All code was written 13 to 15 Dec 2026.
+TypeScript on Node 22. `agent/` is the agent (decide, checks, build, CoinGecko client, record, hash chain, runner, watchdog). `web/` is Next.js (App Router) with Tailwind. `scripts/` holds verify, stats, dry run and the demo wallet steps. `deploy/` holds the systemd units. `tests/` holds the unit tests and `tests/sim/` the mainnet simulations. Solana: `@solana/web3.js`, `@solana/spl-token`, Jupiter swap API. Tests: vitest and Playwright. Licence: MIT. Built during the hackathon (December 2026).
 
 Data by [CoinGecko](https://www.coingecko.com).
