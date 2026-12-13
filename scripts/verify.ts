@@ -1,5 +1,5 @@
 // Recomputes every run hash and checks the on-chain memo of each run.
-// Usage: npm run verify [-- --dir <folder>]   (default: reads the public data branch)
+// Usage: npm run verify [-- --dir <folder>]   (default: reads the data branch of Jennycruzy/harvo-record)
 import { Connection } from "@solana/web3.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +11,7 @@ const argv = process.argv.slice(2);
 const flag = (n: string) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
 
 async function download(): Promise<string> {
-  const repo = process.env.DATA_REPO;
-  if (!repo) throw new Error("Pass --dir <folder> or set DATA_REPO (owner/name) to read the public data branch");
+  const repo = process.env.DATA_REPO || "Jennycruzy/harvo-record";
   const branch = process.env.DATA_BRANCH ?? "data";
   const headers: Record<string, string> = process.env.GH_READ_TOKEN ? { authorization: `Bearer ${process.env.GH_READ_TOKEN}` } : {};
   const base = `https://raw.githubusercontent.com/${repo}/${branch}`;

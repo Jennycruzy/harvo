@@ -4,7 +4,7 @@ Harvo is an AI agent that books your crypto losses for tax while you sleep, and 
 
 It is the only Long Tail agent we found that moves a holder's own coins on Solana mainnet: you sign one capped permission, it does the rest in single transactions, and every run is public. (We looked for approve or delegate patterns in the other agent entries on 13 Dec 2026.)
 
-**Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the record is the `data` branch of this repository · try any wallet with `npm run dry-run`.
+**Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
 
 ![Landing page with the latest real run](docs/landing.png)
 
@@ -32,7 +32,7 @@ How many people is that? In two samples of wallets that swapped through Jupiter 
 git clone https://github.com/Jennycruzy/harvo.git && cd harvo
 npm ci
 npm test            # unit tests, no keys needed
-DATA_REPO=Jennycruzy/harvo npm run verify   # recomputes every run hash and reads each receipt on chain
+DATA_REPO=Jennycruzy/harvo-record npm run verify   # recomputes every run hash and reads each receipt on chain
 ```
 
 4. `npm run dry-run -- <wallet address>` prints the same simulation in your terminal. With `CG_API_KEY` and `SOLANA_RPC_URL` set it calls CoinGecko and Solana directly. Otherwise set `HARVO_URL` to a running copy of the app and it asks that. (Wallet profit and loss is an Analyst-plan endpoint, so a free CoinGecko key will not work for the direct mode.)
@@ -41,7 +41,7 @@ Expected output of `npm run verify`:
 
 ```
 hash chain: every run links to the one before it and every hash matches
-on-chain receipts: every run's memo carries its hash
+on-chain receipts: every run is anchored (by its own memo, or by a repair memo from a later run)
 ```
 
 ![A dry run on a public wallet](docs/dry-run.png)
@@ -127,7 +127,7 @@ From `npm run stats`, on 13 Dec 2026 (18:00 UTC), read from the published run fi
 | Missed slots | 0 |
 | Loss booked | $0.00 |
 
-The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch>` for the current ones.
+The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch of Jennycruzy/harvo-record>` for the current ones.
 
 ## Run it yourself
 
@@ -144,7 +144,7 @@ npm run lint             # type checks for the agent and the app
 The agent (on the machine that holds its key):
 
 ```bash
-HARVO_ENV=.env DATA_DIR=<clone of the data branch> npm run agent:run          # simulates only
+HARVO_ENV=.env DATA_DIR=<clone of the data branch of Jennycruzy/harvo-record> npm run agent:run          # simulates only
 HARVO_LIVE=1 HARVO_ENV=.env DATA_DIR=<clone> npm run agent:run                # live: needs AGENT_KEYPAIR_PATH
 sudo deploy/install.sh <app dir> <env file> <user> --start                    # timers: run, watchdog, health
 ```
@@ -156,7 +156,7 @@ The app:
 ```bash
 cd web
 npx next build
-DATA_DIR=<clone of the data branch> CG_API_KEY=... SOLANA_RPC_URL=... npx next start -H 127.0.0.1 -p 3100
+DATA_DIR=<clone of the data branch of Jennycruzy/harvo-record> CG_API_KEY=... SOLANA_RPC_URL=... npx next start -H 127.0.0.1 -p 3100
 npx playwright test      # uses Chrome; needs the app running on port 3100
 ```
 
