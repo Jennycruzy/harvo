@@ -1,8 +1,9 @@
 import "server-only";
-import { createApproveCheckedInstruction, createRevokeInstruction } from "@solana/spl-token";
+import { createApproveCheckedInstruction, createAssociatedTokenAccountIdempotentInstruction, createRevokeInstruction, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction, type Connection } from "@solana/web3.js";
 import { ata, tokenProgramFor } from "@agent/build";
-import { AGENT_ADDRESS, MEMO_PROGRAM } from "@agent/constants";
+import { AGENT_ADDRESS, MEMO_PROGRAM, USDC_MINT } from "@agent/constants";
+import { cgClient } from "./clients";
 import { settingsHash } from "@agent/hash";
 import { grantMemo, revokeMemo } from "@agent/owners";
 import { readTokenAccount } from "@agent/onchain";
@@ -62,6 +63,19 @@ export async function buildGrant(c: Connection, r: GrantRequest): Promise<Built>
     settings.coins.push({ mint: k.mint, symbol: k.symbol, decimals, ata: account.toBase58(), budget: budget.toString(), pack: k.pack ?? "same", twinMint: k.twinMint, twinDecimals: k.twinDecimals });
     ixs.push(createApproveCheckedInstruction(account, mint, agent, owner, budget, decimals, [], program));
     maxMoves.push({ symbol: k.symbol, units: Number(budget) / 10 ** decimals });
+  }
+  // The 31-day pack sells into USDC now and buys back later, so it also needs a capped USDC permission.
+  const waiting = settings.coins.filter((k) => k.pack === "wait31");
+  if (waiting.length) {
+    const prices = (await cgClient().tokenPrices(waiting.map((k) => k.mint))).json.data.attributes.token_prices;
+    let usd = 0;
+    for (const k of waiting) usd += (Number(k.budget) / 10 ** k.decimals) * Number(prices[k.mint] ?? 0);
+    if (!(usd > 0)) throw new Error("Could not price these coins right now.");
+    const usdc = new PublicKey(USDC_MINT);
+    const usdcAta = ata(usdc, owner, TOKEN_PROGRAM_ID);
+    ixs.unshift(createAssociatedTokenAccountIdempotentInstruction(owner, usdcAta, owner, usdc, TOKEN_PROGRAM_ID));
+    ixs.push(createApproveCheckedInstruction(usdcAta, usdc, agent, owner, BigInt(Math.ceil(usd * 1.1 * 1e6)), 6, [], TOKEN_PROGRAM_ID));
+    maxMoves.push({ symbol: "USDC", units: Math.ceil(usd * 1.1 * 100) / 100 });
   }
   const hash = settingsHash(settings);
   ixs.push(memoIx(owner, grantMemo(hash)));

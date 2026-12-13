@@ -21,6 +21,9 @@ export const utcStamp = (iso: string): string => {
 export type ChipKind = "green" | "grey" | "red" | "amber";
 
 export function chipFor(code: string): { kind: ChipKind; label: string } {
+  if (code === "REBOUGHT") return { kind: "green", label: "Bought back" };
+  if (code === "REBUY_SCHEDULED") return { kind: "grey", label: "Buy back scheduled" };
+  if (code === "REBUY_BLOCKED") return { kind: "amber", label: "Buy back blocked" };
   if (code === "HARVESTED") return { kind: "green", label: "Harvested" };
   if (code === "WOULD_HARVEST") return { kind: "amber", label: "Simulated" };
   if (code === "PENDING" || code === "MISSED") return { kind: "amber", label: code === "MISSED" ? "Missed slot" : "Pending" };

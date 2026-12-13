@@ -25,6 +25,7 @@ function Inner() {
   const [maxCost, setMaxCost] = useState(1);
   const [multiple, setMultiple] = useState(1);
   const [country, setCountry] = useState<Country>("US");
+  const [nonUsPack, setNonUsPack] = useState<"wait31" | "twin">("wait31");
   const [twinFor, setTwinFor] = useState<Record<string, Twin | null>>({});
   const [twinList, setTwinList] = useState<Record<string, Twin[]>>({});
   const [done, setDone] = useState<{ signature: string; stored: boolean | string } | null>(null);
@@ -34,13 +35,13 @@ function Inner() {
 
   useEffect(() => {
     for (const r of chosen) {
-      if (country !== "US" && !twinList[r.mint]) {
+      if (country !== "US" && nonUsPack === "twin" && !twinList[r.mint]) {
         fetch(`/api/twins?mint=${r.mint}`).then((x) => x.json()).then((j) => setTwinList((t) => ({ ...t, [r.mint]: j.twins ?? [] }))).catch(() => setTwinList((t) => ({ ...t, [r.mint]: [] })));
       }
     }
-  }, [chosen, country, twinList]);
+  }, [chosen, country, nonUsPack, twinList]);
 
-  const needsTwin = country !== "US";
+  const needsTwin = country !== "US" && nonUsPack === "twin";
   const ready = chosen.length > 0 && canSign && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
 
   async function grant() {
@@ -49,7 +50,7 @@ function Inner() {
         owner: publicKey!.toBase58(),
         coins: chosen.map((r) => ({
           mint: r.mint, symbol: r.symbol, multiple,
-          pack: needsTwin ? "twin" : "same",
+          pack: country === "US" ? "same" : nonUsPack,
           twinMint: needsTwin ? twinFor[r.mint]!.mint : undefined,
           twinDecimals: needsTwin ? twinFor[r.mint]!.decimals : undefined,
         })),
@@ -125,12 +126,19 @@ function Inner() {
                 <label htmlFor="ct" className="font-semibold">Tax country</label>
                 <select id="ct" value={country} onChange={(e) => setCountry(e.target.value as Country)}>
                   <option value="US">United States: sell and buy the same coin back</option>
-                  <option value="UK">United Kingdom: buy back a similar coin</option>
-                  <option value="CA">Canada: buy back a similar coin</option>
-                  <option value="AU">Australia: buy back a similar coin</option>
-                  <option value="OTHER">Other: buy back a similar coin</option>
+                  <option value="UK">United Kingdom: buy back after 31 days</option>
+                  <option value="CA">Canada: buy back after 31 days</option>
+                  <option value="AU">Australia: buy back after 31 days</option>
+                  <option value="OTHER">Other: buy back after 31 days</option>
                 </select>
                 <p className="mt-1 text-sm text-muted">Your choice. Not tax advice. It only picks the default.</p>
+                {country !== "US" ? (
+                  <fieldset className="mt-3">
+                    <legend className="font-semibold">What to do after selling</legend>
+                    <label className="mt-1 flex items-center gap-2"><input type="radio" name="pk" checked={nonUsPack === "wait31"} onChange={() => setNonUsPack("wait31")} /> Sell into USDC now, and the agent buys the coin back after 31 days. This needs a second, USDC permission in the same signature.</label>
+                    <label className="mt-1 flex items-center gap-2"><input type="radio" name="pk" checked={nonUsPack === "twin"} onChange={() => setNonUsPack("twin")} /> Buy a similar coin right away in the same transaction. It carries different risk.</label>
+                  </fieldset>
+                ) : null}
               </div>
             </div>
           </section>
@@ -141,6 +149,7 @@ function Inner() {
               <>
                 <p className="mt-2">You sign one permission. It lets the agent move at most:</p>
                 <ul className="num mt-2 text-xl font-bold">{chosen.map((r) => <li key={r.mint}>{units(r.units * multiple)} {r.symbol}</li>)}</ul>
+                {country !== "US" && nonUsPack === "wait31" ? <p className="mt-2 text-muted">Plus a permission on your USDC, about the value of what is sold with a small margin. The agent uses it only for the buy back 31 days after each sale.</p> : null}
                 <p className="mt-3 text-muted">The agent can use it only to sell and buy back in one transaction that it simulates and checks first. It pays the fees. You can revoke it in one tap at any time. Selling uses up the budget, and buying back does not restore it, so you may need to top up.</p>
               </>
             )}
