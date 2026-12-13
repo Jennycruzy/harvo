@@ -76,10 +76,10 @@ export function PortfolioView() {
         >
           <label className="sr-only" htmlFor="addr">Wallet address</label>
           <input id="addr" type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or paste any address to look (read only)" className="min-w-[200px] flex-1" />
-          <button className="btn btn-quiet" type="submit">Look</button>
+          <button className="btn btn-quiet" type="submit" disabled={loading}>{loading ? "Looking…" : "Look"}</button>
         </form>
       </div>
-      {loading ? <p className="mt-6 text-muted" role="status">Reading the wallet from CoinGecko…</p> : null}
+      {loading ? <p className="mt-6 text-muted" role="status">Reading the wallet from CoinGecko and checking each coin below cost. This can take up to 15 seconds.</p> : null}
       {error ? <p className="mt-6 font-semibold text-[var(--red)]" role="alert">{error}</p> : null}
       {data ? (
         <section className="mt-8" aria-live="polite">

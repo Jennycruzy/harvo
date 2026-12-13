@@ -62,8 +62,8 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
     .filter((x) => x.cost != null && x.lossUsd > 0 && Number(x.b.value_usd) >= 0.5)
     .sort((a, b) => b.lossUsd - a.lossUsd);
 
-  const rows: PortfolioRow[] = [];
-  for (const x of candidates.slice(0, maxRows)) {
+  // Each coin's checks are independent, so run them side by side instead of one after the other.
+  const rows: PortfolioRow[] = await Promise.all(candidates.slice(0, maxRows).map(async (x): Promise<PortfolioRow> => {
     let eligible = false;
     let reason: string | null = null;
     let note: string | null = null;
@@ -83,7 +83,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       reason = "Could not check this coin right now.";
     }
     const mint = new PublicKey(x.b.address);
-    rows.push({
+    return {
       mint: x.b.address,
       symbol: x.b.symbol,
       name: x.b.name,
@@ -101,8 +101,9 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       reason,
       note,
       poolReserveUsd: reserve,
-    });
-  }
+    };
+  }));
+
   return {
     wallet: wallet.toBase58(),
     rows,

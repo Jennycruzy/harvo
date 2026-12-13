@@ -85,7 +85,7 @@ function Inner() {
   return (
     <div className="space-y-8">
       {!publicKey ? <div className="card"><p className="mb-3">You are looking at {short(address)} read only. Connect that wallet to sign.</p><WalletButton /></div> : null}
-      {loading ? <p className="text-muted" role="status">Reading your coins from CoinGecko…</p> : null}
+      {loading ? <p className="text-muted" role="status">Reading your coins from CoinGecko and checking each one. This can take up to 15 seconds.</p> : null}
       {loadErr ? <p className="font-semibold text-[var(--red)]" role="alert">{loadErr}</p> : null}
 
       {data ? (
