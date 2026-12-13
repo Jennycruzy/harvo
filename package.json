@@ -12,7 +12,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check-repo": "bash scripts/check-repo.sh all",
-    "test:sim": "vitest run --config vitest.sim.config.ts"
+    "test:sim": "vitest run --config vitest.sim.config.ts",
+    "agent:run": "tsx agent/cli.ts run",
+    "agent:watchdog": "tsx agent/cli.ts watchdog",
+    "agent:health": "tsx agent/cli.ts health",
+    "verify": "tsx scripts/verify.ts",
+    "stats": "tsx scripts/stats.ts"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.15",
