@@ -1,0 +1,17 @@
+{
+  "runs": [
+    {
+      "n": 1,
+      "file": "runs/2026-12-13/1653.json",
+      "slot": "2026-12-13T16:53:57.423Z",
+      "hash": "e94dee7cf1f085449497f68243d452661869ac3fde5c5b1cc88f35a95f77aea0",
+      "memoSig": "2exuDukP48Xo7UkdQJgPsb5ihF5zMrBo31swd3KthNutnugS2arjXKEkJFb9ujfs38cF7695e6tQgJSDsqXPSYag",
+      "harvested": 1,
+      "lossUsd": 0,
+      "missed": false,
+      "codes": {
+        "HARVESTED": 1
+      }
+    }
+  ]
+}

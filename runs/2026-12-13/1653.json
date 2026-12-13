@@ -1,0 +1,144 @@
+{
+  "slot": "2026-12-13T16:53:57.423Z",
+  "version": "manual",
+  "mode": "live",
+  "durationMs": 0,
+  "alerts": [
+    "test harvest, no loss booked"
+  ],
+  "owners": [
+    {
+      "owner": "BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK",
+      "settingsHash": "81f3af34c70b60d487f75cebf1e8ea2cbb9d42159464eceb2c111b6287e952c3",
+      "coins": [
+        {
+          "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+          "symbol": "WIF",
+          "code": "HARVESTED",
+          "sentence": "Test harvest, no loss booked. Sold the coin at a loss and bought it back in one transaction.",
+          "cg": [
+            {
+              "endpoint": "/onchain/simple/networks/solana/token_price/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+              "sha256": "ba9243ab3c19856b8b685a5a0ede5caad663fdac9ebbd67270187e69fc00a932",
+              "fields": {
+                "prices": {
+                  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "0.112936509590529469488388090898272397083726864"
+                }
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools",
+              "sha256": "c47bbd6305fdf4cc7aaa134c714e2079eb72afd84013ae9d6cbcd9f8c7388e78",
+              "fields": {
+                "top": {
+                  "address": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+                  "dex": "raydium",
+                  "reserveUsd": 3220372.9006
+                }
+              }
+            },
+            {
+              "endpoint": "/simple/price",
+              "sha256": "a1357f678cc821352ff82d636090488e76cc4c62965c54680a11486c43123b9f",
+              "fields": {
+                "solUsd": 57.4
+              }
+            },
+            {
+              "endpoint": "/onchain/wallets/BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK/pnl",
+              "sha256": "bb67db64e98a535b316d999e9dda22b6d96475d7bacda19a438c609040a03b1e",
+              "fields": {
+                "tokens": 0
+              }
+            }
+          ],
+          "numbers": {
+            "amountRaw": "4427266",
+            "priceUsd": 0.11293650959052946,
+            "lossUsd": 0,
+            "note": "test harvest, no loss booked"
+          },
+          "quote": {
+            "leg1": {
+              "in": "4427266",
+              "out": "8699331",
+              "venues": [
+                "Whirlpool"
+              ]
+            },
+            "leg2": {
+              "in": "8699331",
+              "out": "4418468",
+              "venues": [
+                "Raydium"
+              ]
+            },
+            "impliedPriceUsd": 0.112788,
+            "cgPriceUsd": 0.11293650959052946,
+            "gapPct": 0.131674,
+            "costPct": 0.198723,
+            "sameVenue": false
+          },
+          "checks": [
+            {
+              "name": "simulation",
+              "pass": true,
+              "detail": "no error"
+            },
+            {
+              "name": "return",
+              "pass": true,
+              "detail": "owner balance 9298890 -> 9290092, needs at least 9254617"
+            },
+            {
+              "name": "owner_sol",
+              "pass": true,
+              "detail": "owner SOL 7657642 -> 7657642 lamports"
+            },
+            {
+              "name": "agent_clean",
+              "pass": true,
+              "detail": "agent wSOL 0, agent coin account closed"
+            },
+            {
+              "name": "owner_outflow",
+              "pass": true,
+              "detail": "transfers from owner accounts: 1, approves: 0, owner signs: false, other token instructions: 0"
+            },
+            {
+              "name": "no_other_debit",
+              "pass": true,
+              "detail": "no other account debited, only expected programs"
+            },
+            {
+              "name": "agent_cost",
+              "pass": true,
+              "detail": "agent paid 759475 lamports, limit 2000000"
+            }
+          ],
+          "sim": {
+            "err": null,
+            "unitsConsumed": 103842,
+            "bytes": 809,
+            "logsTail": [
+              "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+              "Program MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr invoke [1]",
+              "Program log: Signed by Dq5ZA5gC12ZCsgkw7xm1SDkAoyM9jYi3tpq1sbrtmZmm",
+              "Program log: Memo (len 17): \"harvo harvest WIF\"",
+              "Program MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr consumed 21114 of 317272 compute units",
+              "Program MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr success"
+            ]
+          },
+          "tx": {
+            "signature": "51zbaQyHhvRdfYNXy7XUeLLdQ44C4NpYsejyQvV7NiyZsWFX5F1KF7c5TSPJJL9cDLAzmS6FKBLjBd5rBF9Wvtz",
+            "status": "CONFIRMED"
+          }
+        }
+      ]
+    }
+  ],
+  "n": 1,
+  "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "hash": "e94dee7cf1f085449497f68243d452661869ac3fde5c5b1cc88f35a95f77aea0",
+  "memoSig": "2exuDukP48Xo7UkdQJgPsb5ihF5zMrBo31swd3KthNutnugS2arjXKEkJFb9ujfs38cF7695e6tQgJSDsqXPSYag"
+}
