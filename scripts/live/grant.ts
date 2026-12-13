@@ -8,7 +8,7 @@ import { ata, tokenProgramFor } from "../../agent/build.js";
 import { AGENT_ADDRESS, MEMO_PROGRAM } from "../../agent/constants.js";
 import { need } from "../../agent/env.js";
 import { settingsHash } from "../../agent/hash.js";
-import { grantMemo } from "../../agent/owners.js";
+import { encodeGrantMemo } from "../../agent/grants.js";
 import { readTokenAccount } from "../../agent/onchain.js";
 import type { Settings } from "../../agent/types.js";
 import { ownerKey, parseFlags, setup, simulateThenMaybeSend } from "./common.js";
@@ -42,7 +42,7 @@ for (const [symbol, mintStr] of pairs) {
   ixs.push(createApproveCheckedInstruction(account, mint, new PublicKey(AGENT_ADDRESS), owner.publicKey, budget, decimals, [], program));
 }
 const hash = settingsHash(settings);
-ixs.push(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: owner.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(grantMemo(hash)) }));
+ixs.push(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: owner.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(encodeGrantMemo(settings)) }));
 const { blockhash } = await c.getLatestBlockhash("confirmed");
 const tx = new VersionedTransaction(new TransactionMessage({ payerKey: owner.publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
 console.log(`permission: ${settings.coins.map((x) => `${x.symbol} up to ${Number(x.budget) / 10 ** x.decimals}`).join(", ")}; settings hash ${hash}`);

@@ -283,3 +283,11 @@ describe("daily note", () => {
     expect(verifyChain(root)).toEqual([]);
   });
 });
+
+describe("grant scan", () => {
+  it("a failing scan is reported in the run and does not stop it", async () => {
+    const f = await runSlot(opts({ scan: async () => { throw new Error("rpc down"); } }, fakeFetch(0.95, 1)));
+    expect(f.alerts?.[0]).toMatch(/grant scan failed/);
+    expect(f.owners[0]!.coins[0]!.code).toBe("NOTHING_TO_DO");
+  });
+});

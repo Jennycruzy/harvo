@@ -5,7 +5,8 @@ import { ata, tokenProgramFor } from "@agent/build";
 import { AGENT_ADDRESS, MEMO_PROGRAM, USDC_MINT } from "@agent/constants";
 import { cgClient } from "./clients";
 import { settingsHash } from "@agent/hash";
-import { grantMemo, revokeMemo } from "@agent/owners";
+import { encodeGrantMemo } from "@agent/grants";
+import { revokeMemo } from "@agent/owners";
 import { readTokenAccount } from "@agent/onchain";
 import type { CoinSetting, Settings } from "@agent/types";
 
@@ -78,7 +79,7 @@ export async function buildGrant(c: Connection, r: GrantRequest): Promise<Built>
     maxMoves.push({ symbol: "USDC", units: Math.ceil(usd * 1.1 * 100) / 100 });
   }
   const hash = settingsHash(settings);
-  ixs.push(memoIx(owner, grantMemo(hash)));
+  ixs.push(memoIx(owner, encodeGrantMemo(settings)));
   return { transaction: await pack(c, owner, ixs), settings, hash, maxMoves };
 }
 

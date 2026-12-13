@@ -28,7 +28,6 @@ export async function POST(req: Request) {
       type: "transaction",
       transaction: built.transaction,
       message: `Permission for ${built.maxMoves.map((m) => `up to ${m.units} ${m.symbol}`).join(", ")}`,
-      links: { next: { type: "post", href: `/api/actions/grant/confirm?${u.searchParams.toString()}` } },
     });
   } catch (e) {
     return actionError(planError(e) ?? "Could not build the permission right now.", planError(e) ? 400 : 502);

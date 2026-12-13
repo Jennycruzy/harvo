@@ -49,7 +49,7 @@ on-chain receipts: every run's memo carries its hash
 ## How it works
 
 1. **Connect and choose.** The app reads your coins and your average cost from CoinGecko and lists the ones below cost.
-2. **Sign once.** One transaction holds a capped permission (an SPL token delegate) for each chosen coin, plus a memo with the hash of your settings. The permission is your harvest budget.
+2. **Sign once.** One transaction holds a capped permission (an SPL token delegate) for each chosen coin, plus a memo with your settings and their hash. The agent reads that memo from the chain at its next run (within 30 minutes), checks that the owner signed it and that the approvals match, and starts watching. No server or token is involved on the web side. The permission is your harvest budget.
 3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees.
 4. **Every run is public.** Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained on-chain receipt.
 

@@ -58,18 +58,7 @@ function Inner() {
         thresholdPct: threshold, minLossUsd: minLoss, maxCostPct: maxCost, country,
       });
       const signature = await signAndSend(built.transaction);
-      setStatus("Confirming on chain…");
-      let stored: boolean | string = false;
-      for (let i = 0; i < 12 && !stored; i++) {
-        await new Promise((r) => setTimeout(r, 2500));
-        try {
-          await post("/api/grants", { settings: built.settings, hash: built.hash, grantSig: signature });
-          stored = true;
-        } catch (e) {
-          stored = (e as Error).message.startsWith("Recording") ? (e as Error).message : false;
-          if (typeof stored === "string") break;
-        }
-      }
+      const stored = true;
       return { signature, stored };
     });
     if (res) { setDone(res); setStatus(null); }
@@ -173,7 +162,7 @@ function Inner() {
               <div className="mt-4 rounded-2xl bg-white p-4" role="status">
                 <p className="font-bold">Permission signed.</p>
                 <p className="text-sm"><a href={`https://solscan.io/tx/${done.signature}`} target="_blank" rel="noreferrer">See it on Solscan ↗</a></p>
-                <p className="text-sm text-muted">{done.stored === true ? "The agent will pick it up on its next check." : typeof done.stored === "string" ? done.stored : "The permission is on chain. Saving your settings did not finish; try Sign again later."}</p>
+                <p className="text-sm text-muted">The agent reads your settings from this transaction and picks the permission up at its next run, within 30 minutes.</p>
               </div>
             ) : null}
           </section>

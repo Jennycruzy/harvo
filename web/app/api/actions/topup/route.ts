@@ -26,7 +26,6 @@ export async function POST(req: Request) {
       type: "transaction",
       transaction: built.transaction,
       message: `New budget: ${built.maxMoves.map((m) => `${m.units} ${m.symbol}`).join(", ")}`,
-      links: { next: { type: "post", href: `/api/actions/grant/confirm?${u.searchParams.toString()}` } },
     });
   } catch (e) {
     return actionError(planError(e) ?? "Could not build the top up right now.", planError(e) ? 400 : 502);

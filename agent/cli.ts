@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CgClient } from "./cg.js";
 import { loadEnvFile, need } from "./env.js";
+import { scanGrants } from "./grants.js";
 import { health } from "./health.js";
 import { publishRuns } from "./publish.js";
 import { connection, loadKeypair } from "./rpc.js";
@@ -46,6 +47,7 @@ async function main() {
       connection: c,
       cg: new CgClient(need("CG_API_KEY")),
       agent,
+      scan: () => scanGrants(c, dataDir),
       version: version(),
       priorityMicroLamports: Number(process.env.PRIORITY_FEE_CAP ?? 50_000),
       writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY && process.env.NOTE_MODEL ? { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.NOTE_MODEL } : undefined),

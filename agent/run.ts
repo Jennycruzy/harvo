@@ -6,6 +6,7 @@ import { screen, sentenceFor, utcDate, type CgInputs } from "./decide.js";
 import { ata } from "./build.js";
 import { prepareHarvest, prepareRebuy, type HarvestAttempt } from "./harvest.js";
 import { readTokenAccount } from "./onchain.js";
+import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
 import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
@@ -29,6 +30,8 @@ export interface RunOptions {
   agentAddress?: string;
   streamPrice?: (mint: string) => Promise<{ priceUsd: number } | null>;
   /** Turns the numbered facts of the last 24 hours into the daily note. */
+  /** Reads new grants from the chain into owners/. */
+  scan?: () => Promise<ScanResult>;
   writeNote?: (facts: ReturnType<typeof buildFacts>) => Promise<Note>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
@@ -86,6 +89,14 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   const alerts: string[] = [];
   const owners: OwnerRecord[] = [];
   let ownerFiles: OwnerFile[] = [];
+  if (o.scan) {
+    try {
+      const r = await o.scan();
+      if (r.found.length) alerts.push(`new permission read from the chain for ${r.found.length} wallet(s)`);
+    } catch (e) {
+      alerts.push(`grant scan failed: ${(e as Error).message.slice(0, 120)}`);
+    }
+  }
   try {
     ownerFiles = loadOwners(o.ownersDir);
   } catch (e) {

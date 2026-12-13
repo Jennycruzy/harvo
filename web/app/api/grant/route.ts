@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     new PublicKey(body.owner);
     return json(await buildGrant(rpc(), body));
   } catch (e) {
-    if ((e as Error).message && /^(Pick|Threshold|Minimum|Cost|Budget|You hold)/.test((e as Error).message)) return json({ error: (e as Error).message }, 400);
+    if ((e as Error).message && /^(Pick|Threshold|Minimum|Cost|Budget|You hold|Too many|Could not price)/.test((e as Error).message)) return json({ error: (e as Error).message }, 400);
     return fail(e);
   }
 }

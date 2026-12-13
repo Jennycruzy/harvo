@@ -28,7 +28,7 @@ test("grant action builds a transaction that simulates cleanly and names the cap
   expect(r.status()).toBe(200);
   const j = await r.json();
   expect(j.message).toMatch(/up to [\d.]+ WIF/);
-  expect(j.links.next.href).toContain("/api/actions/grant/confirm");
+  expect(j.links).toBeUndefined();
   const tx = VersionedTransaction.deserialize(Buffer.from(j.transaction, "base64"));
   const c = new Connection(process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com", "confirmed");
   const sim = await c.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true });

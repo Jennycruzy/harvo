@@ -28,5 +28,5 @@ export async function grantFromQuery(q: URLSearchParams, owner: string): Promise
 
 export const planError = (e: unknown): string | null => {
   const m = (e as Error).message ?? "";
-  return /^(Pick|Threshold|Minimum|Cost|Budget|You hold|That is not)/.test(m) || /Invalid public key/.test(m) ? m.replace(/Invalid public key.*/, "That is not a valid address.") : null;
+  return /^(Pick|Threshold|Minimum|Cost|Budget|You hold|That is not|Too many|Could not price)/.test(m) || /Invalid public key/.test(m) ? m.replace(/Invalid public key.*/, "That is not a valid address.") : null;
 };
