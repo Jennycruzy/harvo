@@ -52,7 +52,7 @@ on-chain receipts: every run is anchored (by its own memo, or by a repair memo f
 
 1. **Connect and choose.** The app reads your coins and your average cost from CoinGecko and lists the ones below cost.
 2. **Sign once.** One transaction holds a capped permission (an SPL token delegate) for each chosen coin, plus a memo with your settings and their hash. The agent reads that memo from the chain at its next run (within 30 minutes), checks that the owner signed it and that the approvals match, and starts watching. No server or token is involved on the web side. The permission is your harvest budget.
-3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees.
+3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. Over the last 30 days the median gap between a day's high and low was 7.2% for WIF, 6.4% for BONK and 7.4% for POPCAT (CoinGecko daily candles of each coin's deepest pool, read 13 Dec 2026).
 4. **Every run is public.** Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained on-chain receipt.
 
 The one transaction, in order:

@@ -27,7 +27,7 @@ async function latest() {
 const steps = [
   ["Connect and choose", "Connect your wallet. Harvo reads your coins and your average cost from CoinGecko and lists the ones below cost."],
   ["Sign once", "You sign one capped permission, your harvest budget. It lets the agent move up to that amount of each chosen coin, and nothing more."],
-  ["The agent checks every 30 minutes", "When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees."],
+  ["The agent checks every 30 minutes", "When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. Over the last 30 days the median gap between a day's high and low was 7.2% for WIF, 6.4% for BONK and 7.4% for POPCAT (CoinGecko daily candles, read 13 Dec 2026)."],
   ["Every run is public", "Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained receipt on chain. Revoke in one tap."],
 ];
 
