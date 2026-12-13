@@ -17,6 +17,12 @@ for f in harvo-run harvo-watchdog harvo-health; do
       "$APP_DIR/deploy/$f.$kind" > "$UNIT_DIR/$f.$kind"
   done
 done
+# The native helper in bigint-buffer can crash some servers (exit 139). Use the pure JS fallback if it does.
+if ! (cd "$APP_DIR" && node -e "require('bigint-buffer')" >/dev/null 2>&1); then
+  echo "bigint-buffer native build crashes here; switching to the pure JS fallback"
+  rm -rf "$APP_DIR/node_modules/bigint-buffer/build"
+  (cd "$APP_DIR" && node -e "require('bigint-buffer')") || { echo "bigint-buffer still fails" >&2; exit 1; }
+fi
 systemctl daemon-reload
 if [ "$START" = "--start" ]; then
   systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer
