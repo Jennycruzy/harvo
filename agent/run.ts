@@ -8,6 +8,7 @@ import { loadOwners, type OwnerFile } from "./owners.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
 import { harvestedOn, harvestEvents, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo } from "./send.js";
+import { streamPrice } from "./stream.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
 
 export interface RunOptions {
@@ -23,6 +24,7 @@ export interface RunOptions {
   priorityMicroLamports?: number;
   /** Public address the agent key must match. Defaults to the published agent address. */
   agentAddress?: string;
+  streamPrice?: (mint: string) => Promise<{ priceUsd: number } | null>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
   readAccount?: typeof readTokenAccount;
@@ -200,6 +202,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       withApprove: false,
       memo: `harvo harvest ${coin.symbol}`,
       priorityMicroLamports: o.priorityMicroLamports,
+      streamPrice: o.streamPrice ?? (process.env.CG_API_KEY ? (m) => streamPrice(process.env.CG_API_KEY!, m) : undefined),
     });
     const base = { mint: coin.mint, symbol: coin.symbol, numbers: withSource, cg: cgRefs };
     if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code), ...attempt.partial, numbers: { ...withSource, ...(attempt.partial.numbers ?? {}) } };

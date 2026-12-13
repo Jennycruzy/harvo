@@ -22,6 +22,8 @@ export interface HarvestRequest {
   withApprove: boolean;
   memo: string;
   priorityMicroLamports?: number;
+  /** Pool price from CoinGecko's WebSocket. Missing or null means REST only, which is recorded. */
+  streamPrice?: (mint: string) => Promise<{ priceUsd: number } | null>;
 }
 
 export type HarvestAttempt =
@@ -77,7 +79,8 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     returnedValueUsd = (Number(build.quote2!.outAmount) / 10 ** coin.decimals) * r.priceUsd;
   }
 
-  const verdict = judgeQuote({ soldValueUsd, returnedValueUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd }, r.settings);
+  const stream = r.streamPrice ? await r.streamPrice(coin.mint).catch(() => null) : null;
+  const verdict = judgeQuote({ soldValueUsd, returnedValueUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd, streamPriceUsd: stream?.priceUsd ?? null }, r.settings);
   const quote: CoinRecord["quote"] = {
     leg1: { in: build.quote1.inAmount, out: build.quote1.outAmount, venues: build.quote1.routePlan.map((x) => x.swapInfo.label) },
     leg2: build.quote2 ? { in: build.quote2.inAmount, out: build.quote2.outAmount, venues: build.quote2.routePlan.map((x) => x.swapInfo.label) } : undefined,
@@ -86,6 +89,7 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     gapPct: round(verdict.gapPct),
     costPct: round(verdict.costPct),
     sameVenue: build.sameVenue,
+    streamPriceUsd: stream?.priceUsd ?? null,
   };
   if (!verdict.ok) return { ok: false, code: verdict.code, partial: { quote } };
 

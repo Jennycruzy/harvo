@@ -21,6 +21,8 @@ export interface CoinRecord {
     gapPct: number;
     costPct: number;
     sameVenue: boolean;
+    /** Pool price from the CoinGecko WebSocket at execution; null when only REST was available. */
+    streamPriceUsd?: number | null;
   };
   checks?: CheckResult[];
   sim?: { err: unknown; unitsConsumed: number; bytes: number; logsTail: string[] };
