@@ -1,0 +1,13 @@
+[Unit]
+Description=Harvo watchdog: records a missed slot and restarts the runner
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__APP_DIR__
+Environment=HARVO_ENV=__ENV_FILE__
+Environment=HARVO_LIVE=1
+ExecStart=/usr/bin/env node --import tsx agent/cli.ts watchdog
+User=__RUN_USER__
+MemoryMax=300M
+TimeoutStartSec=120

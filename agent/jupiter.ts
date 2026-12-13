@@ -85,6 +85,15 @@ export function getSwapIxs(args: {
   });
 }
 
+/** Ready-made swap transaction, used for the owner's own purchases (the agent never uses this). */
+export function getSwapTransaction(args: { quote: JupQuote; user: string }): Promise<{ swapTransaction: string; lastValidBlockHeight: number }> {
+  return jup("/swap", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ quoteResponse: args.quote, userPublicKey: args.user, wrapAndUnwrapSol: true, dynamicComputeUnitLimit: true }),
+  });
+}
+
 export function toInstruction(ix: JupIx): TransactionInstruction {
   return new TransactionInstruction({
     programId: new PublicKey(ix.programId),

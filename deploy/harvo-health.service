@@ -1,0 +1,12 @@
+[Unit]
+Description=Harvo health check
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__APP_DIR__
+Environment=HARVO_ENV=__ENV_FILE__
+Environment=HEALTH_FILE=__APP_DIR__/health.json
+ExecStart=/usr/bin/env node --import tsx agent/cli.ts health
+User=__RUN_USER__
+MemoryMax=300M

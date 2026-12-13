@@ -1,0 +1,10 @@
+[Unit]
+Description=Harvo watchdog: every 10 minutes
+
+[Timer]
+OnCalendar=*:0/10:00
+AccuracySec=10s
+Unit=harvo-watchdog.service
+
+[Install]
+WantedBy=timers.target
