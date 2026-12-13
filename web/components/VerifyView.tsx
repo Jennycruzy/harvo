@@ -22,18 +22,27 @@ export function VerifyView() {
     try {
       const idx = (await (await fetch("/api/runs")).json()) as RunIndex;
       say(`Found ${idx.runs.length} published runs.`);
+      const runs: RunFile[] = [];
+      for (const e of idx.runs) runs.push((await (await fetch(`/api/runs?n=${e.n}`)).json()) as RunFile);
+      const repairs = new Map<number, { hash: string; sig: string; by: number }>();
+      for (const f of runs) for (const r of f.memoRepairs ?? []) repairs.set(r.n, { hash: r.hash, sig: r.sig, by: f.n });
+      const carries = async (sig: string, n: number, hash: string) =>
+        Boolean((await (await fetch(`/api/receipt?sig=${sig}&n=${n}&hash=${hash}`)).json()).matches);
       let prev = GENESIS_HASH;
-      for (const e of idx.runs) {
-        const f = (await (await fetch(`/api/runs?n=${e.n}`)).json()) as RunFile;
+      for (const f of runs) {
         const { hash, memoSig, ...body } = f;
         const h = await sha256Hex(f.prevHash + canonical(body));
         if (f.prevHash !== prev) { ok = false; say(`Run ${f.n}: does not link to the run before it.`); }
         if (h !== hash) { ok = false; say(`Run ${f.n}: hash does not match its contents.`); }
         prev = hash;
-        if (!memoSig) { say(`Run ${f.n}: no on-chain receipt.`); continue; }
-        const r = await (await fetch(`/api/receipt?sig=${memoSig}&n=${f.n}&hash=${hash}`)).json();
-        if (r.matches) say(`Run ${f.n}: hash links and the on-chain receipt carries it.`);
-        else { ok = false; say(`Run ${f.n}: the on-chain receipt was not found or does not match.`); }
+        if (memoSig && (await carries(memoSig, f.n, hash))) { say(`Run ${f.n}: hash links and the on-chain receipt carries it.`); continue; }
+        const fix = repairs.get(f.n);
+        if (fix && fix.hash === hash && (await carries(fix.sig, f.n, hash))) {
+          say(`Run ${f.n}: hash links. Its own receipt did not land, so run ${fix.by} posted it again, and that repair is on chain.`);
+          continue;
+        }
+        ok = false;
+        say(`Run ${f.n}: no receipt on chain carries this run's hash.`);
       }
       say(ok ? "Everything checks out." : "Some checks failed. See above.");
     } catch {

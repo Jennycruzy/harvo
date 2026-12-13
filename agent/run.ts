@@ -10,8 +10,8 @@ import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { chainTrades } from "./chaincost.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
-import { sendChecked, sendMemo } from "./send.js";
+import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
@@ -40,6 +40,8 @@ export interface RunOptions {
   readAccount?: typeof readTokenAccount;
   send?: typeof sendChecked;
   memo?: typeof sendMemo;
+  /** Is this signature confirmed on chain? Test hook. */
+  onChain?: (sig: string) => Promise<boolean>;
 }
 
 const failed = (code: OutcomeCode, coin: CoinSetting, extra: Partial<CoinRecord> = {}): CoinRecord => ({
@@ -289,7 +291,24 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       alerts.push("daily note could not be written");
     }
   }
-  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}) };
+  // Earlier runs whose receipt never landed get their memo posted again, recorded in this run.
+  let memoRepairs: MemoRepair[] = [];
+  if (live) {
+    try {
+      const onChain = o.onChain ?? (async (sig: string) => (await signatureStatus(o.connection, sig)) === "CONFIRMED");
+      for (const r of await runsNeedingRepair(o.root, onChain)) {
+        try {
+          const sig = await (o.memo ?? sendMemo)(o.connection, o.agent!, `harvo run ${r.n} ${r.hash}`);
+          memoRepairs.push({ n: r.n, hash: r.hash, sig });
+        } catch {
+          /* tried again next run */
+        }
+      }
+    } catch {
+      memoRepairs = [];
+    }
+  }
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(memoRepairs.length ? { memoRepairs } : {}) };
   const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
   return recordRun(o.root, body, memo);
 }

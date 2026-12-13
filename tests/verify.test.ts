@@ -24,6 +24,6 @@ describe("verifyMemos", () => {
     await recordRun(root, body("2026-12-14T10:30:00Z"));
     await recordRun(root, body("2026-12-14T11:00:00Z"), async () => "SIG3");
     const problems = await verifyMemos(chainWith((sig) => (sig === "SIG1" ? ['Program log: Memo (len 9): "something"'] : null)), root);
-    expect(problems.map((p) => [p.n, p.problem.split(" ")[0]])).toEqual([[1, "memo"], [2, "no"], [3, "memo"]]);
+    expect(problems.map((p) => [p.n, p.problem.split(" ")[0]])).toEqual([[1, "no"], [2, "no"], [3, "no"]]);
   });
 });

@@ -1,4 +1,4 @@
-import { Connection, Keypair, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Connection, Keypair, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { MEMO_PROGRAM } from "./constants.js";
 
 export interface SendResult {
@@ -24,14 +24,48 @@ export async function sendChecked(c: Connection, agent: Keypair, tx: VersionedTr
   return { signature, status: "PENDING" };
 }
 
-/** One Memo from the agent wallet: the on-chain receipt for a run. */
-export async function sendMemo(c: Connection, agent: Keypair, text: string): Promise<string> {
-  const ix = new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: agent.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") });
-  const { blockhash } = await c.getLatestBlockhash("confirmed");
-  const msg = new TransactionMessage({ payerKey: agent.publicKey, recentBlockhash: blockhash, instructions: [ix] }).compileToV0Message();
-  const tx = new VersionedTransaction(msg);
-  tx.sign([agent]);
-  return c.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
+export interface MemoOptions {
+  /** Highest priority fee, micro-lamports per compute unit. */
+  priorityCap?: number;
+  tries?: number;
+  confirmMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * One Memo from the agent wallet: the on-chain receipt for a run. It carries a small priority fee,
+ * waits for confirmation, and sends again with a fresh blockhash when the first one is dropped.
+ * Only a confirmed signature is returned; otherwise it throws.
+ */
+export async function sendMemo(c: Connection, agent: Keypair, text: string, o: MemoOptions = {}): Promise<string> {
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const ixs = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 30_000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.min(o.priorityCap ?? 50_000, 20_000) }),
+    new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: agent.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") }),
+  ];
+  const tries = o.tries ?? 3;
+  let last = "the memo was not confirmed";
+  for (let attempt = 0; attempt < tries; attempt++) {
+    try {
+      const { blockhash, lastValidBlockHeight } = await c.getLatestBlockhash("confirmed");
+      const tx = new VersionedTransaction(new TransactionMessage({ payerKey: agent.publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
+      tx.sign([agent]);
+      const signature = await c.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
+      const deadline = Date.now() + (o.confirmMs ?? 45_000);
+      while (Date.now() < deadline) {
+        const s = (await c.getSignatureStatuses([signature])).value[0];
+        if (s?.err) throw new Error(`memo failed on chain: ${JSON.stringify(s.err)}`);
+        if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return signature;
+        if ((await c.getBlockHeight("confirmed")) > lastValidBlockHeight) break;
+        await sleep(1500);
+      }
+      last = "the memo expired before it was confirmed";
+    } catch (e) {
+      last = (e as Error).message;
+    }
+  }
+  throw new Error(last);
 }
 
 export async function signatureStatus(c: Connection, signature: string): Promise<"CONFIRMED" | "PENDING" | "DROPPED"> {

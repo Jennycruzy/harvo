@@ -47,6 +47,14 @@ export interface RunBody {
   alerts?: string[];
   /** Daily note written at 09:00 UTC from the numbered facts of the last 24 hours. */
   note?: Note;
+  /** Earlier runs whose receipt was missing or not on chain, posted again by this run. */
+  memoRepairs?: MemoRepair[];
+}
+
+export interface MemoRepair {
+  n: number;
+  hash: string;
+  sig: string;
 }
 
 export interface RunFile extends RunBody {
@@ -274,4 +282,27 @@ export function noteDue(root: string, now: Date): boolean {
   if (now.getUTCHours() < 9) return false;
   const day = now.toISOString().slice(0, 10);
   return !readIndex(root).runs.some((e) => e.slot.slice(0, 10) === day && readRun(root, e.file).note);
+}
+
+/** Repair memos found in any run file: run number and hash mapped to the signature of the repair. */
+export function repairMemos(root: string): Map<number, MemoRepair & { by: number }> {
+  const out = new Map<number, MemoRepair & { by: number }>();
+  for (const e of readIndex(root).runs) {
+    const f = readRun(root, e.file);
+    for (const r of f.memoRepairs ?? []) out.set(r.n, { ...r, by: f.n });
+  }
+  return out;
+}
+
+/** Runs from the last `window` whose receipt is missing or not on chain and that no later repair covers. */
+export async function runsNeedingRepair(root: string, onChain: (sig: string) => Promise<boolean>, window = 20): Promise<Array<{ n: number; hash: string }>> {
+  const repaired = repairMemos(root);
+  const out: Array<{ n: number; hash: string }> = [];
+  for (const e of readIndex(root).runs.slice(-window)) {
+    const fix = repaired.get(e.n);
+    if (fix && fix.hash === e.hash && (await onChain(fix.sig))) continue;
+    if (e.memoSig && (await onChain(e.memoSig))) continue;
+    out.push({ n: e.n, hash: e.hash });
+  }
+  return out;
 }
