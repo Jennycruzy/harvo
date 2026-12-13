@@ -120,6 +120,8 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     quote,
     checks,
     sim: { err: sim.err, unitsConsumed: sim.unitsConsumed, bytes: build.bytes, logsTail: logsTail(sim) },
+    before: { ownerUnits: String(sim.pre.get(a.ownerCoinAta.toBase58())?.token?.amount ?? 0n), ownerDestUnits: String(sim.pre.get(destKey)?.token?.amount ?? 0n) },
+    after: { ownerUnits: String(sim.post.get(a.ownerCoinAta.toBase58())?.token?.amount ?? 0n), ownerDestUnits: String(sim.post.get(destKey)?.token?.amount ?? 0n) },
   };
   if (!allPass(checks)) return { ok: false, code: `SIM_FAILED:${firstFailure(checks)}`, partial };
   return { ok: true, build, sim, checks, partial };

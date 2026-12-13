@@ -5,7 +5,8 @@ import { screen, sentenceFor, utcDate, type CgInputs } from "./decide.js";
 import { prepareHarvest, type HarvestAttempt } from "./harvest.js";
 import { readTokenAccount } from "./onchain.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
-import { harvestedOn, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { averageCost, parseTrades, type Trade } from "./cost.js";
+import { harvestedOn, harvestEvents, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo } from "./send.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
 
@@ -49,6 +50,30 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   const live = o.agent !== null;
   const agentAddress = o.agentAddress ?? AGENT_ADDRESS;
   if (o.agent && o.agent.publicKey.toBase58() !== agentAddress) throw new Error("agent key does not match the published agent address");
+
+  const tradeCache = new Map<string, Promise<{ trades: Trade[]; refs: CoinRecord["cg"] }>>();
+  function tradesFor(owner: string, refsOut: CoinRecord["cg"]): Promise<Trade[]> {
+    let p = tradeCache.get(owner);
+    if (!p) {
+      p = (async () => {
+        const trades: Trade[] = [];
+        const refs: CoinRecord["cg"] = [];
+        for (let page = 1; page <= 5; page++) {
+          const r = await o.cg.walletTrades(owner, page);
+          const rows = parseTrades(r.json);
+          refs.push(r.ref);
+          trades.push(...rows);
+          if ((r.json.data?.length ?? 0) < 20) break;
+        }
+        return { trades, refs };
+      })();
+      tradeCache.set(owner, p);
+    }
+    return p.then((x) => {
+      refsOut.push(...x.refs);
+      return x.trades;
+    });
+  }
 
   const alerts: string[] = [];
   const owners: OwnerRecord[] = [];
@@ -126,10 +151,26 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     } catch {
       /* a missing token check fails closed in screen() */
     }
-    const cgRefs = [...a.refs, ...[infoRef, poolRef].filter((x): x is NonNullable<typeof x> => x !== null)];
+    const cgRefs: CoinRecord["cg"] = [...a.refs, ...[infoRef, poolRef].filter((x): x is NonNullable<typeof x> => x !== null)];
 
     const stat = a.pnl?.data.attributes.token_stats.find((t) => t.address === coin.mint);
-    const avg = stat?.average_buy_price_usd != null ? Number(stat.average_buy_price_usd) : null;
+    let avg = stat?.average_buy_price_usd != null ? Number(stat.average_buy_price_usd) : null;
+    let costSource: string | null = avg !== null ? "CoinGecko wallet PnL" : null;
+    const costRefs: CoinRecord["cg"] = [];
+    if (avg === null) {
+      // PnL has nothing for this coin (often a fresh wallet): rebuild the average cost from the wallet's trades and our own harvest records.
+      try {
+        const trades = await tradesFor(owner, costRefs);
+        const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals), Number(onchain.balance) / 10 ** coin.decimals);
+        if (result) {
+          avg = result.avgCostUsd;
+          costSource = "CoinGecko wallet trades + Harvo records";
+        }
+      } catch {
+        /* no trades available: COST_UNKNOWN below */
+      }
+    }
+    cgRefs.push(...costRefs);
     const priceRaw = a.prices[coin.mint];
     const cgIn: CgInputs = { avgCostUsd: avg, priceUsd: priceRaw != null ? Number(priceRaw) : null, info, poolReserveUsd: reserve };
 
@@ -142,7 +183,8 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       harvestedToday: harvestedOn(o.root, owner, coin.mint, day),
       spentRaw: spentUnderGrant(o.root, owner, coin.mint, ownerFile.hash),
     });
-    if (!s.proceed) return { mint: coin.mint, symbol: coin.symbol, code: s.code, sentence: s.sentence, numbers: s.numbers, cg: cgRefs };
+    const withSource = { ...s.numbers, ...(costSource ? { costSource } : {}) };
+    if (!s.proceed) return { mint: coin.mint, symbol: coin.symbol, code: s.code, sentence: s.sentence, numbers: withSource, cg: cgRefs };
 
     const twinRaw = coin.twinMint ? a.prices[coin.twinMint] : null;
     const attempt: HarvestAttempt = await prepare({
@@ -159,8 +201,8 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       memo: `harvo harvest ${coin.symbol}`,
       priorityMicroLamports: o.priorityMicroLamports,
     });
-    const base = { mint: coin.mint, symbol: coin.symbol, numbers: s.numbers, cg: cgRefs };
-    if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code), ...attempt.partial, numbers: { ...s.numbers, ...(attempt.partial.numbers ?? {}) } };
+    const base = { mint: coin.mint, symbol: coin.symbol, numbers: withSource, cg: cgRefs };
+    if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code), ...attempt.partial, numbers: { ...withSource, ...(attempt.partial.numbers ?? {}) } };
 
     if (!live) {
       // Simulation only: report what would have happened, without a transaction signature.

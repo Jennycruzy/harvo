@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { chainHash, GENESIS_HASH } from "./hash.js";
 import type { CheckResult } from "./checks.js";
 import type { Numbers } from "./decide.js";
+import type { HarvestEvent } from "./cost.js";
 import type { CgRef, OutcomeCode } from "./types.js";
 
 export interface CoinRecord {
@@ -219,3 +220,21 @@ export const spentUnderGrant = (root: string, owner: string, mint: string, setti
   coinHistory(root, owner, mint)
     .filter((h) => h.coin.code === "HARVESTED" && h.settingsHash === settingsHash)
     .reduce((sum, h) => sum + BigInt(String(h.coin.numbers.amountRaw ?? "0")), 0n);
+
+/** Harvests the agent made for this coin, as events for the average-cost walk. */
+export function harvestEvents(root: string, owner: string, mint: string, decimals: number): HarvestEvent[] {
+  const scale = 10 ** decimals;
+  const out: HarvestEvent[] = [];
+  for (const h of coinHistory(root, owner, mint)) {
+    const c = h.coin;
+    if (c.code !== "HARVESTED" && c.code !== "PENDING") continue;
+    const soldRaw = BigInt(String(c.numbers.amountRaw ?? "0"));
+    if (soldRaw === 0n) continue;
+    let rebuyRaw: bigint | null = null;
+    if (c.before && c.after) rebuyRaw = BigInt(c.after.ownerUnits ?? "0") - (BigInt(c.before.ownerUnits ?? "0") - soldRaw);
+    if ((rebuyRaw === null || rebuyRaw < 0n) && c.quote?.leg2) rebuyRaw = BigInt(c.quote.leg2.out);
+    if (rebuyRaw === null || rebuyRaw < 0n) continue;
+    out.push({ time: h.run.slot, tx: c.tx?.signature ?? null, soldUnits: Number(soldRaw) / scale, rebuyUnits: Number(rebuyRaw) / scale, rebuyPriceUsd: Number(c.numbers.priceUsd ?? 0) });
+  }
+  return out;
+}

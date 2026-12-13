@@ -189,3 +189,37 @@ describe("watchdog", () => {
     expect(verifyChain(root)).toEqual([]);
   });
 });
+
+describe("average cost fallback", () => {
+  function tradesFetch(price: number) {
+    const base = fakeFetch(price, 1);
+    return vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("/pnl")) return new Response(JSON.stringify({ data: { attributes: { token_stats: [] } } }));
+      if (u.includes("/trades")) {
+        const row = (t: string, from: string, to: string, fa: string, ta: string, pf: string, pt: string) => ({ attributes: { block_timestamp: t, tx_hash: "tx" + t, from_token_address: from, to_token_address: to, from_token_amount: fa, to_token_amount: ta, price_from_in_usd: pf, price_to_in_usd: pt } });
+        return new Response(JSON.stringify({ data: [row("2026-12-01T00:00:00Z", "USDC", MINT, "800", "800", "1", "1")] }));
+      }
+      return base(u);
+    });
+  }
+
+  it("uses wallet trades when PnL is empty, says so, and cites the response", async () => {
+    const f = await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, tradesFetch(0.95)));
+    const coin = f.owners[0]!.coins[0]!;
+    expect(coin.numbers.costSource).toBe("CoinGecko wallet trades + Harvo records");
+    expect(coin.numbers.avgCostUsd).toBeCloseTo(1, 9);
+    expect(coin.cg.some((r) => r.endpoint.includes("/trades"))).toBe(true);
+    expect(coin.code).toBe("NOTHING_TO_DO");
+  });
+
+  it("keeps PnL as the first choice when it has the coin", async () => {
+    const f = await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    expect(f.owners[0]!.coins[0]!.numbers.costSource).toBe("CoinGecko wallet PnL");
+  });
+
+  it("stays COST_UNKNOWN when the trades do not explain the holding", async () => {
+    const f = await runSlot(opts({ readAccount: async () => ({ ...delegated, balance: 50_000_000n }) }, tradesFetch(0.5)));
+    expect(f.owners[0]!.coins[0]!.code).toBe("COST_UNKNOWN");
+  });
+});

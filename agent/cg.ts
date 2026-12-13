@@ -1,5 +1,6 @@
 import { CG_BASE } from "./constants.js";
 import { sha256 } from "./hash.js";
+import type { TradesResponse } from "./cost.js";
 import type { CgRef, TokenInfo } from "./types.js";
 
 export interface CgResult<T = unknown> {
@@ -83,6 +84,11 @@ export class CgClient {
     return this.get<BalancesResponse>(`/onchain/wallets/${wallet}/balances?networks=solana`, (j) => ({
       holdings: j.data.attributes.balances.length,
     }));
+  }
+
+  /** Wallet trades, newest first, one page at a time. */
+  async walletTrades(wallet: string, page = 1) {
+    return this.get<TradesResponse>(`/onchain/networks/solana/wallets/${wallet}/trades?page=${page}`, (j) => ({ trades: j.data?.length ?? 0, page }));
   }
 
   async tokenPrices(mints: string[]) {
