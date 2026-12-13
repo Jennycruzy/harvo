@@ -24,9 +24,12 @@ export const LIMITS = {
   maxPoolSharePct: 0.5,
   /** Fee plus rent the agent may pay in one harvest, lamports. */
   maxAgentCostLamports: 2_000_000,
+  /** Rent for a new 165-byte token account, paid by the agent when it creates the owner's destination account. */
+  newTokenAccountRentLamports: 2_039_280,
   /** Share of the sold value that must come back, percent. */
   minReturnPct: 99,
-  maxSlippageBps: 100,
+  /** Per leg. Two legs at 50 bps each guarantee at least 99% back on chain. */
+  maxSlippageBps: 50,
   maxPriorityMicroLamports: 50_000,
   minGtScore: 40,
   minPoolReserveUsd: 10_000,

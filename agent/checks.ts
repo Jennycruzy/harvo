@@ -173,7 +173,7 @@ export function runChecks(i: CheckInput): CheckResult[] {
 
   // 7. Agent cost.
   const spent = lamportsOf(i.pre, i.agent) - lamportsOf(i.post, i.agent);
-  const cap = BigInt(LIMITS.maxAgentCostLamports) + (i.destAtaCreated ? 2_200_000n : 0n);
+  const cap = BigInt(LIMITS.maxAgentCostLamports) + (i.destAtaCreated ? BigInt(LIMITS.newTokenAccountRentLamports) : 0n);
   add("agent_cost", spent <= cap, `agent paid ${spent} lamports, limit ${cap}`);
 
   return out;

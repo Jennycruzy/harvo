@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allPass, firstFailure, runChecks, type AnalyzedIx, type CheckInput, type StateMap } from "../agent/checks.js";
+import { guaranteedReturn } from "../agent/build.js";
 import { ATA_PROGRAM, JUPITER_PROGRAM, MEMO_PROGRAM, SYSTEM_PROGRAM, TOKEN_PROGRAM } from "../agent/constants.js";
 
 const OWNER = "Owner";
@@ -186,5 +187,19 @@ describe("runChecks", () => {
     i.signers = [AGENT, OWNER];
     expect(failing(i)).toContain("owner_outflow");
     expect(failing({ ...i, withApprove: true })).toEqual([]);
+  });
+});
+
+describe("slippage guarantee", () => {
+  const quote = (out: number, bps: number) => ({ outAmount: String(out), otherAmountThreshold: String(Math.floor((out * (10_000 - bps)) / 10_000)) }) as never;
+
+  it("two legs at the 50 bps limit still guarantee at least 99% back", () => {
+    expect(guaranteedReturn(quote(1_000_000, 50), quote(1_000_000, 50))).toBeGreaterThanOrEqual(0.99);
+  });
+  it("shows what the old 100 bps per leg would have allowed", () => {
+    expect(guaranteedReturn(quote(1_000_000, 100), quote(1_000_000, 100))).toBeLessThan(0.99);
+  });
+  it("a one-leg pack is judged on its single quote", () => {
+    expect(guaranteedReturn(quote(1_000_000, 50), null)).toBeCloseTo(0.995, 6);
   });
 });

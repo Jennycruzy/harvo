@@ -174,7 +174,7 @@ export function judgeQuote(view: QuoteView, settings: Settings): QuoteJudgement 
   return { ok: true, costPct, gapPct };
 }
 
-/** Slippage per leg: the smaller of 1% and three times the expected impact. */
+/** Slippage per leg: the smaller of 0.5% and three times the expected impact, never below 0.1%. */
 export function slippageBps(expectedImpactPct: number): number {
   const bps = Math.ceil(expectedImpactPct * 100 * 3);
   return Math.max(10, Math.min(LIMITS.maxSlippageBps, bps));

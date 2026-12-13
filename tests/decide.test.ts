@@ -142,9 +142,9 @@ describe("judgeQuote", () => {
 });
 
 describe("slippageBps", () => {
-  it("is three times the impact but never above 1%", () => {
+  it("is three times the impact but never above 0.5%", () => {
     expect(slippageBps(0.05)).toBe(15);
-    expect(slippageBps(2)).toBe(100);
+    expect(slippageBps(2)).toBe(50);
     expect(slippageBps(0)).toBe(10);
   });
 });

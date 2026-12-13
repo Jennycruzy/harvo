@@ -58,6 +58,12 @@ export interface HarvestBuild {
   bytes: number;
 }
 
+/** Share of the sold value the owner is guaranteed back on chain, from both legs' minimum-out amounts. */
+export function guaranteedReturn(q1: JupQuote, q2: JupQuote | null): number {
+  const leg = (q: JupQuote) => Number(q.otherAmountThreshold) / Number(q.outAmount);
+  return q2 ? leg(q1) * leg(q2) : leg(q1);
+}
+
 export const tokenProgramFor = async (c: Connection, mint: PublicKey): Promise<PublicKey> => {
   const info = await c.getAccountInfo(mint);
   if (!info) throw new Error(`mint ${mint.toBase58()} not found`);
@@ -189,6 +195,10 @@ async function buildOnce(
   ixs.push(createCloseAccountInstruction(agentCoinAta, agent, agent, [], tokenProgram));
   ixs.push(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: agent, isSigner: true, isWritable: false }], data: Buffer.from(p.memo, "utf8") }));
 
+  const guaranteed = guaranteedReturn(quote1, quote2);
+  if (guaranteed < LIMITS.minReturnPct / 100 - 1e-9) {
+    throw new Error(`slippage allows only ${(guaranteed * 100).toFixed(2)}% back, below ${LIMITS.minReturnPct}%`);
+  }
   const tableAddrs = [...new Set([...leg1.addressLookupTableAddresses, ...(leg2?.addressLookupTableAddresses ?? [])])];
   const tables = await loadTables(p.connection, tableAddrs, [leg1, leg2]);
   const { blockhash } = await p.connection.getLatestBlockhash("confirmed");

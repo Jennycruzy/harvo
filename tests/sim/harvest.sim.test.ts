@@ -55,7 +55,7 @@ describe.skipIf(!enabled)("mainnet simulation, nothing is sent", () => {
     const build: HarvestBuild = await buildHarvest({
       connection: c, agent, owner, mint, decimals: coin.decimals, tokenProgram, amountRaw, pack,
       twinMint: opts.twin ? new PublicKey(opts.twin) : undefined,
-      slippageBps: 100, withApprove: !opts.control, approveDelegate: opts.delegate, memo: "harvo simulation test",
+      slippageBps: 50, withApprove: !opts.control, approveDelegate: opts.delegate, memo: "harvo simulation test",
     });
     const a = build.accounts;
     const sim: SimOutcome = await simulate(c, build, [owner, agent, a.ownerCoinAta, a.ownerDestAta, a.agentCoinAta, a.agentWsolAta].map((k) => k.toBase58()));
