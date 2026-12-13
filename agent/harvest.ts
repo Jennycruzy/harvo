@@ -1,0 +1,127 @@
+import { PublicKey, type Connection } from "@solana/web3.js";
+import { buildHarvest, tokenProgramFor, type HarvestBuild } from "./build.js";
+import { allPass, firstFailure, runChecks, type CheckResult } from "./checks.js";
+import { AGENT_ADDRESS } from "./constants.js";
+import { judgeQuote, slippageBps } from "./decide.js";
+import { readMintExtensions } from "./onchain.js";
+import { simulate, type SimOutcome } from "./sim.js";
+import type { CoinRecord } from "./record.js";
+import type { CoinSetting, OutcomeCode, Settings } from "./types.js";
+
+export interface HarvestRequest {
+  connection: Connection;
+  owner: string;
+  coin: CoinSetting;
+  settings: Settings;
+  amountRaw: bigint;
+  priceUsd: number;
+  twinPriceUsd: number | null;
+  solUsd: number;
+  poolReserveUsd: number;
+  /** Put the owner permission inside the transaction (dry runs only). */
+  withApprove: boolean;
+  memo: string;
+  priorityMicroLamports?: number;
+}
+
+export type HarvestAttempt =
+  | { ok: false; code: OutcomeCode; partial: Partial<CoinRecord> }
+  | { ok: true; build: HarvestBuild; sim: SimOutcome; checks: CheckResult[]; partial: Partial<CoinRecord> };
+
+const logsTail = (s: SimOutcome) => s.logs.slice(-6);
+
+/**
+ * Quote, build, compare with CoinGecko, simulate and check one harvest.
+ * Returns a transaction only when every step passed; it never sends anything.
+ */
+export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt> {
+  const { connection: c, coin } = r;
+  const mint = new PublicKey(coin.mint);
+
+  const ext = await readMintExtensions(c, coin.mint);
+  if (ext.unsupported.length) return { ok: false, code: "TOKEN2022_UNSUPPORTED", partial: { numbers: { extensions: ext.unsupported } } };
+  const tokenProgram = await tokenProgramFor(c, mint);
+
+  const units = Number(r.amountRaw) / 10 ** coin.decimals;
+  const soldValueUsd = units * r.priceUsd;
+  const impactPct = (soldValueUsd / r.poolReserveUsd) * 100;
+
+  const build = await buildHarvest({
+    connection: c,
+    agent: new PublicKey(AGENT_ADDRESS),
+    owner: new PublicKey(r.owner),
+    mint,
+    decimals: coin.decimals,
+    tokenProgram,
+    amountRaw: r.amountRaw,
+    pack: coin.pack,
+    twinMint: coin.twinMint ? new PublicKey(coin.twinMint) : undefined,
+    slippageBps: slippageBps(impactPct),
+    withApprove: r.withApprove,
+    memo: r.memo,
+    priorityMicroLamports: r.priorityMicroLamports,
+  });
+
+  // Price the quote the way CoinGecko prices things.
+  const out1 = Number(build.quote1.outAmount);
+  const leg1UsdOut = coin.pack === "wait31" ? out1 / 1e6 : (out1 / 1e9) * r.solUsd;
+  const impliedPriceUsd = leg1UsdOut / units;
+  let returnedValueUsd: number;
+  if (coin.pack === "wait31") returnedValueUsd = out1 / 1e6;
+  else if (coin.pack === "twin") {
+    if (r.twinPriceUsd === null || coin.twinDecimals === undefined || !build.quote2) {
+      return { ok: false, code: "COST_UNKNOWN", partial: {} };
+    }
+    returnedValueUsd = (Number(build.quote2.outAmount) / 10 ** coin.twinDecimals) * r.twinPriceUsd;
+  } else {
+    returnedValueUsd = (Number(build.quote2!.outAmount) / 10 ** coin.decimals) * r.priceUsd;
+  }
+
+  const verdict = judgeQuote({ soldValueUsd, returnedValueUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd }, r.settings);
+  const quote: CoinRecord["quote"] = {
+    leg1: { in: build.quote1.inAmount, out: build.quote1.outAmount, venues: build.quote1.routePlan.map((x) => x.swapInfo.label) },
+    leg2: build.quote2 ? { in: build.quote2.inAmount, out: build.quote2.outAmount, venues: build.quote2.routePlan.map((x) => x.swapInfo.label) } : undefined,
+    impliedPriceUsd: round(impliedPriceUsd),
+    cgPriceUsd: r.priceUsd,
+    gapPct: round(verdict.gapPct),
+    costPct: round(verdict.costPct),
+    sameVenue: build.sameVenue,
+  };
+  if (!verdict.ok) return { ok: false, code: verdict.code, partial: { quote } };
+
+  const a = build.accounts;
+  const sim = await simulate(c, build, [r.owner, AGENT_ADDRESS, a.ownerCoinAta, a.ownerDestAta, a.agentCoinAta, a.agentWsolAta].map((k) => k.toString()));
+  const destKey = a.ownerDestAta.toBase58();
+  const destDelta = (sim.post.get(destKey)?.token?.amount ?? 0n) - (sim.pre.get(destKey)?.token?.amount ?? 0n);
+  let receivedValueUsd: number | null = null;
+  if (coin.pack === "wait31") receivedValueUsd = Number(destDelta) / 1e6;
+  else if (coin.pack === "twin" && r.twinPriceUsd !== null && coin.twinDecimals !== undefined) receivedValueUsd = (Number(destDelta) / 10 ** coin.twinDecimals) * r.twinPriceUsd;
+
+  const checks = runChecks({
+    simErr: sim.err,
+    pre: sim.pre,
+    post: sim.post,
+    ixs: sim.ixs,
+    signers: sim.signers,
+    owner: r.owner,
+    agent: AGENT_ADDRESS,
+    ownerSrcAta: a.ownerCoinAta.toBase58(),
+    ownerDestAta: destKey,
+    agentCoinAta: a.agentCoinAta.toBase58(),
+    agentWsolAta: a.agentWsolAta.toBase58(),
+    amountRaw: r.amountRaw,
+    pack: coin.pack,
+    soldValueUsd,
+    receivedValueUsd,
+    withApprove: r.withApprove,
+    destAtaCreated: coin.pack !== "same" && !sim.pre.get(destKey),
+  });
+  const partial: Partial<CoinRecord> = {
+    quote,
+    checks,
+    sim: { err: sim.err, unitsConsumed: sim.unitsConsumed, bytes: build.bytes, logsTail: logsTail(sim) },
+  };
+  if (!allPass(checks)) return { ok: false, code: `SIM_FAILED:${firstFailure(checks)}`, partial };
+  return { ok: true, build, sim, checks, partial };
+}
+const round = (n: number) => Number(n.toFixed(6));

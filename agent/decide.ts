@@ -20,6 +20,7 @@ export const SENTENCES: Record<string, string> = {
   DROPPED: "The transaction was sent but did not land.",
   MISSED: "The runner did not check in at this time.",
   PENDING: "The transaction was sent and is waiting to be confirmed.",
+  WOULD_HARVEST: "SIMULATED, NOTHING SENT. The agent would have sold and bought back this coin.",
 };
 
 export const sentenceFor = (code: OutcomeCode): string => {
@@ -51,8 +52,8 @@ export interface ScreenInput {
   onchain: OnChainState;
   cg: CgInputs;
   harvestedToday: boolean;
-  /** True when the agent has seen a grant for this coin before. */
-  grantSeen: boolean;
+  /** Raw units this agent has already sold for this coin under the current grant. */
+  spentRaw: bigint;
 }
 
 export interface Numbers {
@@ -64,6 +65,7 @@ export interface Numbers {
   valueUsd?: number;
   poolReserveUsd?: number;
   amountRaw?: string;
+  [extra: string]: unknown;
 }
 
 export type Screen =
@@ -96,7 +98,9 @@ export function screen(input: ScreenInput): Screen {
   const { settings, coin, agent, onchain, cg } = input;
 
   if (onchain.delegate === null) {
-    return skip(input.grantSeen ? "REVOKED" : "DELEGATE_REPLACED");
+    // The token program clears the delegate when the allowance reaches zero, so an empty
+    // delegate after the whole budget was sold is a spent budget, not a revoke.
+    return skip(input.spentRaw >= BigInt(coin.budget) ? "BUDGET_SPENT" : "REVOKED");
   }
   if (onchain.delegate !== agent) return skip("DELEGATE_REPLACED");
 

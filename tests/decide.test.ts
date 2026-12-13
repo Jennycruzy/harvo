@@ -20,7 +20,7 @@ const base = (over: Partial<ScreenInput> = {}): ScreenInput => ({
   onchain: { delegate: AGENT_ADDRESS, delegatedAmount: 500_000_000n, balance: 800_000_000n },
   cg: { avgCostUsd: 1, priceUsd: 0.5, info: goodInfo, poolReserveUsd: 10_000_000 },
   harvestedToday: false,
-  grantSeen: true,
+  spentRaw: 0n,
   ...over,
 });
 
@@ -54,9 +54,9 @@ describe("screen", () => {
     expect(screen(base({ onchain: { ...base().onchain, delegate: "Other" } }))).toMatchObject({ code: "DELEGATE_REPLACED" });
   });
 
-  it("tells a revoked permission from a replaced one", () => {
+  it("tells a revoked permission from a used-up one", () => {
     expect(screen(base({ onchain: { ...base().onchain, delegate: null } }))).toMatchObject({ code: "REVOKED" });
-    expect(screen(base({ onchain: { ...base().onchain, delegate: null }, grantSeen: false }))).toMatchObject({ code: "DELEGATE_REPLACED" });
+    expect(screen(base({ onchain: { ...base().onchain, delegate: null }, spentRaw: 1_000_000_000n }))).toMatchObject({ code: "BUDGET_SPENT" });
   });
 
   it("reports BUDGET_SPENT when nothing is left to move", () => {

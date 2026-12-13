@@ -1,0 +1,191 @@
+import { Keypair } from "@solana/web3.js";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CgClient } from "../agent/cg.js";
+import { AGENT_ADDRESS } from "../agent/constants.js";
+import { settingsHash } from "../agent/hash.js";
+import { readIndex, stats, verifyChain, coinHistory } from "../agent/record.js";
+import { runSlot } from "../agent/run.js";
+import { watchdog } from "../agent/watchdog.js";
+import type { Settings } from "../agent/types.js";
+
+const OWNER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+
+const settings: Settings = {
+  owner: OWNER,
+  coins: [{ mint: MINT, symbol: "WIF", decimals: 6, ata: "AtaWif", budget: "1000000000", pack: "same" }],
+  thresholdPct: 10,
+  minLossUsd: 1,
+  maxCostPct: 1,
+  country: "US",
+};
+
+function fakeFetch(price: number, avg: number, gt = 80) {
+  return vi.fn(async (url: string) => {
+    const u = String(url);
+    const json = (b: unknown) => new Response(JSON.stringify(b));
+    if (u.includes("/simple/price")) return json({ solana: { usd: 57 } });
+    if (u.includes("/pnl")) return json({ data: { attributes: { token_stats: [{ address: MINT, symbol: "WIF", decimals: 6, average_buy_price_usd: String(avg) }] } } });
+    if (u.includes("/token_price/")) return json({ data: { attributes: { token_prices: { [MINT]: String(price) } } } });
+    if (u.includes("/info")) return json({ data: { attributes: { gt_score: gt, mint_authority: "no", freeze_authority: "no", is_honeypot: "unknown", categories: [], gt_category_ids: [] } } });
+    if (u.includes("/pools")) return json({ data: [{ id: "p", attributes: { address: "P", name: "x", reserve_in_usd: "5000000" } }] });
+    return new Response("not found", { status: 404 });
+  });
+}
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "harvo-"));
+  mkdirSync(join(root, "owners"));
+  writeFileSync(join(root, "owners", "a.json"), JSON.stringify({ settings, hash: settingsHash(settings), grantSig: "sig" }));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+const delegated = { delegate: AGENT_ADDRESS, delegatedAmount: 500_000_000n, balance: 800_000_000n };
+const opts = (over: Record<string, unknown> = {}, f = fakeFetch(0.5, 1)) => ({
+  root,
+  ownersDir: join(root, "owners"),
+  connection: {} as never,
+  cg: new CgClient("k", f as unknown as typeof fetch, async () => {}),
+  agent: null,
+  version: "test",
+  readAccount: async () => delegated,
+  ...over,
+});
+
+describe("runSlot", () => {
+  it("records a skip with its reason and CoinGecko hashes when the coin is not down enough", async () => {
+    const f = await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    const coin = f.owners[0]!.coins[0]!;
+    expect(coin.code).toBe("NOTHING_TO_DO");
+    expect(coin.cg.length).toBeGreaterThanOrEqual(3);
+    expect(coin.cg.every((r) => /^[0-9a-f]{64}$/.test(r.sha256))).toBe(true);
+    expect(f.n).toBe(1);
+    expect(verifyChain(root)).toEqual([]);
+  });
+
+  it("without an agent key it only simulates and never sends", async () => {
+    const send = vi.fn();
+    const prepare = vi.fn(async () => ({ ok: true as const, build: {} as never, sim: {} as never, checks: [], partial: { checks: [] } }));
+    const f = await runSlot(opts({ prepare, send, now: new Date("2026-12-14T10:00:00Z") }));
+    expect(f.mode).toBe("simulate");
+    expect(f.owners[0]!.coins[0]!.code).toBe("WOULD_HARVEST");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("refuses a key that is not the published agent address", async () => {
+    const send = vi.fn();
+    await expect(runSlot(opts({ agent: Keypair.generate(), send }))).rejects.toThrow(/does not match/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("with the key, sends a transaction that passed and records the signature and the memo", async () => {
+    const agent = Keypair.generate();
+    const prepare = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial: { checks: [] } }));
+    const send = vi.fn(async () => ({ signature: "SIG", status: "CONFIRMED" as const }));
+    const memo = vi.fn(async () => "MEMOSIG");
+    const connection = { getBalance: async () => 50_000_000 } as never;
+    const f = await runSlot(opts({ agent, agentAddress: agent.publicKey.toBase58(), prepare, send, memo, connection, readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }), now: new Date("2026-12-14T10:00:00Z") }));
+    const coin = f.owners[0]!.coins[0]!;
+    expect(coin).toMatchObject({ code: "HARVESTED", tx: { signature: "SIG", status: "CONFIRMED" } });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(f.memoSig).toBe("MEMOSIG");
+    expect(memo).toHaveBeenCalledWith(connection, agent, expect.stringMatching(/^harvo run 1 [0-9a-f]{64}$/));
+    // the same coin is not harvested again the same UTC day
+    const again = await runSlot(opts({ agent, agentAddress: agent.publicKey.toBase58(), prepare, send, memo, connection, readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }), now: new Date("2026-12-14T10:30:00Z") }));
+    expect(again.owners[0]!.coins[0]!.code).toBe("ALREADY_TODAY");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("still publishes the run when the memo cannot be sent", async () => {
+    const agent = Keypair.generate();
+    const memo = vi.fn(async () => { throw new Error("rpc"); });
+    const f = await runSlot(opts({ agent, agentAddress: agent.publicKey.toBase58(), memo, connection: { getBalance: async () => 50_000_000 } as never, readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }) }, fakeFetch(0.95, 1)));
+    expect(f.memoSig).toBeNull();
+    expect(readIndex(root).runs).toHaveLength(1);
+  });
+
+  it("never sends when the checks fail and says which one", async () => {
+    const send = vi.fn();
+    const prepare = vi.fn(async () => ({ ok: false as const, code: "SIM_FAILED:owner_sol" as const, partial: {} }));
+    const f = await runSlot(opts({ prepare, send, now: new Date("2026-12-14T10:00:00Z") }));
+    expect(f.owners[0]!.coins[0]!.code).toBe("SIM_FAILED:owner_sol");
+    expect(f.owners[0]!.coins[0]!.sentence).toContain("owner_sol");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("turns an RPC failure into a recorded outcome instead of stopping the run", async () => {
+    const f = await runSlot(opts({ readAccount: async () => { throw new Error("rpc down"); } }));
+    expect(f.owners[0]!.coins[0]!.code).toBe("FAILED_RPC");
+    expect(f.n).toBe(1);
+  });
+
+  it("records DELEGATE_REPLACED when another app took the permission", async () => {
+    const f = await runSlot(opts({ readAccount: async () => ({ ...delegated, delegate: "SomeoneElse" }) }));
+    expect(f.owners[0]!.coins[0]!.code).toBe("DELEGATE_REPLACED");
+  });
+
+  it("fails closed when CoinGecko's token check cannot be read", async () => {
+    const f = await runSlot(opts({}, fakeFetch(0.5, 1, 5)));
+    expect(f.owners[0]!.coins[0]!.code).toBe("SAFETY_CHECK");
+  });
+
+  it("chains runs and the chain verifies; tampering is caught", async () => {
+    await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    await runSlot(opts({ now: new Date("2026-12-14T10:30:00Z") }, fakeFetch(0.95, 1)));
+    const idx = readIndex(root);
+    expect(idx.runs.map((r) => r.n)).toEqual([1, 2]);
+    expect(verifyChain(root)).toEqual([]);
+    const p = join(root, idx.runs[0]!.file);
+    writeFileSync(p, readFileSync(p, "utf8").replace("NOTHING_TO_DO", "HARVESTED"));
+    expect(verifyChain(root).length).toBeGreaterThan(0);
+  });
+
+  it("simulated runs never count as harvests", async () => {
+    const prepare = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial: { checks: [] } }));
+    const first = await runSlot(opts({ prepare, now: new Date("2026-12-14T10:00:00Z") }));
+    expect(first.owners[0]!.coins[0]!.code).toBe("WOULD_HARVEST");
+    // simulated runs do not count as harvests
+    const second = await runSlot(opts({ prepare, now: new Date("2026-12-14T10:30:00Z") }));
+    expect(second.owners[0]!.coins[0]!.code).toBe("WOULD_HARVEST");
+    expect(coinHistory(root, OWNER, MINT)).toHaveLength(2);
+  });
+
+  it("stats only counts what the files say", async () => {
+    await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    expect(stats(root)).toMatchObject({ slotsRun: 1, harvests: 0, missed: 0, lossBookedUsd: 0 });
+  });
+
+  it("rejects an owner file whose settings were edited", async () => {
+    const p = join(root, "owners", "a.json");
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    j.settings.thresholdPct = 1;
+    writeFileSync(p, JSON.stringify(j));
+    const f = await runSlot(opts({}));
+    expect(f.alerts?.[0]).toMatch(/owner files rejected/);
+    expect(f.owners).toEqual([]);
+  });
+});
+
+describe("watchdog", () => {
+  it("does nothing while runs are fresh", async () => {
+    await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    const restart = vi.fn();
+    const r = await watchdog({ root, version: "t", connection: {} as never, agent: null, now: new Date("2026-12-14T10:20:00Z"), restart });
+    expect(r.missed).toBeNull();
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it("records MISSED and restarts only the runner when the last run is too old", async () => {
+    await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    const restart = vi.fn();
+    const r = await watchdog({ root, version: "t", connection: {} as never, agent: null, now: new Date("2026-12-14T11:00:00Z"), restart });
+    expect(r.missed?.alerts?.[0]).toBe("MISSED");
+    expect(restart).toHaveBeenCalledTimes(1);
+    expect(stats(root).missed).toBe(1);
+    expect(verifyChain(root)).toEqual([]);
+  });
+});

@@ -1,0 +1,188 @@
+import { Connection, Keypair } from "@solana/web3.js";
+import { AGENT_ADDRESS } from "./constants.js";
+import { CgClient, topPool, parseTokenInfo, type BalancesResponse, type PnlResponse } from "./cg.js";
+import { screen, sentenceFor, utcDate, type CgInputs } from "./decide.js";
+import { prepareHarvest, type HarvestAttempt } from "./harvest.js";
+import { readTokenAccount } from "./onchain.js";
+import { loadOwners, type OwnerFile } from "./owners.js";
+import { harvestedOn, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { sendChecked, sendMemo } from "./send.js";
+import type { CoinSetting, OutcomeCode } from "./types.js";
+
+export interface RunOptions {
+  /** Directory that holds runs/ and owners/. */
+  root: string;
+  ownersDir: string;
+  connection: Connection;
+  cg: CgClient;
+  /** Agent key. Without it the run only simulates. */
+  agent: Keypair | null;
+  version: string;
+  now?: Date;
+  priorityMicroLamports?: number;
+  /** Public address the agent key must match. Defaults to the published agent address. */
+  agentAddress?: string;
+  /** Test hooks. */
+  prepare?: typeof prepareHarvest;
+  readAccount?: typeof readTokenAccount;
+  send?: typeof sendChecked;
+  memo?: typeof sendMemo;
+}
+
+const failed = (code: OutcomeCode, coin: CoinSetting, extra: Partial<CoinRecord> = {}): CoinRecord => ({
+  mint: coin.mint,
+  symbol: coin.symbol,
+  code,
+  sentence: sentenceFor(code),
+  numbers: {},
+  cg: [],
+  ...extra,
+});
+
+/** One slot: check every granted coin, harvest what passes, publish the record whatever happened. */
+export async function runSlot(o: RunOptions): Promise<RunFile> {
+  const started = Date.now();
+  const now = o.now ?? new Date();
+  const day = utcDate(now);
+  const prepare = o.prepare ?? prepareHarvest;
+  const readAccount = o.readAccount ?? readTokenAccount;
+  const live = o.agent !== null;
+  const agentAddress = o.agentAddress ?? AGENT_ADDRESS;
+  if (o.agent && o.agent.publicKey.toBase58() !== agentAddress) throw new Error("agent key does not match the published agent address");
+
+  const alerts: string[] = [];
+  const owners: OwnerRecord[] = [];
+  let ownerFiles: OwnerFile[] = [];
+  try {
+    ownerFiles = loadOwners(o.ownersDir);
+  } catch (e) {
+    alerts.push(`owner files rejected: ${(e as Error).message}`);
+  }
+
+  if (live) {
+    const lamports = await o.connection.getBalance(o.agent!.publicKey).catch(() => null);
+    if (lamports !== null && lamports < 10_000_000) alerts.push(`agent balance low: ${lamports} lamports`);
+  }
+
+  let solUsd = 0;
+  let solRef = null as CoinRecord["cg"][number] | null;
+  try {
+    const s = await o.cg.solUsd();
+    solUsd = s.json.solana.usd;
+    solRef = s.ref;
+  } catch (e) {
+    alerts.push(`SOL price unavailable: ${(e as Error).message}`);
+  }
+
+  for (const of of ownerFiles) {
+    const rec: OwnerRecord = { owner: of.settings.owner, settingsHash: of.hash, coins: [] };
+    owners.push(rec);
+    let pnl: PnlResponse | null = null;
+    let pnlRef: CoinRecord["cg"][number] | null = null;
+    try {
+      const r = await o.cg.walletPnl(of.settings.owner);
+      pnl = r.json;
+      pnlRef = r.ref;
+    } catch (e) {
+      alerts.push(`wallet PnL unavailable for ${of.settings.owner}: ${(e as Error).message}`);
+    }
+    let prices: Record<string, string | null> = {};
+    let priceRef: CoinRecord["cg"][number] | null = null;
+    try {
+      const mints = [...new Set(of.settings.coins.flatMap((c) => [c.mint, ...(c.twinMint ? [c.twinMint] : [])]))];
+      const p = await o.cg.tokenPrices(mints);
+      prices = p.json.data.attributes.token_prices;
+      priceRef = p.ref;
+    } catch (e) {
+      alerts.push(`prices unavailable: ${(e as Error).message}`);
+    }
+
+    for (const coin of of.settings.coins) {
+      const refs = [pnlRef, priceRef, solRef].filter((x): x is NonNullable<typeof x> => x !== null);
+      try {
+        rec.coins.push(await oneCoin({ coin, of, pnl, prices, solUsd, refs }));
+      } catch (e) {
+        rec.coins.push(failed("FAILED_RPC", coin, { cg: refs, numbers: { error: (e as Error).message.slice(0, 160) } }));
+      }
+    }
+  }
+
+  async function oneCoin(a: { coin: CoinSetting; of: OwnerFile; pnl: PnlResponse | null; prices: Record<string, string | null>; solUsd: number; refs: CoinRecord["cg"] }): Promise<CoinRecord> {
+    const { coin, of: ownerFile } = a;
+    const owner = ownerFile.settings.owner;
+    const onchain = await readAccount(o.connection, coin.ata);
+
+    let info = null;
+    let infoRef = null;
+    let reserve: number | null = null;
+    let poolRef = null;
+    try {
+      const i = await o.cg.tokenInfo(coin.mint);
+      info = parseTokenInfo(i.json);
+      infoRef = i.ref;
+      const p = await o.cg.tokenPools(coin.mint);
+      reserve = topPool(p.json)?.reserveUsd ?? null;
+      poolRef = p.ref;
+    } catch {
+      /* a missing token check fails closed in screen() */
+    }
+    const cgRefs = [...a.refs, ...[infoRef, poolRef].filter((x): x is NonNullable<typeof x> => x !== null)];
+
+    const stat = a.pnl?.data.attributes.token_stats.find((t) => t.address === coin.mint);
+    const avg = stat?.average_buy_price_usd != null ? Number(stat.average_buy_price_usd) : null;
+    const priceRaw = a.prices[coin.mint];
+    const cgIn: CgInputs = { avgCostUsd: avg, priceUsd: priceRaw != null ? Number(priceRaw) : null, info, poolReserveUsd: reserve };
+
+    const s = screen({
+      settings: ownerFile.settings,
+      coin,
+      agent: agentAddress,
+      onchain,
+      cg: cgIn,
+      harvestedToday: harvestedOn(o.root, owner, coin.mint, day),
+      spentRaw: spentUnderGrant(o.root, owner, coin.mint, ownerFile.hash),
+    });
+    if (!s.proceed) return { mint: coin.mint, symbol: coin.symbol, code: s.code, sentence: s.sentence, numbers: s.numbers, cg: cgRefs };
+
+    const twinRaw = coin.twinMint ? a.prices[coin.twinMint] : null;
+    const attempt: HarvestAttempt = await prepare({
+      connection: o.connection,
+      owner,
+      coin,
+      settings: ownerFile.settings,
+      amountRaw: s.amountRaw,
+      priceUsd: cgIn.priceUsd!,
+      twinPriceUsd: twinRaw != null ? Number(twinRaw) : null,
+      solUsd: a.solUsd,
+      poolReserveUsd: reserve!,
+      withApprove: false,
+      memo: `harvo harvest ${coin.symbol}`,
+      priorityMicroLamports: o.priorityMicroLamports,
+    });
+    const base = { mint: coin.mint, symbol: coin.symbol, numbers: s.numbers, cg: cgRefs };
+    if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code), ...attempt.partial, numbers: { ...s.numbers, ...(attempt.partial.numbers ?? {}) } };
+
+    if (!live) {
+      // Simulation only: report what would have happened, without a transaction signature.
+      return { ...base, code: "WOULD_HARVEST", sentence: sentenceFor("WOULD_HARVEST"), ...attempt.partial };
+    }
+
+    const beforeBal = onchain.balance.toString();
+    const sent = await (o.send ?? sendChecked)(o.connection, o.agent!, attempt.build.tx);
+    const code: OutcomeCode = sent.status === "CONFIRMED" ? "HARVESTED" : "PENDING";
+    const after = await readAccount(o.connection, coin.ata);
+    return {
+      ...base,
+      code,
+      sentence: sentenceFor(code),
+      ...attempt.partial,
+      tx: { signature: sent.signature, status: sent.status },
+      before: { ownerUnits: beforeBal },
+      after: { ownerUnits: after.balance.toString() },
+    };
+  }
+
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}) };
+  const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
+  return recordRun(o.root, body, memo);
+}

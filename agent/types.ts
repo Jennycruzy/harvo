@@ -42,6 +42,7 @@ export type OutcomeCode =
   | "DROPPED"
   | "MISSED"
   | "PENDING"
+  | "WOULD_HARVEST"
   | `SIM_FAILED:${string}`;
 
 export interface TokenInfo {

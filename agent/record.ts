@@ -1,0 +1,221 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { chainHash, GENESIS_HASH } from "./hash.js";
+import type { CheckResult } from "./checks.js";
+import type { Numbers } from "./decide.js";
+import type { CgRef, OutcomeCode } from "./types.js";
+
+export interface CoinRecord {
+  mint: string;
+  symbol: string;
+  code: OutcomeCode;
+  sentence: string;
+  numbers: Numbers & Record<string, unknown>;
+  cg: CgRef[];
+  quote?: {
+    leg1: { in: string; out: string; venues: string[] };
+    leg2?: { in: string; out: string; venues: string[] };
+    impliedPriceUsd: number;
+    cgPriceUsd: number;
+    gapPct: number;
+    costPct: number;
+    sameVenue: boolean;
+  };
+  checks?: CheckResult[];
+  sim?: { err: unknown; unitsConsumed: number; bytes: number; logsTail: string[] };
+  tx?: { signature: string; status: "CONFIRMED" | "PENDING" | "DROPPED" };
+  before?: Record<string, string>;
+  after?: Record<string, string>;
+}
+
+export interface OwnerRecord {
+  owner: string;
+  settingsHash: string;
+  coins: CoinRecord[];
+}
+
+export interface RunBody {
+  slot: string;
+  version: string;
+  mode: "live" | "simulate";
+  owners: OwnerRecord[];
+  durationMs: number;
+  alerts?: string[];
+}
+
+export interface RunFile extends RunBody {
+  n: number;
+  prevHash: string;
+  hash: string;
+  memoSig: string | null;
+}
+
+export interface IndexEntry {
+  n: number;
+  file: string;
+  slot: string;
+  hash: string;
+  memoSig: string | null;
+  harvested: number;
+  lossUsd: number;
+  missed: boolean;
+  codes: Record<string, number>;
+}
+
+export interface RunIndex {
+  runs: IndexEntry[];
+}
+
+const indexPath = (root: string) => join(root, "runs", "index.json");
+
+export function readIndex(root: string): RunIndex {
+  const p = indexPath(root);
+  if (!existsSync(p)) return { runs: [] };
+  return JSON.parse(readFileSync(p, "utf8")) as RunIndex;
+}
+
+export const runFileName = (slotIso: string): string => {
+  const d = new Date(slotIso);
+  const day = d.toISOString().slice(0, 10);
+  const hhmm = d.toISOString().slice(11, 16).replace(":", "");
+  return `runs/${day}/${hhmm}.json`;
+};
+
+/** The part of a run file that the hash covers. */
+export const hashBody = (f: RunFile): unknown => {
+  const { hash: _h, memoSig: _m, ...rest } = f;
+  return rest;
+};
+
+export function summarize(f: RunFile, file: string): IndexEntry {
+  const codes: Record<string, number> = {};
+  let harvested = 0;
+  let lossUsd = 0;
+  for (const o of f.owners)
+    for (const c of o.coins) {
+      const key = c.code.startsWith("SIM_FAILED") ? "SIM_FAILED" : c.code;
+      codes[key] = (codes[key] ?? 0) + 1;
+      if (c.code === "HARVESTED") {
+        harvested++;
+        lossUsd += Number(c.numbers.lossUsd ?? 0);
+      }
+    }
+  return { n: f.n, file, slot: f.slot, hash: f.hash, memoSig: f.memoSig, harvested, lossUsd: Number(lossUsd.toFixed(6)), missed: f.alerts?.includes("MISSED") ?? false, codes };
+}
+
+/**
+ * Write a run file chained to the previous one. The memo callback sends the on-chain receipt
+ * for the hash and returns its signature; if it fails the run is still recorded, without one.
+ */
+export async function recordRun(
+  root: string,
+  body: RunBody,
+  sendMemo?: (text: string) => Promise<string>,
+): Promise<RunFile> {
+  const index = readIndex(root);
+  const last = index.runs[index.runs.length - 1];
+  const n = (last?.n ?? 0) + 1;
+  const prevHash = last?.hash ?? GENESIS_HASH;
+  const file: RunFile = { ...body, n, prevHash, hash: "", memoSig: null };
+  file.hash = chainHash(prevHash, hashBody(file));
+  if (sendMemo) {
+    try {
+      file.memoSig = await sendMemo(`harvo run ${n} ${file.hash}`);
+    } catch {
+      file.memoSig = null;
+    }
+  }
+  const rel = runFileName(body.slot);
+  const abs = join(root, rel);
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, JSON.stringify(file, null, 2) + "\n");
+  index.runs.push(summarize(file, rel));
+  writeFileSync(indexPath(root), JSON.stringify(index, null, 2) + "\n");
+  return file;
+}
+
+export interface VerifyProblem {
+  n: number | null;
+  problem: string;
+}
+
+/** Recompute every hash and the links between files. */
+export function verifyChain(root: string): VerifyProblem[] {
+  const problems: VerifyProblem[] = [];
+  const index = readIndex(root);
+  let prev = GENESIS_HASH;
+  let expectedN = 1;
+  for (const e of index.runs) {
+    const path = join(root, e.file);
+    if (!existsSync(path)) {
+      problems.push({ n: e.n, problem: `missing file ${e.file}` });
+      continue;
+    }
+    const f = JSON.parse(readFileSync(path, "utf8")) as RunFile;
+    if (f.n !== expectedN) problems.push({ n: f.n, problem: `expected run ${expectedN}` });
+    if (f.prevHash !== prev) problems.push({ n: f.n, problem: "prevHash does not match the earlier run" });
+    const h = chainHash(f.prevHash, hashBody(f));
+    if (h !== f.hash) problems.push({ n: f.n, problem: "hash does not match the file contents" });
+    if (e.hash !== f.hash) problems.push({ n: f.n, problem: "index hash differs from file" });
+    prev = f.hash;
+    expectedN = f.n + 1;
+  }
+  return problems;
+}
+
+export interface Stats {
+  slotsRun: number;
+  harvests: number;
+  missed: number;
+  lossBookedUsd: number;
+  firstSlot: string | null;
+  lastSlot: string | null;
+}
+
+export function stats(root: string): Stats {
+  const idx = readIndex(root).runs;
+  const s: Stats = { slotsRun: 0, harvests: 0, missed: 0, lossBookedUsd: 0, firstSlot: idx[0]?.slot ?? null, lastSlot: idx[idx.length - 1]?.slot ?? null };
+  for (const e of idx) {
+    if (e.missed) s.missed++;
+    else s.slotsRun++;
+    s.harvests += e.harvested;
+    s.lossBookedUsd += e.lossUsd;
+  }
+  s.lossBookedUsd = Number(s.lossBookedUsd.toFixed(6));
+  return s;
+}
+
+export const listRunFiles = (root: string): string[] => {
+  const base = join(root, "runs");
+  if (!existsSync(base)) return [];
+  return readdirSync(base, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => readdirSync(join(base, d.name)).map((f) => join("runs", d.name, f)));
+};
+
+function readRun(root: string, file: string): RunFile {
+  return JSON.parse(readFileSync(join(root, file), "utf8")) as RunFile;
+}
+
+/** Records of one owner and coin across all runs, oldest first. */
+export function coinHistory(root: string, owner: string, mint: string): Array<{ run: RunFile; coin: CoinRecord; settingsHash: string }> {
+  const out: Array<{ run: RunFile; coin: CoinRecord; settingsHash: string }> = [];
+  for (const e of readIndex(root).runs) {
+    if (!existsSync(join(root, e.file))) continue;
+    const run = readRun(root, e.file);
+    for (const o of run.owners)
+      if (o.owner === owner)
+        for (const c of o.coins) if (c.mint === mint) out.push({ run, coin: c, settingsHash: o.settingsHash });
+  }
+  return out;
+}
+
+/** True when this coin was already harvested on the given UTC day. */
+export const harvestedOn = (root: string, owner: string, mint: string, day: string): boolean =>
+  coinHistory(root, owner, mint).some((h) => h.coin.code === "HARVESTED" && h.run.slot.slice(0, 10) === day);
+
+/** Raw units sold for this coin under the grant with the given settings hash. */
+export const spentUnderGrant = (root: string, owner: string, mint: string, settingsHash: string): bigint =>
+  coinHistory(root, owner, mint)
+    .filter((h) => h.coin.code === "HARVESTED" && h.settingsHash === settingsHash)
+    .reduce((sum, h) => sum + BigInt(String(h.coin.numbers.amountRaw ?? "0")), 0n);
