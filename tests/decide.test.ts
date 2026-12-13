@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { judgeQuote, safetyFailure, screen, sentenceFor, slippageBps, type ScreenInput } from "../agent/decide.js";
+import { AGENT_ADDRESS } from "../agent/constants.js";
+import type { TokenInfo } from "../agent/types.js";
+
+const goodInfo: TokenInfo = {
+  gtScore: 80,
+  mintAuthority: "no",
+  freezeAuthority: "no",
+  isHoneypot: "unknown",
+  categories: [],
+  categoryIds: [],
+  coingeckoCoinId: null,
+};
+
+const base = (over: Partial<ScreenInput> = {}): ScreenInput => ({
+  settings: { owner: "Owner1111111111111111111111111111111111111", coins: [], thresholdPct: 10, minLossUsd: 1, maxCostPct: 1, country: "US" },
+  coin: { mint: "Mint", symbol: "WIF", decimals: 6, ata: "Ata", budget: "1000000000", pack: "same" },
+  agent: AGENT_ADDRESS,
+  onchain: { delegate: AGENT_ADDRESS, delegatedAmount: 500_000_000n, balance: 800_000_000n },
+  cg: { avgCostUsd: 1, priceUsd: 0.5, info: goodInfo, poolReserveUsd: 10_000_000 },
+  harvestedToday: false,
+  grantSeen: true,
+  ...over,
+});
+
+describe("screen", () => {
+  it("proceeds when down past the threshold with enough budget", () => {
+    const r = screen(base());
+    expect(r.proceed).toBe(true);
+    if (r.proceed) {
+      expect(r.amountRaw).toBe(500_000_000n);
+      expect(r.numbers.units).toBe(500);
+      expect(r.numbers.lossUsd).toBe(250);
+      expect(r.numbers.lossPct).toBe(50);
+    }
+  });
+
+  it("reports NOTHING_TO_DO when the coin is not down enough", () => {
+    const r = screen(base({ cg: { ...base().cg, priceUsd: 0.95 } }));
+    expect(r).toMatchObject({ proceed: false, code: "NOTHING_TO_DO" });
+  });
+
+  it("reports NOTHING_TO_DO when the coin is above cost", () => {
+    expect(screen(base({ cg: { ...base().cg, priceUsd: 2 } }))).toMatchObject({ code: "NOTHING_TO_DO" });
+  });
+
+  it("reports BELOW_MIN_LOSS when the dollar loss is small", () => {
+    const r = screen(base({ onchain: { delegate: AGENT_ADDRESS, delegatedAmount: 1_000_000n, balance: 1_000_000n } }));
+    expect(r).toMatchObject({ code: "BELOW_MIN_LOSS" });
+  });
+
+  it("stops when the delegate is another address", () => {
+    expect(screen(base({ onchain: { ...base().onchain, delegate: "Other" } }))).toMatchObject({ code: "DELEGATE_REPLACED" });
+  });
+
+  it("tells a revoked permission from a replaced one", () => {
+    expect(screen(base({ onchain: { ...base().onchain, delegate: null } }))).toMatchObject({ code: "REVOKED" });
+    expect(screen(base({ onchain: { ...base().onchain, delegate: null }, grantSeen: false }))).toMatchObject({ code: "DELEGATE_REPLACED" });
+  });
+
+  it("reports BUDGET_SPENT when nothing is left to move", () => {
+    expect(screen(base({ onchain: { ...base().onchain, delegatedAmount: 0n } }))).toMatchObject({ code: "BUDGET_SPENT" });
+  });
+
+  it("reports ALREADY_TODAY", () => {
+    expect(screen(base({ harvestedToday: true }))).toMatchObject({ code: "ALREADY_TODAY" });
+  });
+
+  it("reports COST_UNKNOWN when CoinGecko has no average cost", () => {
+    expect(screen(base({ cg: { ...base().cg, avgCostUsd: null } }))).toMatchObject({ code: "COST_UNKNOWN" });
+    expect(screen(base({ cg: { ...base().cg, avgCostUsd: 0 } }))).toMatchObject({ code: "COST_UNKNOWN" });
+  });
+
+  it("reports SAFETY_CHECK on each failing field", () => {
+    const fails: Array<Partial<TokenInfo>> = [
+      { mintAuthority: "yes" },
+      { mintAuthority: "unknown" },
+      { freezeAuthority: "yes" },
+      { isHoneypot: "yes" },
+      { gtScore: 10 },
+      { gtScore: null },
+    ];
+    for (const f of fails) {
+      expect(screen(base({ cg: { ...base().cg, info: { ...goodInfo, ...f } } }))).toMatchObject({ code: "SAFETY_CHECK" });
+    }
+    expect(screen(base({ cg: { ...base().cg, info: null } }))).toMatchObject({ code: "SAFETY_CHECK" });
+    expect(screen(base({ cg: { ...base().cg, poolReserveUsd: 500 } }))).toMatchObject({ code: "SAFETY_CHECK" });
+  });
+
+  it("limits the trade to half a percent of the pool", () => {
+    // 0.5% of $10,000 reserve = $50 at $0.5 = 100 units
+    const r = screen(base({ cg: { ...base().cg, poolReserveUsd: 10_000 } }));
+    expect(r.proceed).toBe(true);
+    if (r.proceed) expect(r.amountRaw).toBe(100_000_000n);
+  });
+
+  it("reports SIZE_CAP when the pool limit leaves too small a loss", () => {
+    const b = base();
+    const r = screen(base({ settings: { ...b.settings, minLossUsd: 100 }, cg: { ...b.cg, poolReserveUsd: 10_000 } }));
+    expect(r).toMatchObject({ proceed: false, code: "SIZE_CAP" });
+  });
+
+  it("never trades more than the owner granted for the coin", () => {
+    const r = screen(base({ coin: { ...base().coin, budget: "100000000" } }));
+    expect(r.proceed && r.amountRaw).toBe(100_000_000n);
+  });
+
+  it("never trades more than the owner holds", () => {
+    const r = screen(base({ onchain: { ...base().onchain, balance: 20_000_000n } }));
+    expect(r.proceed && r.amountRaw).toBe(20_000_000n);
+  });
+
+  it("is deterministic", () => {
+    expect(JSON.stringify(screen(base()), (_k, v) => (typeof v === "bigint" ? v.toString() : v))).toBe(
+      JSON.stringify(screen(base()), (_k, v) => (typeof v === "bigint" ? v.toString() : v)),
+    );
+  });
+});
+
+describe("safetyFailure", () => {
+  it("passes a clean token", () => expect(safetyFailure(goodInfo, 50_000)).toBeNull());
+  it("names the reason", () => expect(safetyFailure({ ...goodInfo, freezeAuthority: "yes" }, 50_000)).toMatch(/freeze/));
+});
+
+describe("judgeQuote", () => {
+  const settings = base().settings;
+  it("accepts a close price and a low cost", () => {
+    const r = judgeQuote({ soldValueUsd: 100, returnedValueUsd: 99.7, impliedPriceUsd: 1.003, cgPriceUsd: 1 }, settings);
+    expect(r.ok).toBe(true);
+    expect(r.costPct).toBeCloseTo(0.3, 5);
+  });
+  it("rejects a price gap above 1%", () => {
+    expect(judgeQuote({ soldValueUsd: 100, returnedValueUsd: 99.9, impliedPriceUsd: 1.02, cgPriceUsd: 1 }, settings)).toMatchObject({ ok: false, code: "PRICE_GAP" });
+  });
+  it("rejects when the pool price stream disagrees", () => {
+    expect(judgeQuote({ soldValueUsd: 100, returnedValueUsd: 99.9, impliedPriceUsd: 1, cgPriceUsd: 1, streamPriceUsd: 1.05 }, settings)).toMatchObject({ ok: false, code: "PRICE_GAP" });
+  });
+  it("rejects a cost above the limit", () => {
+    expect(judgeQuote({ soldValueUsd: 100, returnedValueUsd: 98, impliedPriceUsd: 1, cgPriceUsd: 1 }, settings)).toMatchObject({ ok: false, code: "COST_ABOVE_LIMIT" });
+  });
+});
+
+describe("slippageBps", () => {
+  it("is three times the impact but never above 1%", () => {
+    expect(slippageBps(0.05)).toBe(15);
+    expect(slippageBps(2)).toBe(100);
+    expect(slippageBps(0)).toBe(10);
+  });
+});
+
+describe("sentences", () => {
+  it("has plain words for every code and for failed checks", () => {
+    expect(sentenceFor("PRICE_GAP")).toMatch(/1%/);
+    expect(sentenceFor("SIM_FAILED:owner_sol")).toMatch(/owner_sol/);
+  });
+});

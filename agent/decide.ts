@@ -1,0 +1,182 @@
+import { LIMITS } from "./constants.js";
+import type { CoinSetting, OutcomeCode, Settings, TokenInfo } from "./types.js";
+
+/** Plain-words sentence for every outcome code, shown on the runs page. */
+export const SENTENCES: Record<string, string> = {
+  HARVESTED: "Sold the coin at a loss and bought it back in one transaction.",
+  NOTHING_TO_DO: "The coin is not down enough against your cost, so nothing was done.",
+  BELOW_MIN_LOSS: "The loss is smaller than the minimum you set, so nothing was done.",
+  COST_ABOVE_LIMIT: "The round trip would cost more than the limit you set, so nothing was sent.",
+  PRICE_GAP: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.",
+  SIZE_CAP: "The trade would be too large for the pool, so nothing was sent.",
+  SAFETY_CHECK: "CoinGecko's token check did not pass, so the agent left the coin alone.",
+  COST_UNKNOWN: "CoinGecko has no average cost for this coin in this wallet, so nothing was done.",
+  BUDGET_SPENT: "The harvest budget for this coin is used up. Top it up to continue.",
+  DELEGATE_REPLACED: "Another app took over the permission on this coin, so the agent stopped for it.",
+  REVOKED: "The permission was revoked, so the agent stopped for this coin.",
+  ALREADY_TODAY: "This coin was already harvested today (UTC). One harvest per coin per day.",
+  TOKEN2022_UNSUPPORTED: "This coin uses a token type the agent does not handle.",
+  FAILED_RPC: "The Solana network did not answer in time. Nothing was sent.",
+  DROPPED: "The transaction was sent but did not land.",
+  MISSED: "The runner did not check in at this time.",
+  PENDING: "The transaction was sent and is waiting to be confirmed.",
+};
+
+export const sentenceFor = (code: OutcomeCode): string => {
+  if (code.startsWith("SIM_FAILED:")) {
+    return `The simulation failed the "${code.slice("SIM_FAILED:".length)}" check, so nothing was sent.`;
+  }
+  return SENTENCES[code] ?? code;
+};
+
+export interface OnChainState {
+  /** Delegate on the owner's token account, or null when none. */
+  delegate: string | null;
+  delegatedAmount: bigint;
+  balance: bigint;
+}
+
+export interface CgInputs {
+  /** Average buy price in USD from wallet PnL; null when CoinGecko has none. */
+  avgCostUsd: number | null;
+  priceUsd: number | null;
+  info: TokenInfo | null;
+  poolReserveUsd: number | null;
+}
+
+export interface ScreenInput {
+  settings: Settings;
+  coin: CoinSetting;
+  agent: string;
+  onchain: OnChainState;
+  cg: CgInputs;
+  harvestedToday: boolean;
+  /** True when the agent has seen a grant for this coin before. */
+  grantSeen: boolean;
+}
+
+export interface Numbers {
+  units?: number;
+  priceUsd?: number;
+  avgCostUsd?: number;
+  lossUsd?: number;
+  lossPct?: number;
+  valueUsd?: number;
+  poolReserveUsd?: number;
+  amountRaw?: string;
+}
+
+export type Screen =
+  | { proceed: false; code: OutcomeCode; sentence: string; numbers: Numbers }
+  | { proceed: true; amountRaw: bigint; numbers: Numbers };
+
+const skip = (code: OutcomeCode, numbers: Numbers = {}): Screen => ({
+  proceed: false,
+  code,
+  sentence: sentenceFor(code),
+  numbers,
+});
+
+/** Why the token check fails, or null when it passes. */
+export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null): string | null {
+  if (!info) return "no token info";
+  if (info.mintAuthority !== "no") return "mint authority not renounced";
+  if (info.freezeAuthority !== "no") return "freeze authority not renounced";
+  if (info.isHoneypot === "yes") return "flagged as honeypot";
+  if (info.gtScore === null || info.gtScore < LIMITS.minGtScore) return "score below floor";
+  if (reserveUsd === null || reserveUsd < LIMITS.minPoolReserveUsd) return "pool too small";
+  return null;
+}
+
+/**
+ * First half of the decision: everything that can be settled before asking for a quote.
+ * Pure: the same inputs always give the same answer.
+ */
+export function screen(input: ScreenInput): Screen {
+  const { settings, coin, agent, onchain, cg } = input;
+
+  if (onchain.delegate === null) {
+    return skip(input.grantSeen ? "REVOKED" : "DELEGATE_REPLACED");
+  }
+  if (onchain.delegate !== agent) return skip("DELEGATE_REPLACED");
+
+  if (input.harvestedToday) return skip("ALREADY_TODAY");
+
+  if (safetyFailure(cg.info, cg.poolReserveUsd) !== null) return skip("SAFETY_CHECK");
+
+  if (cg.avgCostUsd === null || !(cg.avgCostUsd > 0)) return skip("COST_UNKNOWN");
+  if (cg.priceUsd === null || !(cg.priceUsd > 0)) return skip("FAILED_RPC");
+
+  const scale = 10 ** coin.decimals;
+  const lossPctFull = ((cg.avgCostUsd - cg.priceUsd) / cg.avgCostUsd) * 100;
+  const base: Numbers = {
+    priceUsd: cg.priceUsd,
+    avgCostUsd: cg.avgCostUsd,
+    lossPct: round(lossPctFull, 4),
+    poolReserveUsd: cg.poolReserveUsd ?? undefined,
+  };
+  if (!(lossPctFull >= settings.thresholdPct)) return skip("NOTHING_TO_DO", base);
+
+  // Size: what the owner holds, what the permission covers, what the pool can take.
+  const covered = minBig(onchain.balance, onchain.delegatedAmount);
+  if (covered <= 0n) return skip("BUDGET_SPENT", base);
+  const grantCap = BigInt(coin.budget);
+  let amount = minBig(covered, grantCap);
+  const poolCapUnits = ((cg.poolReserveUsd ?? 0) * (LIMITS.maxPoolSharePct / 100)) / cg.priceUsd;
+  const poolCapRaw = BigInt(Math.floor(poolCapUnits * scale));
+  if (poolCapRaw <= 0n) return skip("SIZE_CAP", base);
+  amount = minBig(amount, poolCapRaw);
+
+  const units = Number(amount) / scale;
+  const lossUsd = units * (cg.avgCostUsd - cg.priceUsd);
+  const numbers: Numbers = {
+    ...base,
+    units,
+    lossUsd: round(lossUsd, 6),
+    valueUsd: round(units * cg.priceUsd, 6),
+    amountRaw: amount.toString(),
+  };
+  if (!(lossUsd >= settings.minLossUsd)) {
+    // If the pool cap made the trade too small to matter, say so; otherwise the loss is just small.
+    return skip(amount < covered && amount === poolCapRaw ? "SIZE_CAP" : "BELOW_MIN_LOSS", numbers);
+  }
+  return { proceed: true, amountRaw: amount, numbers };
+}
+
+export interface QuoteView {
+  /** Value sold, from the Jupiter quote, in USD (inAmount at CoinGecko price). */
+  soldValueUsd: number;
+  /** What the round trip returns, in USD at CoinGecko prices. */
+  returnedValueUsd: number;
+  /** Price implied by the first Jupiter leg, USD per unit. */
+  impliedPriceUsd: number;
+  cgPriceUsd: number;
+  /** Optional second price source (pool price over WebSocket), USD per unit. */
+  streamPriceUsd?: number | null;
+}
+
+export type QuoteJudgement = { ok: true; costPct: number; gapPct: number } | { ok: false; code: OutcomeCode; costPct: number; gapPct: number };
+
+/** Second half: compare the quote with CoinGecko and with the cost limit. */
+export function judgeQuote(view: QuoteView, settings: Settings): QuoteJudgement {
+  const gapPct = (Math.abs(view.impliedPriceUsd - view.cgPriceUsd) / view.cgPriceUsd) * 100;
+  const costPct = ((view.soldValueUsd - view.returnedValueUsd) / view.soldValueUsd) * 100;
+  if (gapPct > LIMITS.maxPriceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct };
+  if (view.streamPriceUsd != null) {
+    const streamGap = (Math.abs(view.streamPriceUsd - view.cgPriceUsd) / view.cgPriceUsd) * 100;
+    if (streamGap > LIMITS.maxPriceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct: streamGap };
+  }
+  if (costPct > settings.maxCostPct) return { ok: false, code: "COST_ABOVE_LIMIT", costPct, gapPct };
+  return { ok: true, costPct, gapPct };
+}
+
+/** Slippage per leg: the smaller of 1% and three times the expected impact. */
+export function slippageBps(expectedImpactPct: number): number {
+  const bps = Math.ceil(expectedImpactPct * 100 * 3);
+  return Math.max(10, Math.min(LIMITS.maxSlippageBps, bps));
+}
+
+export const utcDate = (d: Date): string => d.toISOString().slice(0, 10);
+
+const minBig = (a: bigint, b: bigint): bigint => (a < b ? a : b);
+const round = (n: number, dp: number): number => Number(n.toFixed(dp));
