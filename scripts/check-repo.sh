@@ -66,16 +66,16 @@ case "$mode" in
     ;;
   all)
     # whole tree and history
-    git ls-files | while IFS= read -r f; do
+    while IFS= read -r f; do
       b="$(basename "$f")"
-      printf '%s' "$b" | grep -Eiq "$BANNED_FILES" && echo "check-repo: file name not allowed: $f" >&2 && exit 1
-    done || fail=1
-    git log --format='%an <%ae>|%cn <%ce>' | while IFS='|' read -r a c; do
-      [ "$a" = "$EXPECT_AUTHOR" ] && [ "$c" = "$EXPECT_AUTHOR" ] || { echo "check-repo: wrong identity in history: $a | $c" >&2; exit 1; }
-    done || fail=1
+      if grep -Eiq "$BANNED_FILES" <<<"$b"; then bad "file name not allowed: $f"; fi
+    done < <(git ls-files)
+    while IFS='|' read -r a c; do
+      if [ "$a" != "$EXPECT_AUTHOR" ] || [ "$c" != "$EXPECT_AUTHOR" ]; then bad "wrong identity in history: $a | $c"; fi
+    done < <(git log --format='%an <%ae>|%cn <%ce>')
     scan_text "history" < <(git log --format='%B')
-    for d in .next app/.next dist; do
-      [ -d "$d" ] && grep -rIl -F -f <(secret_prefixes) "$d" >/dev/null 2>&1 && bad "key value prefix in $d"
+    for d in .next web/.next dist; do
+      if [ -d "$d" ] && grep -rIl -F -f <(secret_prefixes) "$d" >/dev/null 2>&1; then bad "key value prefix in $d"; fi
     done
     ;;
   *) echo "usage: check-repo.sh pre-commit|commit-msg <file>|all" >&2; exit 2 ;;
