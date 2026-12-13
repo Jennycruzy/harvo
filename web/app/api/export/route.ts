@@ -1,4 +1,6 @@
+import { EXPORT_HEADER, exportRows } from "@agent/export";
 import { loadAllRuns } from "@/lib/server/data";
+import { decimalsFor } from "@/lib/server/decimals";
 import { fail } from "@/lib/server/http";
 
 const csv = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
@@ -7,14 +9,11 @@ const csv = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 export async function GET(req: Request) {
   try {
     const owner = new URL(req.url).searchParams.get("owner") ?? "";
-    const rows = [["date", "coin", "mint", "units", "proceeds_usd", "average_cost_usd", "loss_usd", "transaction"]];
-    for (const run of await loadAllRuns(1000))
-      for (const o of run.owners)
-        if (!owner || o.owner === owner)
-          for (const c of o.coins)
-            if (c.code === "HARVESTED" && c.tx)
-              rows.push([run.slot, c.symbol, c.mint, c.numbers.units, c.numbers.valueUsd, c.numbers.avgCostUsd, c.numbers.lossUsd, c.tx.signature].map(csv) as string[]);
-    const body = rows.map((r) => r.join(",")).join("\n") + "\n";
+    const runs = await loadAllRuns(1000);
+    const decimals: Record<string, number> = {};
+    for (const run of runs.filter((r) => r.owners.some((o) => o.coins.some((c) => c.code === "HARVESTED")))) Object.assign(decimals, await decimalsFor(run));
+    const rows = [EXPORT_HEADER, ...exportRows(runs, owner, decimals)];
+    const body = rows.map((r) => r.map(csv).join(",")).join("\n") + "\n";
     return new Response(body, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="harvo-realised-losses.csv"' } });
   } catch (e) {
     return fail(e);
