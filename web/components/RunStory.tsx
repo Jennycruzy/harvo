@@ -81,11 +81,11 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
   );
 }
 
-export function RunStory({ run, decimals = {} }: { run: RunFile; decimals?: Record<string, number> }) {
+export function RunStory({ run, decimals = {}, recorded = false }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`chip ${run.mode === "live" ? "chip-grey" : "chip-amber"}`}>{run.mode === "live" ? "Live" : "SIMULATED, NOTHING SENT"}</span>
+        <span className={`chip ${run.mode === "live" ? "chip-grey" : "chip-amber"}`}>{recorded ? "Recorded" : run.mode === "live" ? "Live" : "SIMULATED, NOTHING SENT"}</span>
         <span className="num">{utcStamp(run.slot)}</span>
       </div>
       {run.alerts?.filter((a) => a !== TEST_NOTE && a !== "manual harvest").length ? <p className="card">{run.alerts.filter((a) => a !== TEST_NOTE && a !== "manual harvest").join(" · ")}</p> : null}

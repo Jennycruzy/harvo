@@ -118,11 +118,11 @@ Your own settings, never advice. The country picker only sets the default.
 
 ## Record so far
 
-From `npm run stats`, on 13 Dec 2026, read from the published run files:
+From `npm run stats`, on 13 Dec 2026 (18:00 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 5 |
+| Slots run | 8 |
 | Harvests | 1 (a test harvest, no loss booked) |
 | Missed slots | 0 |
 | Loss booked | $0.00 |
