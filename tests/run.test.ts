@@ -223,3 +223,49 @@ describe("average cost fallback", () => {
     expect(f.owners[0]!.coins[0]!.code).toBe("COST_UNKNOWN");
   });
 });
+
+describe("31-day pack", () => {
+  const wait = { ...settings, coins: [{ ...settings.coins[0]!, pack: "wait31" as const }] };
+  const agent = Keypair.generate();
+  const agentAddr = agent.publicKey.toBase58();
+  const connection = { getBalance: async () => 50_000_000 } as never;
+  const state = (over = {}) => async () => ({ delegate: agentAddr, delegatedAmount: 500_000_000n, balance: 800_000_000n, ...over });
+  const harvestOk = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial: { checks: [], before: { ownerUnits: "800000000", ownerDestUnits: "0" }, after: { ownerUnits: "300000000", ownerDestUnits: "250000000" } } }));
+  const rebuyOk = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial: { checks: [] } }));
+  const send = vi.fn(async () => ({ signature: "SIGX", status: "CONFIRMED" as const }));
+
+  beforeEach(() => {
+    writeFileSync(join(root, "owners", "a.json"), JSON.stringify({ settings: wait, hash: settingsHash(wait), grantSig: "sig" }));
+    harvestOk.mockClear(); rebuyOk.mockClear(); send.mockClear();
+  });
+  const slot = (iso: string, over: Record<string, unknown> = {}) =>
+    runSlot(opts({ agent, agentAddress: agentAddr, connection, prepare: harvestOk, prepareRebuy: rebuyOk, send, memo: async () => "M", readAccount: state(), now: new Date(iso), ...over }));
+
+  it("sells now, schedules the buy back for 31 days later, then buys back when due", async () => {
+    const first = await slot("2026-12-14T10:00:00Z");
+    const c1 = first.owners[0]!.coins[0]!;
+    expect(c1.code).toBe("HARVESTED");
+    expect(c1.numbers.rebuyUsdcRaw).toBe("250000000");
+    expect(c1.numbers.rebuyDueAt).toBe("2027-01-14T10:00:00.000Z");
+
+    const waiting = await slot("2026-12-20T10:00:00Z");
+    expect(waiting.owners[0]!.coins[0]!.code).toBe("REBUY_SCHEDULED");
+    expect(rebuyOk).not.toHaveBeenCalled();
+
+    const due = await slot("2027-01-14T10:30:00Z");
+    expect(due.owners[0]!.coins[0]!.code).toBe("REBOUGHT");
+    expect(rebuyOk).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
+
+    const after = await slot("2027-01-15T10:00:00Z");
+    expect(after.owners[0]!.coins[0]!.code).not.toBe("REBOUGHT");
+    expect(rebuyOk).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send the buy back when the USDC permission is missing", async () => {
+    await slot("2026-12-14T10:00:00Z");
+    const r = await slot("2027-01-15T10:00:00Z", { readAccount: state({ delegate: null }) });
+    expect(r.owners[0]!.coins[0]!.code).toBe("REBUY_BLOCKED");
+    expect(rebuyOk).not.toHaveBeenCalled();
+  });
+});

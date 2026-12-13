@@ -240,3 +240,22 @@ export function harvestEvents(root: string, owner: string, mint: string, decimal
   }
   return out;
 }
+
+export interface PendingRebuy {
+  dueAt: string;
+  usdcRaw: bigint;
+  sellTx: string;
+}
+
+/** The oldest 31-day sale of this coin that has not been bought back yet. */
+export function pendingRebuy(root: string, owner: string, mint: string): PendingRebuy | null {
+  const hist = coinHistory(root, owner, mint);
+  const done = new Set(hist.filter((h) => h.coin.code === "REBOUGHT").map((h) => String(h.coin.numbers.rebuyOf ?? "")));
+  for (const h of hist) {
+    const n = h.coin.numbers;
+    if (h.coin.code === "HARVESTED" && n.rebuyDueAt && n.rebuyUsdcRaw && h.coin.tx && !done.has(h.coin.tx.signature)) {
+      return { dueAt: String(n.rebuyDueAt), usdcRaw: BigInt(String(n.rebuyUsdcRaw)), sellTx: h.coin.tx.signature };
+    }
+  }
+  return null;
+}

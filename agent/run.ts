@@ -1,12 +1,14 @@
-import { Connection, Keypair } from "@solana/web3.js";
-import { AGENT_ADDRESS } from "./constants.js";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { AGENT_ADDRESS, USDC_MINT } from "./constants.js";
 import { CgClient, topPool, parseTokenInfo, type BalancesResponse, type PnlResponse } from "./cg.js";
 import { screen, sentenceFor, utcDate, type CgInputs } from "./decide.js";
-import { prepareHarvest, type HarvestAttempt } from "./harvest.js";
+import { ata } from "./build.js";
+import { prepareHarvest, prepareRebuy, type HarvestAttempt } from "./harvest.js";
 import { readTokenAccount } from "./onchain.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { harvestedOn, harvestEvents, pendingRebuy, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo } from "./send.js";
 import { streamPrice } from "./stream.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
@@ -27,6 +29,7 @@ export interface RunOptions {
   streamPrice?: (mint: string) => Promise<{ priceUsd: number } | null>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
+  prepareRebuy?: typeof prepareRebuy;
   readAccount?: typeof readTokenAccount;
   send?: typeof sendChecked;
   memo?: typeof sendMemo;
@@ -176,6 +179,27 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     const priceRaw = a.prices[coin.mint];
     const cgIn: CgInputs = { avgCostUsd: avg, priceUsd: priceRaw != null ? Number(priceRaw) : null, info, poolReserveUsd: reserve };
 
+    if (coin.pack === "wait31") {
+      const pend = pendingRebuy(o.root, owner, coin.mint);
+      if (pend) {
+        const meta = { mint: coin.mint, symbol: coin.symbol, cg: cgRefs };
+        const due = Date.parse(pend.dueAt) <= now.getTime();
+        const nums = { rebuyDueAt: pend.dueAt, rebuyUsdcRaw: pend.usdcRaw.toString(), rebuyOf: pend.sellTx };
+        if (!due) return { ...meta, code: "REBUY_SCHEDULED", sentence: sentenceFor("REBUY_SCHEDULED"), numbers: nums };
+        const usdcAta = ata(new PublicKey(USDC_MINT), new PublicKey(owner), TOKEN_PROGRAM_ID).toBase58();
+        const allowance = await readAccount(o.connection, usdcAta);
+        if (allowance.delegate !== agentAddress || allowance.delegatedAmount < pend.usdcRaw || allowance.balance < pend.usdcRaw || !(cgIn.priceUsd! > 0) || reserve === null) {
+          return { ...meta, code: "REBUY_BLOCKED", sentence: "The buy back is due, but the USDC permission or balance is not there, so nothing was sent.", numbers: nums };
+        }
+        const att = await (o.prepareRebuy ?? prepareRebuy)({ connection: o.connection, owner, coin, settings: ownerFile.settings, usdcRaw: pend.usdcRaw, priceUsd: cgIn.priceUsd!, poolReserveUsd: reserve, withApprove: false, memo: `harvo rebuy ${coin.symbol}` });
+        if (!att.ok) return { ...meta, code: att.code, sentence: sentenceFor(att.code), ...att.partial, numbers: nums };
+        if (!live) return { ...meta, code: "WOULD_HARVEST", sentence: sentenceFor("WOULD_HARVEST"), ...att.partial, numbers: nums };
+        const sent = await (o.send ?? sendChecked)(o.connection, o.agent!, att.build.tx);
+        const code: OutcomeCode = sent.status === "CONFIRMED" ? "REBOUGHT" : "PENDING";
+        return { ...meta, code, sentence: sentenceFor(code), ...att.partial, numbers: nums, tx: { signature: sent.signature, status: sent.status } };
+      }
+    }
+
     const s = screen({
       settings: ownerFile.settings,
       coin,
@@ -213,6 +237,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     }
 
     const beforeBal = onchain.balance.toString();
+    const usdcDelta = BigInt(attempt.partial.after?.ownerDestUnits ?? "0") - BigInt(attempt.partial.before?.ownerDestUnits ?? "0");
     const sent = await (o.send ?? sendChecked)(o.connection, o.agent!, attempt.build.tx);
     const code: OutcomeCode = sent.status === "CONFIRMED" ? "HARVESTED" : "PENDING";
     const after = await readAccount(o.connection, coin.ata);
@@ -222,8 +247,9 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       sentence: sentenceFor(code),
       ...attempt.partial,
       tx: { signature: sent.signature, status: sent.status },
-      before: { ownerUnits: beforeBal },
-      after: { ownerUnits: after.balance.toString() },
+      numbers: coin.pack === "wait31" ? { ...withSource, ...attempt.partial.numbers, rebuyUsdcRaw: usdcDelta.toString(), rebuyDueAt: new Date(now.getTime() + 31 * 86_400_000).toISOString() } : withSource,
+      before: { ...attempt.partial.before, ownerUnits: beforeBal },
+      after: { ...attempt.partial.after, ownerUnits: after.balance.toString() },
     };
   }
 

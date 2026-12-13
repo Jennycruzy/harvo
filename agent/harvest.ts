@@ -1,7 +1,8 @@
 import { PublicKey, type Connection } from "@solana/web3.js";
-import { buildHarvest, tokenProgramFor, type HarvestBuild } from "./build.js";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { ata, buildHarvest, buildRebuy, tokenProgramFor, type HarvestBuild, type RebuyBuild } from "./build.js";
 import { allPass, firstFailure, runChecks, type CheckResult } from "./checks.js";
-import { AGENT_ADDRESS } from "./constants.js";
+import { AGENT_ADDRESS, WSOL_MINT } from "./constants.js";
 import { judgeQuote, slippageBps } from "./decide.js";
 import { readMintExtensions } from "./onchain.js";
 import { simulate, type SimOutcome } from "./sim.js";
@@ -131,3 +132,61 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
   return { ok: true, build, sim, checks, partial };
 }
 const round = (n: number) => Number(n.toFixed(6));
+
+export interface RebuyRequest {
+  connection: Connection;
+  owner: string;
+  coin: CoinSetting;
+  settings: Settings;
+  usdcRaw: bigint;
+  priceUsd: number;
+  poolReserveUsd: number;
+  withApprove: boolean;
+  memo: string;
+}
+
+export type RebuyAttempt =
+  | { ok: false; code: OutcomeCode; partial: Partial<CoinRecord> }
+  | { ok: true; build: RebuyBuild; sim: SimOutcome; checks: CheckResult[]; partial: Partial<CoinRecord> };
+
+/** Buy the coin back after the waiting period. Same rules as a harvest: quote, compare with CoinGecko, simulate, check. */
+export async function prepareRebuy(r: RebuyRequest): Promise<RebuyAttempt> {
+  const { connection: c, coin } = r;
+  const mint = new PublicKey(coin.mint);
+  const ext = await readMintExtensions(c, coin.mint);
+  if (ext.unsupported.length) return { ok: false, code: "TOKEN2022_UNSUPPORTED", partial: {} };
+  const tokenProgram = await tokenProgramFor(c, mint);
+  const spendUsd = Number(r.usdcRaw) / 1e6;
+  const build = await buildRebuy({
+    connection: c, agent: new PublicKey(AGENT_ADDRESS), owner: new PublicKey(r.owner), mint, tokenProgram,
+    usdcRaw: r.usdcRaw, slippageBps: slippageBps((spendUsd / r.poolReserveUsd) * 100), withApprove: r.withApprove, memo: r.memo,
+  });
+  const outUnits = Number(build.quote.outAmount) / 10 ** coin.decimals;
+  const impliedPriceUsd = spendUsd / outUnits;
+  const verdict = judgeQuote({ soldValueUsd: spendUsd, returnedValueUsd: outUnits * r.priceUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd }, r.settings);
+  const quote: CoinRecord["quote"] = {
+    leg1: { in: build.quote.inAmount, out: build.quote.outAmount, venues: build.quote.routePlan.map((x) => x.swapInfo.label) },
+    impliedPriceUsd: round(impliedPriceUsd), cgPriceUsd: r.priceUsd, gapPct: round(verdict.gapPct), costPct: round(verdict.costPct), sameVenue: false, streamPriceUsd: null,
+  };
+  if (!verdict.ok) return { ok: false, code: verdict.code, partial: { quote } };
+
+  const a = build.accounts;
+  const wsolAta = ata(new PublicKey(WSOL_MINT), new PublicKey(AGENT_ADDRESS), TOKEN_PROGRAM_ID).toBase58();
+  const sim = await simulate(c, { tx: build.tx, tables: build.tables } as never, [r.owner, AGENT_ADDRESS, a.ownerUsdcAta.toBase58(), a.ownerCoinAta.toBase58(), a.agentUsdcAta.toBase58(), wsolAta]);
+  const coinKey = a.ownerCoinAta.toBase58();
+  const delta = (sim.post.get(coinKey)?.token?.amount ?? 0n) - (sim.pre.get(coinKey)?.token?.amount ?? 0n);
+  const checks = runChecks({
+    simErr: sim.err, pre: sim.pre, post: sim.post, ixs: sim.ixs, signers: sim.signers, owner: r.owner, agent: AGENT_ADDRESS,
+    ownerSrcAta: a.ownerUsdcAta.toBase58(), ownerDestAta: coinKey, agentCoinAta: a.agentUsdcAta.toBase58(), agentWsolAta: wsolAta,
+    amountRaw: r.usdcRaw, pack: "twin", soldValueUsd: spendUsd, receivedValueUsd: (Number(delta) / 10 ** coin.decimals) * r.priceUsd,
+    withApprove: r.withApprove, destAtaCreated: !sim.pre.get(coinKey),
+  });
+  const partial: Partial<CoinRecord> = {
+    quote, checks,
+    sim: { err: sim.err, unitsConsumed: sim.unitsConsumed, bytes: build.bytes, logsTail: logsTail(sim) },
+    before: { ownerUnits: String(sim.pre.get(coinKey)?.token?.amount ?? 0n) },
+    after: { ownerUnits: String(sim.post.get(coinKey)?.token?.amount ?? 0n) },
+  };
+  if (!allPass(checks)) return { ok: false, code: `SIM_FAILED:${firstFailure(checks)}`, partial };
+  return { ok: true, build, sim, checks, partial };
+}

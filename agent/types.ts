@@ -43,6 +43,9 @@ export type OutcomeCode =
   | "MISSED"
   | "PENDING"
   | "WOULD_HARVEST"
+  | "REBUY_SCHEDULED"
+  | "REBOUGHT"
+  | "REBUY_BLOCKED"
   | `SIM_FAILED:${string}`;
 
 export interface TokenInfo {

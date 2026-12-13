@@ -20,6 +20,9 @@ export const SENTENCES: Record<string, string> = {
   DROPPED: "The transaction was sent but did not land.",
   MISSED: "The runner did not check in at this time.",
   PENDING: "The transaction was sent and is waiting to be confirmed.",
+  REBUY_SCHEDULED: "Sold earlier at a loss. The agent buys this coin back once 31 days have passed.",
+  REBOUGHT: "The 31 days have passed and the agent bought the coin back into your wallet.",
+  REBUY_BLOCKED: "The buy back is due but could not be done, so nothing was sent.",
   WOULD_HARVEST: "SIMULATED, NOTHING SENT. The agent would have sold and bought back this coin.",
 };
 

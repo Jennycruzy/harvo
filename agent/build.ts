@@ -231,3 +231,61 @@ async function loadTables(
 
 /** Rebuild with a measured compute limit once a simulation has told us the real usage. */
 export const withMeasuredLimit = (units: number): number => Math.min(1_400_000, Math.ceil(units * 1.25) + 5_000);
+
+export interface RebuyParams {
+  connection: Connection;
+  agent: PublicKey;
+  owner: PublicKey;
+  /** Coin to buy back. */
+  mint: PublicKey;
+  tokenProgram: PublicKey;
+  /** USDC to spend, raw units, taken from the owner's USDC account under the owner's allowance. */
+  usdcRaw: bigint;
+  slippageBps: number;
+  withApprove?: boolean;
+  memo: string;
+}
+
+export interface RebuyBuild {
+  tx: VersionedTransaction;
+  tables: AddressLookupTableAccount[];
+  accounts: { ownerUsdcAta: PublicKey; ownerCoinAta: PublicKey; agentUsdcAta: PublicKey };
+  quote: JupQuote;
+  bytes: number;
+}
+
+/** After the waiting period: USDC from the owner's account, through the agent, into the coin in the owner's account. */
+export async function buildRebuy(p: RebuyParams): Promise<RebuyBuild> {
+  const usdc = new PublicKey(USDC_MINT);
+  const ownerUsdcAta = ata(usdc, p.owner, TOKEN_PROGRAM_ID);
+  const agentUsdcAta = ata(usdc, p.agent, TOKEN_PROGRAM_ID);
+  const ownerCoinAta = ata(p.mint, p.owner, p.tokenProgram);
+  const quote = await getQuote({ inputMint: USDC_MINT, outputMint: p.mint.toBase58(), amount: p.usdcRaw.toString(), slippageBps: p.slippageBps });
+  const swap = await getSwapIxs({ quote, user: p.agent.toBase58(), useTokenLedger: false, destinationTokenAccount: ownerCoinAta.toBase58() });
+  const ixs: TransactionInstruction[] = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 0 }),
+  ];
+  if (p.withApprove) ixs.push(createApproveCheckedInstruction(ownerUsdcAta, usdc, p.agent, p.owner, p.usdcRaw, 6, [], TOKEN_PROGRAM_ID));
+  ixs.push(
+    createAssociatedTokenAccountIdempotentInstruction(p.agent, agentUsdcAta, p.agent, usdc, TOKEN_PROGRAM_ID),
+    createAssociatedTokenAccountIdempotentInstruction(p.agent, ownerCoinAta, p.owner, p.mint, p.tokenProgram),
+    createTransferCheckedInstruction(ownerUsdcAta, usdc, agentUsdcAta, p.agent, p.usdcRaw, 6, [], TOKEN_PROGRAM_ID),
+  );
+  for (const s of swap.setupInstructions) {
+    const target = s.accounts[1]?.pubkey;
+    if (target === agentUsdcAta.toBase58() || target === ownerCoinAta.toBase58()) continue;
+    ixs.push(toInstruction(s));
+  }
+  ixs.push(toInstruction(swap.swapInstruction));
+  if (swap.cleanupInstruction) ixs.push(toInstruction(swap.cleanupInstruction));
+  ixs.push(createCloseAccountInstruction(agentUsdcAta, p.agent, p.agent, [], TOKEN_PROGRAM_ID));
+  ixs.push(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: p.agent, isSigner: true, isWritable: false }], data: Buffer.from(p.memo, "utf8") }));
+  const tables = await loadTables(p.connection, swap.addressLookupTableAddresses, [swap]);
+  const { blockhash } = await p.connection.getLatestBlockhash("confirmed");
+  const tx = new VersionedTransaction(new TransactionMessage({ payerKey: p.agent, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message(tables));
+  const bytes = tx.serialize().length;
+  if (bytes > LIMITS.maxTxBytes) throw new Error(`transaction is ${bytes} bytes, over the ${LIMITS.maxTxBytes} limit`);
+  if (minimumReturn(quote, null) < LIMITS.minReturnPct / 100 - 1e-9) throw new Error("slippage allows less than the minimum return");
+  return { tx, tables, accounts: { ownerUsdcAta, ownerCoinAta, agentUsdcAta }, quote, bytes };
+}
