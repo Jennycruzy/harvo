@@ -1,4 +1,6 @@
 import { Keypair } from "@solana/web3.js";
+import { setVerifyPause } from "../agent/verify.js";
+setVerifyPause(0);
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

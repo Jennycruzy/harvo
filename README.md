@@ -35,13 +35,15 @@ npm test            # unit tests, no keys needed
 DATA_REPO=Jennycruzy/harvo-record npm run verify   # recomputes every run hash and reads each receipt on chain
 ```
 
-4. `npm run dry-run -- <wallet address>` prints the same simulation in your terminal. With `CG_API_KEY` and `SOLANA_RPC_URL` set it calls CoinGecko and Solana directly. Otherwise set `HARVO_URL` to a running copy of the app and it asks that. (Wallet profit and loss is an Analyst-plan endpoint, so a free CoinGecko key will not work for the direct mode.)
+4. `npm run dry-run -- <wallet address>` prints the same simulation in your terminal. By default it asks the hosted app at https://useharvo.vercel.app, so it works from a fresh clone with no keys. Set `HARVO_URL` to use another copy, or set `CG_API_KEY` and `SOLANA_RPC_URL` to call CoinGecko and Solana directly. (Wallet profit and loss is an Analyst-plan endpoint, so a free CoinGecko key will not work for the direct mode.)
 
-Expected output of `npm run verify`:
+Expected output of `npm run verify` (the two notes appear because the receipt memos of runs 9 and 10 did not land, so run 11 posted them again; the public Solana endpoint rate-limits, so you may also see a few "Retrying" lines, or set `SOLANA_RPC_URL` to your own endpoint):
 
 ```
 hash chain: every run links to the one before it and every hash matches
 on-chain receipts: every run is anchored (by its own memo, or by a repair memo from a later run)
+  note: run 9: its own receipt did not land, so run 11 posted it again. The repair is on chain.
+  note: run 10: its own receipt did not land, so run 11 posted it again. The repair is on chain.
 ```
 
 ![A dry run on a public wallet](docs/dry-run.png)

@@ -1,10 +1,17 @@
 import { Connection } from "@solana/web3.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withRetry } from "./rpc.js";
 import { readIndex, repairMemos, verifyChain, type RunFile, type VerifyProblem } from "./record.js";
 
+let pauseMs = 250;
+/** Test hook: no pause between reads. */
+export const setVerifyPause = (ms: number) => { pauseMs = ms; };
+
 async function memoCarries(c: Connection, sig: string, text: string): Promise<boolean> {
-  const tx = await c.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+  // The public Solana endpoint rate-limits, so wait between reads and retry a refused one.
+  await new Promise((r) => setTimeout(r, pauseMs));
+  const tx = await withRetry(() => c.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }), 6, 1500);
   if (!tx || tx.meta?.err) return false;
   return (tx.meta?.logMessages ?? []).join("\n").includes(text);
 }
