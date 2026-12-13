@@ -75,11 +75,20 @@ export async function modelText(facts: Fact[], instruction: string, o: ModelOpti
   }
 }
 
-/** The note: model text if it passes the number check, otherwise the template. Rules decide trades either way. */
-export async function dailyNote(facts: Fact[], opts?: ModelOptions): Promise<Note> {
+/** Free models to try in order. NOTE_MODEL may hold several ids separated by commas. */
+export const DEFAULT_NOTE_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
+export const parseModels = (value: string | undefined): string[] => (value ? value.split(",").map((m) => m.trim()).filter(Boolean) : DEFAULT_NOTE_MODELS);
+
+/**
+ * The note: text from the first free model whose text passes the number check, otherwise the template.
+ * The note records which model wrote it. Rules decide trades either way.
+ */
+export async function dailyNote(facts: Fact[], opts?: Omit<ModelOptions, "model"> & { model?: string; models?: string[] }): Promise<Note> {
   if (opts) {
-    const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", opts);
-    if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model: opts.model };
+    for (const model of opts.models ?? (opts.model ? [opts.model] : [])) {
+      const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", { apiKey: opts.apiKey, model, doFetch: opts.doFetch });
+      if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
+    }
   }
   return templateNote(facts);
 }

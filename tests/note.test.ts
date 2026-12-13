@@ -74,3 +74,23 @@ describe("test harvests are never described as a loss", () => {
     expect(a.text).not.toContain("at a loss");
   });
 });
+
+describe("several free models in order", () => {
+  const facts = buildFacts([run(1, [harvested])]);
+  const reply = (content: string) => vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] })));
+  it("moves past a model whose text breaks the number check, and records which model wrote the note", async () => {
+    const calls: string[] = [];
+    const doFetch = vi.fn(async (_u: string, init?: RequestInit) => {
+      const model = JSON.parse(String(init!.body)).model as string;
+      calls.push(model);
+      return new Response(JSON.stringify({ choices: [{ message: { content: model.startsWith("bad") ? "I booked $999.00." : "I checked 1 times and booked $212.40 in losses." } }] }));
+    });
+    const n = await dailyNote(facts, { apiKey: "k", models: ["bad/one:free", "good/two:free", "never/three:free"], doFetch: doFetch as never });
+    expect(calls).toEqual(["bad/one:free", "good/two:free"]);
+    expect(n).toMatchObject({ source: "model", model: "good/two:free" });
+  });
+  it("falls back to the template when every model fails the check", async () => {
+    const n = await dailyNote(facts, { apiKey: "k", models: ["a/b:free", "c/d:free"], doFetch: reply("I booked $999.00.") as never });
+    expect(n.source).toBe("template");
+  });
+});
