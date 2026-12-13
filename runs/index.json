@@ -71,6 +71,21 @@
         "NOTHING_TO_DO": 1,
         "COST_UNKNOWN": 1
       }
+    },
+    {
+      "n": 6,
+      "file": "runs/2026-12-13/1753.json",
+      "slot": "2026-12-13T17:53:43.392Z",
+      "hash": "bf61291f85264a6ab40cfd9bc837b91df93c164e4f3ed743da3324cbc14a2263",
+      "memoSig": "4FJBwKBK2ucS6zMWrXHCKbmJSKE28Ra1EinHQgMoSmbJaUP4Lu9FQVkxExNzQf1KBJTgPrW4848hP63bqpMFKDZn",
+      "harvested": 0,
+      "lossUsd": 0,
+      "missed": false,
+      "codes": {
+        "ALREADY_TODAY": 1,
+        "NOTHING_TO_DO": 1,
+        "COST_UNKNOWN": 1
+      }
     }
   ]
 }
