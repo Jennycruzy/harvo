@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/Shell";
 import { RunStory } from "@/components/RunStory";
+import { AskWhy } from "@/components/AskWhy";
 import { Attribution } from "@/components/Attribution";
 import { loadRun } from "@/lib/server/data";
 
@@ -13,7 +14,9 @@ export default async function RunDetail({ params }: { params: Promise<{ n: strin
   if (!run) notFound();
   return (
     <Page title={`Run ${run.n}`} lead="Every number links to the stored CoinGecko response it came from.">
+      {run.note ? <section className="card mb-6"><h2 className="text-lg font-bold">Daily note</h2><p className="mt-1">{run.note.text}</p><p className="mt-1 text-sm text-muted">{run.note.source === "model" ? "Written by a free language model from numbered facts; every number was checked." : "Written from a template. Plain code decides every trade."}</p></section> : null}
       <RunStory run={run} />
+      <AskWhy n={run.n} />
       <p className="mt-6"><Link href="/app/runs">All runs</Link></p>
       <div className="mt-6"><Attribution /></div>
     </Page>

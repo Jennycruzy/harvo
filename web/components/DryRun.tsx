@@ -70,7 +70,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
               {h?.quote ? (
                 <div className="card">
                   <dl className="num grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-                    <div><dt className="text-sm text-muted">Loss booked</dt><dd className="text-2xl font-extrabold">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
+                    <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-2xl font-extrabold">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
                     <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-2xl font-extrabold">{h.quote.costPct.toFixed(2)}%</dd></div>
                     <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-2xl font-extrabold">{before === null ? "n/a" : units(before)}</dd></div>
                     <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-2xl font-extrabold">{after === null ? "n/a" : units(after)}</dd></div>

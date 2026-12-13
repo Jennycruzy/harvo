@@ -19,7 +19,9 @@ export function RunCard({ run }: { run: RunFile }) {
       {missed ? <p className="mt-3">The runner did not check in on time. This slot was recorded as missed.</p> : null}
       {harvested.map((c) => (
         <p key={c.mint} className="mt-3 text-lg">
-          Sold {units(Number(c.numbers.units ?? 0))} {c.symbol} at a {usd(c.numbers.lossUsd)} loss and bought it back in the same transaction
+          {c.numbers.note === "test harvest, no loss booked" || c.numbers.units == null
+            ? `Test harvest: sold ${c.symbol} and bought it back in the same transaction. No loss booked.`
+            : `Sold ${units(Number(c.numbers.units))} ${c.symbol} at a ${usd(c.numbers.lossUsd)} loss and bought it back in the same transaction`}
           {c.quote ? ` · cost ${Number(c.quote.costPct).toFixed(2)}%` : ""}
           {c.tx ? (
             <>
@@ -44,6 +46,7 @@ export function RunCard({ run }: { run: RunFile }) {
           ))}
         </ul>
       ) : null}
+      {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
       <p className="mt-3 text-sm">
         <Link href={`/app/runs/${run.n}`}>See the numbers behind this run</Link>
       </p>

@@ -88,3 +88,11 @@ test("verify page checks the real record in the browser", async ({ page }) => {
   await page.getByRole("button", { name: "Check every run" }).click();
   await expect(page.getByText("Everything checks out.")).toBeVisible({ timeout: 90_000 });
 });
+
+test("ask why answers from the run file only", async ({ page }) => {
+  await page.goto("/app/runs/2");
+  await page.getByLabel("Your question").fill("why was POPCAT skipped?");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByText(/POPCAT/).first()).toBeVisible();
+  await expect(page.getByText("Taken straight from the run file.")).toBeVisible();
+});
