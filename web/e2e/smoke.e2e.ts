@@ -103,3 +103,13 @@ test("ask why answers from the run file only", async ({ page }) => {
   await expect(page.getByText(/POPCAT/).first()).toBeVisible();
   await expect(page.getByText("Taken straight from the run file.")).toBeVisible();
 });
+
+test("blink links are shown on setup and in the footer, and point at dial.to", async ({ page }) => {
+  await page.goto("/app/setup");
+  await expect(page.getByRole("heading", { name: "Use it from a link" })).toBeVisible();
+  const first = page.getByRole("link", { name: "Open on dial.to" }).first();
+  await expect(first).toHaveAttribute("href", /^https:\/\/dial\.to\/\?action=solana-action%3A/);
+  await expect(page.getByText(/Plain link:/).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grant on dial.to" })).toBeVisible();
+  await noSideScroll(page);
+});

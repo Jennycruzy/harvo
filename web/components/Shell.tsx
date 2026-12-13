@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Attribution } from "./Attribution";
+import { BlinkLinks } from "./BlinkLinks";
 
 const nav = [
   { href: "/app", label: "Portfolio" },
@@ -35,6 +36,7 @@ export function Footer() {
       <div className="mx-auto max-w-5xl space-y-2 px-4 py-8 text-sm text-muted">
         <p>Not tax advice. Rules differ by country and may change.</p>
         <Attribution />
+        <BlinkLinks compact />
         <p>
           <Link href="/#limits">Limits and safety</Link>
         </p>
