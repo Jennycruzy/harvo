@@ -155,7 +155,7 @@ The app:
 ```bash
 cd web
 npx next build
-DATA_DIR=<clone of the data branch> CG_API_KEY=... SOLANA_RPC_URL=... npx next start -p 3100
+DATA_DIR=<clone of the data branch> CG_API_KEY=... SOLANA_RPC_URL=... npx next start -H 127.0.0.1 -p 3100
 npx playwright test      # uses Chrome; needs the app running on port 3100
 ```
 
