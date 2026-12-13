@@ -8,7 +8,9 @@ import { need } from "../../agent/env.js";
 import { prepareHarvest } from "../../agent/harvest.js";
 import { loadOwners } from "../../agent/owners.js";
 import { readTokenAccount } from "../../agent/onchain.js";
-import { sendChecked } from "../../agent/send.js";
+import { recordRun } from "../../agent/record.js";
+import { sentenceFor } from "../../agent/decide.js";
+import { sendChecked, sendMemo } from "../../agent/send.js";
 import { join } from "node:path";
 import { agentKey, parseFlags, setup } from "./common.js";
 
@@ -48,4 +50,24 @@ if (!send) {
 } else {
   const r = await sendChecked(c, agent, attempt.build.tx);
   console.log(`sent ${r.signature} (${r.status})`);
+  const noLoss = avg === null || price >= avg;
+  const code = r.status === "CONFIRMED" ? "HARVESTED" : "PENDING";
+  const lossUsd = noLoss ? 0 : (Number(amountRaw) / 10 ** coin.decimals) * (avg! - price);
+  const run = await recordRun(
+    need("DATA_DIR"),
+    {
+      slot: new Date().toISOString(), version: "manual", mode: "live", durationMs: 0,
+      alerts: noLoss ? ["test harvest, no loss booked"] : ["manual harvest"],
+      owners: [{
+        owner: file.settings.owner, settingsHash: file.hash,
+        coins: [{
+          mint: coin.mint, symbol, code, sentence: noLoss ? "Test harvest, no loss booked. " + sentenceFor(code) : sentenceFor(code), cg: cg.refs,
+          numbers: { ...attempt.partial.numbers, amountRaw: amountRaw.toString(), priceUsd: price, avgCostUsd: avg ?? undefined, lossUsd: Number(lossUsd.toFixed(6)), note: noLoss ? "test harvest, no loss booked" : "manual harvest" },
+          quote: attempt.partial.quote, checks: attempt.partial.checks, sim: attempt.partial.sim, tx: { signature: r.signature, status: r.status === "CONFIRMED" ? "CONFIRMED" : "PENDING" },
+        }],
+      }],
+    },
+    (text) => sendMemo(c, agent, text),
+  );
+  console.log(`recorded as run ${run.n}; commit and push the data branch to publish it`);
 }
