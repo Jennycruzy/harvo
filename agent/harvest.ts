@@ -49,21 +49,28 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
   const soldValueUsd = units * r.priceUsd;
   const impactPct = (soldValueUsd / r.poolReserveUsd) * 100;
 
-  const build = await buildHarvest({
-    connection: c,
-    agent: new PublicKey(AGENT_ADDRESS),
-    owner: new PublicKey(r.owner),
-    mint,
-    decimals: coin.decimals,
-    tokenProgram,
-    amountRaw: r.amountRaw,
-    pack: coin.pack,
-    twinMint: coin.twinMint ? new PublicKey(coin.twinMint) : undefined,
-    slippageBps: slippageBps(impactPct),
-    withApprove: r.withApprove,
-    memo: r.memo,
-    priorityMicroLamports: r.priorityMicroLamports,
-  });
+  let build: Awaited<ReturnType<typeof buildHarvest>>;
+  try {
+    build = await buildHarvest({
+      connection: c,
+      agent: new PublicKey(AGENT_ADDRESS),
+      owner: new PublicKey(r.owner),
+      mint,
+      decimals: coin.decimals,
+      tokenProgram,
+      amountRaw: r.amountRaw,
+      pack: coin.pack,
+      twinMint: coin.twinMint ? new PublicKey(coin.twinMint) : undefined,
+      slippageBps: slippageBps(impactPct),
+      withApprove: r.withApprove,
+      memo: r.memo,
+      priorityMicroLamports: r.priorityMicroLamports,
+    });
+  } catch (e) {
+    // The swap service cannot route this coin (for example a pool it does not index). That is a skip, not a crash.
+    if (/MARKET_NOT_FOUND|COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|TOKEN_NOT_TRADABLE/.test(String(e))) return { ok: false, code: "NO_ROUTE", partial: {} };
+    throw e;
+  }
 
   // Price the quote the way CoinGecko prices things.
   const out1 = Number(build.quote1.outAmount);

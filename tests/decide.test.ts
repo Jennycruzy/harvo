@@ -172,3 +172,54 @@ describe("sentences", () => {
     expect(sentenceFor("SIM_FAILED:owner_sol")).toMatch(/owner_sol/);
   });
 });
+
+describe("pool size rule", () => {
+  it("passes a $7,100 pool when the sale is small next to it", () => {
+    expect(safetyFailure(goodInfo, 7_100, 0.03)).toBeNull();
+  });
+  it("fails a pool under $1,000 and names both numbers", () => {
+    expect(safetyFailure(goodInfo, 900, 0.03)).toMatch(/\$900.*\$1,000 minimum/);
+  });
+  it("fails a sale above 1% of the pool and says so", () => {
+    expect(safetyFailure(goodInfo, 5_000, 60)).toMatch(/\$60.*more than 1%.*\$5,000 pool/);
+  });
+  it("accepts a sale of exactly 1% of the pool", () => {
+    expect(safetyFailure(goodInfo, 5_000, 50)).toBeNull();
+  });
+  it("still fails on the trust score floor", () => {
+    expect(safetyFailure({ ...goodInfo, gtScore: 39 }, 7_100, 0.03)).toMatch(/trust score/);
+    expect(safetyFailure({ ...goodInfo, gtScore: null }, 7_100, 0.03)).toMatch(/trust score/);
+  });
+});
+
+describe("loss on a coin that fell to cents", () => {
+  it("books units x (average cost - sale price): $9.61 cost, $0.16 price, 1 unit is $9.45", () => {
+    const r = screen(base({
+      settings: { ...base().settings, minLossUsd: 1 },
+      coin: { ...base().coin, decimals: 6, budget: "1000000" },
+      onchain: { delegate: AGENT_ADDRESS, delegatedAmount: 1_000_000n, balance: 1_000_000n },
+      cg: { avgCostUsd: 9.61, priceUsd: 0.16, info: goodInfo, poolReserveUsd: 1_500_000 },
+    }));
+    expect(r.proceed).toBe(true);
+    expect(r.numbers.units).toBe(1);
+    expect(r.numbers.lossUsd).toBeCloseTo(9.45, 6);
+  });
+  it("sizes a small pool by its share cap and still books the loss on what is sold", () => {
+    // $1,500 pool: 0.5% is $7.50, which is 46.875 units at $0.16
+    const r = screen(base({
+      onchain: { delegate: AGENT_ADDRESS, delegatedAmount: 100_000_000n, balance: 100_000_000n },
+      cg: { avgCostUsd: 9.61, priceUsd: 0.16, info: goodInfo, poolReserveUsd: 1_500 },
+    }));
+    expect(r.proceed).toBe(true);
+    expect(r.numbers.units).toBeCloseTo(46.875, 3);
+    expect(r.numbers.lossUsd).toBeCloseTo(46.875 * 9.45, 3);
+  });
+  it("refuses when the pool is under the minimum", () => {
+    const r = screen(base({ cg: { avgCostUsd: 9.61, priceUsd: 0.16, info: goodInfo, poolReserveUsd: 900 } }));
+    expect(r).toMatchObject({ proceed: false, code: "SAFETY_CHECK" });
+  });
+});
+
+describe("no route", () => {
+  it("has a plain sentence", () => expect(sentenceFor("NO_ROUTE")).toMatch(/no route for this coin/));
+});

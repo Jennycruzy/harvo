@@ -17,6 +17,7 @@ export const SENTENCES: Record<string, string> = {
   ALREADY_TODAY: "This coin was already harvested today (UTC). One harvest per coin per day.",
   TOKEN2022_UNSUPPORTED: "This coin uses a token type the agent does not handle.",
   FAILED_RPC: "The Solana network did not answer in time. Nothing was sent.",
+  NO_ROUTE: "The swap service has no route for this coin right now, so nothing was sent.",
   DROPPED: "The transaction was sent but did not land.",
   MISSED: "The runner did not check in at this time.",
   PENDING: "The transaction was sent and is waiting to be confirmed.",
@@ -98,8 +99,14 @@ export function mintAuthorityAccepted(info: TokenInfo, reserveUsd: number | null
   return info.mintAuthority === "yes" && info.coingeckoCoinId !== null && (info.gtScore ?? 0) >= 70 && (reserveUsd ?? 0) >= 1_000_000;
 }
 
+const usd = (n: number): string => `$${n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : 0 })}`;
+
+/** What the agent would sell of a holding worth valueUsd: never more than its share cap of the pool. */
+export const sellableValueUsd = (valueUsd: number, reserveUsd: number | null): number =>
+  Math.min(valueUsd, ((reserveUsd ?? 0) * LIMITS.maxPoolSharePct) / 100);
+
 /** Why the token check fails, in plain words, or null when it passes. */
-export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null): string | null {
+export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null, soldValueUsd: number | null = null): string | null {
   if (!info) return "no token info";
   if (info.mintAuthority === "unknown") return "mint authority could not be read";
   if (info.mintAuthority === "yes" && !mintAuthorityAccepted(info, reserveUsd)) {
@@ -108,7 +115,12 @@ export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null)
   if (info.freezeAuthority !== "no") return info.freezeAuthority === "yes" ? "the issuer can freeze accounts (freeze authority is live)" : "freeze authority could not be read";
   if (info.isHoneypot === "yes") return "flagged as honeypot";
   if (info.gtScore === null || info.gtScore < LIMITS.minGtScore) return "CoinGecko trust score is below the floor";
-  if (reserveUsd === null || reserveUsd < LIMITS.minPoolReserveUsd) return "pool too small";
+  if (reserveUsd === null || reserveUsd < LIMITS.minPoolReserveUsd) {
+    return `the pool holds ${reserveUsd === null ? "an unknown amount" : usd(reserveUsd)}, below the $${LIMITS.minPoolReserveUsd.toLocaleString("en-US")} minimum`;
+  }
+  if (soldValueUsd !== null && soldValueUsd > (reserveUsd * LIMITS.maxSoldPoolSharePct) / 100) {
+    return `the sale of ${usd(soldValueUsd)} would be more than ${LIMITS.maxSoldPoolSharePct}% of the ${usd(reserveUsd)} pool`;
+  }
   return null;
 }
 
@@ -161,6 +173,7 @@ export function screen(input: ScreenInput): Screen {
   amount = minBig(amount, poolCapRaw);
 
   const units = Number(amount) / scale;
+  if (safetyFailure(cg.info, cg.poolReserveUsd, units * cg.priceUsd) !== null) return skip("SAFETY_CHECK", base);
   const lossUsd = units * (cg.avgCostUsd - cg.priceUsd);
   const numbers: Numbers = {
     ...base,

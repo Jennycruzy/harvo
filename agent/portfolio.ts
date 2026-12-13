@@ -1,7 +1,8 @@
 import { PublicKey, type Connection } from "@solana/web3.js";
 import { ata } from "./build.js";
 import { parseTokenInfo, topPool, type CgClient } from "./cg.js";
-import { safetyFailure, safetyNote } from "./decide.js";
+import { LIMITS } from "./constants.js";
+import { safetyFailure, safetyNote, sellableValueUsd } from "./decide.js";
 import { readMintExtensions, readTokenAccount } from "./onchain.js";
 import type { CgRef } from "./types.js";
 
@@ -59,7 +60,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       const units = Number(b.balance_raw) / 10 ** b.decimals;
       return { b, price, cost, units, lossUsd: cost != null && cost > price ? units * (cost - price) : 0 };
     })
-    .filter((x) => x.cost != null && x.lossUsd > 0 && Number(x.b.value_usd) >= 0.5)
+    .filter((x) => x.cost != null && x.lossUsd > 0 && x.lossUsd >= LIMITS.minListedLossUsd)
     .sort((a, b) => b.lossUsd - a.lossUsd);
 
   // Each coin's checks are independent, so run them side by side instead of one after the other.
@@ -74,7 +75,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       reserve = topPool(pools.json)?.reserveUsd ?? null;
       program = ext.program;
       const parsedInfo = parseTokenInfo(info.json);
-      const fail = safetyFailure(parsedInfo, reserve);
+      const fail = safetyFailure(parsedInfo, reserve, sellableValueUsd(Number(x.b.value_usd), reserve));
       note = safetyNote(parsedInfo, reserve);
       if (ext.unsupported.length) reason = "This token type is not supported.";
       else if (fail) reason = `CoinGecko's token check did not pass: ${fail}.`;

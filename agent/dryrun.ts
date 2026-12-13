@@ -20,10 +20,10 @@ export interface DryRunResult {
 }
 
 /** Read any wallet, pick its biggest harvestable loss and simulate the real transaction. Nothing is sent. */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string): Promise<DryRunResult> {
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<DryRunResult> {
   const pf = await portfolio(c, cg, wallet);
   const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
-  const picked = pf.rows.find((r) => r.eligible) ?? null;
+  const picked = pf.rows.find((r) => r.eligible && (!onlyMint || r.mint === onlyMint)) ?? null;
   if (!picked) return { ...base, picked: null, outcome: null, harvest: null, refs: cg.refs };
 
   const settings: Settings = { owner: pf.wallet, coins: [], thresholdPct: 5, minLossUsd: 0.5, maxCostPct: 1, country: "US" };

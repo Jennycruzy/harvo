@@ -39,6 +39,7 @@ export type OutcomeCode =
   | "ALREADY_TODAY"
   | "TOKEN2022_UNSUPPORTED"
   | "FAILED_RPC"
+  | "NO_ROUTE"
   | "DROPPED"
   | "MISSED"
   | "PENDING"

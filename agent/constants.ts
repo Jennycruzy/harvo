@@ -32,5 +32,10 @@ export const LIMITS = {
   maxSlippageBps: 50,
   maxPriorityMicroLamports: 50_000,
   minGtScore: 40,
-  minPoolReserveUsd: 10_000,
+  /** The pool must hold at least this much. */
+  minPoolReserveUsd: 1_000,
+  /** The value sold must be at most this percent of the pool reserve. */
+  maxSoldPoolSharePct: 1,
+  /** A coin is listed once it carries at least this much loss, whatever it is worth now. */
+  minListedLossUsd: 1,
 } as const;
