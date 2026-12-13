@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { Chip } from "./Chip";
@@ -19,8 +20,8 @@ export function RunCard({ run }: { run: RunFile }) {
       {missed ? <p className="mt-3">The runner did not check in on time. This slot was recorded as missed.</p> : null}
       {harvested.map((c) => (
         <p key={c.mint} className="mt-3 text-lg">
-          {c.numbers.note === "test harvest, no loss booked" || c.numbers.units == null
-            ? `Test harvest: sold ${c.symbol} and bought it back in the same transaction. No loss booked.`
+          {isTestHarvest(c) || c.numbers.units == null
+            ? `Test harvest: sold ${c.symbol} and bought it back in one transaction to prove the flow; no loss booked.`
             : `Sold ${units(Number(c.numbers.units))} ${c.symbol} at a ${usd(c.numbers.lossUsd)} loss and bought it back in the same transaction`}
           {c.quote ? ` · cost ${Number(c.quote.costPct).toFixed(2)}%` : ""}
           {c.tx ? (
@@ -40,7 +41,7 @@ export function RunCard({ run }: { run: RunFile }) {
             <li key={c.mint} className="flex flex-wrap items-center gap-2">
               <Chip code={c.code} />
               <span>
-                <strong>{c.symbol}</strong>: {c.sentence}
+                <strong>{c.symbol}</strong>: {displaySentence(c)}
               </span>
             </li>
           ))}

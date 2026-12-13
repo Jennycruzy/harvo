@@ -9,7 +9,7 @@ import { prepareHarvest } from "../../agent/harvest.js";
 import { loadOwners } from "../../agent/owners.js";
 import { readTokenAccount } from "../../agent/onchain.js";
 import { recordRun } from "../../agent/record.js";
-import { sentenceFor } from "../../agent/decide.js";
+import { sentenceFor, TEST_HARVEST_SENTENCE } from "../../agent/decide.js";
 import { sendChecked, sendMemo } from "../../agent/send.js";
 import { join } from "node:path";
 import { agentKey, parseFlags, setup } from "./common.js";
@@ -61,7 +61,7 @@ if (!send) {
       owners: [{
         owner: file.settings.owner, settingsHash: file.hash,
         coins: [{
-          mint: coin.mint, symbol: symbol!, code, sentence: noLoss ? "Test harvest, no loss booked. " + sentenceFor(code) : sentenceFor(code), cg: cg.refs,
+          mint: coin.mint, symbol: symbol!, code, sentence: noLoss ? TEST_HARVEST_SENTENCE : sentenceFor(code), cg: cg.refs,
           numbers: { ...attempt.partial.numbers, amountRaw: amountRaw.toString(), priceUsd: price, avgCostUsd: avg ?? undefined, lossUsd: Number(lossUsd.toFixed(6)), note: noLoss ? "test harvest, no loss booked" : "manual harvest" },
           quote: attempt.partial.quote, checks: attempt.partial.checks, sim: attempt.partial.sim, tx: { signature: r.signature, status: r.status === "CONFIRMED" ? "CONFIRMED" : "PENDING" },
         }],

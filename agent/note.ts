@@ -1,3 +1,4 @@
+import { displaySentence, isTestHarvest } from "./decide.js";
 import type { RunFile } from "./record.js";
 
 export interface Fact {
@@ -18,11 +19,13 @@ export function buildFacts(runs: RunFile[]): Fact[] {
   const live = runs.filter((r) => !r.alerts?.includes("MISSED"));
   const missed = runs.length - live.length;
   const coins = live.flatMap((r) => r.owners.flatMap((o) => o.coins));
-  const harvested = coins.filter((c) => c.code === "HARVESTED");
+  const tests = coins.filter(isTestHarvest);
+  const harvested = coins.filter((c) => c.code === "HARVESTED" && !isTestHarvest(c));
   const loss = harvested.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
   const facts: string[] = [`I checked ${live.length} times.`];
   if (missed) facts.push(`${missed} ${missed === 1 ? "slot was" : "slots were"} missed.`);
   facts.push(harvested.length ? `I harvested ${harvested.length} times and booked ${money(loss)} of losses.` : "I harvested 0 times.");
+  if (tests.length) facts.push(`I ran ${tests.length} test ${tests.length === 1 ? "harvest" : "harvests"} to prove the flow; no loss booked.`);
   for (const c of harvested) {
     const cost = c.quote ? ` at a round trip cost of ${c.quote.costPct.toFixed(2)}%` : "";
     facts.push(`I sold and bought back ${c.symbol}${cost}.`);
@@ -86,7 +89,7 @@ export function runFacts(run: RunFile): Fact[] {
   const out: string[] = [];
   for (const o of run.owners)
     for (const c of o.coins) {
-      out.push(`${c.symbol}: ${c.sentence}`);
+      out.push(`${c.symbol}: ${displaySentence(c)}`);
       const n = c.numbers;
       if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was ${Number(n.priceUsd)} and average cost was ${Number(n.avgCostUsd)}.`);
       if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct)}% below cost.`);

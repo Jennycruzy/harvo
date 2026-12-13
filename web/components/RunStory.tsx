@@ -1,3 +1,4 @@
+import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
 import { Chip } from "./Chip";
 import { exact, humanizeDetail, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
@@ -24,15 +25,13 @@ function Pair({ k, v }: { k: string; v: React.ReactNode }) {
 
 export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | null }) {
   const n = c.numbers;
-  const isTest = n.note === TEST_NOTE;
+  const isTest = isTestHarvest(c);
   const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
   const before = c.before && decimals !== null ? rawUnits(c.before.ownerUnits, decimals) : null;
   const after = c.after && decimals !== null ? rawUnits(c.after.ownerUnits, decimals) : null;
   const bought = before !== null && after !== null && sold !== null ? after - (before - sold) : null;
   const harvested = c.code === "HARVESTED";
-  const sentence = isTest && harvested
-    ? `Test harvest: sold ${sold !== null ? exact(sold) + " " : ""}${c.symbol} and bought it back in one transaction. No loss booked (the coin was bought minutes earlier).`
-    : c.sentence;
+  const sentence = displaySentence(c);
   return (
     <section className="card-line space-y-4">
       <div className="flex flex-wrap items-center gap-2">

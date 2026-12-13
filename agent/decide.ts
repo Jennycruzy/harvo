@@ -26,6 +26,17 @@ export const SENTENCES: Record<string, string> = {
   WOULD_HARVEST: "SIMULATED, NOTHING SENT. The agent would have sold and bought back this coin.",
 };
 
+export const TEST_HARVEST_NOTE = "test harvest, no loss booked";
+export const TEST_HARVEST_SENTENCE = "Test harvest: sold and bought back in one transaction to prove the flow; no loss booked.";
+
+/** True for a harvest that was run by hand to prove the flow and booked no loss. */
+export const isTestHarvest = (c: { code: string; numbers: Record<string, unknown> }): boolean =>
+  (c.code === "HARVESTED" || c.code === "PENDING") && c.numbers.note === TEST_HARVEST_NOTE;
+
+/** The sentence to show for a coin record. Old test-harvest files carry a contradictory sentence, so they are corrected here, never in the file. */
+export const displaySentence = (c: { code: string; sentence: string; numbers: Record<string, unknown> }): string =>
+  isTestHarvest(c) ? TEST_HARVEST_SENTENCE : c.sentence;
+
 export const sentenceFor = (code: OutcomeCode): string => {
   if (code.startsWith("SIM_FAILED:")) {
     return `The simulation failed the "${code.slice("SIM_FAILED:".length)}" check, so nothing was sent.`;

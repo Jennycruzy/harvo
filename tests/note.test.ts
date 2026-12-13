@@ -54,3 +54,23 @@ describe("ask why", () => {
     expect(a.text).not.toContain("WIF");
   });
 });
+
+describe("test harvests are never described as a loss", () => {
+  const test = { mint: "m", symbol: "WIF", code: "HARVESTED", sentence: "Test harvest, no loss booked. Sold the coin at a loss and bought it back in one transaction.", numbers: { note: "test harvest, no loss booked", lossUsd: 0 }, cg: [], quote: { costPct: 0.2 } };
+  it("the display sentence replaces the contradictory one in an old record", async () => {
+    const { displaySentence, TEST_HARVEST_SENTENCE } = await import("../agent/decide.js");
+    expect(displaySentence(test as never)).toBe(TEST_HARVEST_SENTENCE);
+    expect(displaySentence({ code: "HARVESTED", sentence: "Sold at a loss.", numbers: { lossUsd: 5 } })).toBe("Sold at a loss.");
+  });
+  it("the daily note counts it as a test, not as a harvest that booked a loss", () => {
+    const text = buildFacts([run(1, [test])]).map((f) => f.text).join(" ");
+    expect(text).toContain("1 test harvest to prove the flow; no loss booked");
+    expect(text).toContain("I harvested 0 times");
+    expect(text).not.toMatch(/booked \$0\.00 of losses/);
+  });
+  it("ask why repeats the corrected sentence", async () => {
+    const a = await answerFromRun(run(1, [test]), "what happened to WIF?");
+    expect(a.text).toContain("to prove the flow; no loss booked");
+    expect(a.text).not.toContain("at a loss");
+  });
+});
