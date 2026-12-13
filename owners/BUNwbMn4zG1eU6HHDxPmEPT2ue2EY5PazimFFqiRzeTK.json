@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "owner": "BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK",
+    "coins": [
+      {
+        "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+        "symbol": "WIF",
+        "decimals": 6,
+        "ata": "HSWAqJXcbg9oyNXpyRCcyfE4B1uBXZXAig66K861nM8k",
+        "budget": "18597780",
+        "pack": "same"
+      },
+      {
+        "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+        "symbol": "POPCAT",
+        "decimals": 9,
+        "ata": "GzxUhgB1iTNrAcVM1hCEeDsBMnVHrG8XzbxWsZTXrSWk",
+        "budget": "87347419248",
+        "pack": "same"
+      },
+      {
+        "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+        "symbol": "FARTCOIN",
+        "decimals": 6,
+        "ata": "12Fy2ozTfJsSQWmuxQTdQ4YxfoT2yYMzW22fTEFphGA6",
+        "budget": "36410800",
+        "pack": "same"
+      }
+    ],
+    "thresholdPct": 5,
+    "minLossUsd": 0.05,
+    "maxCostPct": 1,
+    "country": "US"
+  },
+  "hash": "81f3af34c70b60d487f75cebf1e8ea2cbb9d42159464eceb2c111b6287e952c3",
+  "grantSig": "24P5xdHPVXfz7pGnCGny2ssi4hJzKwyYLwJc496C5C3aBSqmytnA4aMisRJdRum8qV6kVY6RYzazr2p9FEcPm65D"
+}
