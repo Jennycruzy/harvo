@@ -12,6 +12,20 @@
       "codes": {
         "HARVESTED": 1
       }
+    },
+    {
+      "n": 2,
+      "file": "runs/2026-12-13/1654.json",
+      "slot": "2026-12-13T16:54:26.026Z",
+      "hash": "31470c0846ca39f70b3e35b652601bb01d6b1d481b82fbe2ec802ddaa52f58ab",
+      "memoSig": "4SCpgDXGSutXU2GEVtgJ9ReQjWmpxzsk439HCULUAFy9EFk3d4riChX1X28EYB8JvbkfNpbAAjut79qbfe6jc55T",
+      "harvested": 0,
+      "lossUsd": 0,
+      "missed": false,
+      "codes": {
+        "ALREADY_TODAY": 1,
+        "COST_UNKNOWN": 2
+      }
     }
   ]
 }
