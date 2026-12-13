@@ -61,7 +61,7 @@ if (!send) {
       owners: [{
         owner: file.settings.owner, settingsHash: file.hash,
         coins: [{
-          mint: coin.mint, symbol, code, sentence: noLoss ? "Test harvest, no loss booked. " + sentenceFor(code) : sentenceFor(code), cg: cg.refs,
+          mint: coin.mint, symbol: symbol!, code, sentence: noLoss ? "Test harvest, no loss booked. " + sentenceFor(code) : sentenceFor(code), cg: cg.refs,
           numbers: { ...attempt.partial.numbers, amountRaw: amountRaw.toString(), priceUsd: price, avgCostUsd: avg ?? undefined, lossUsd: Number(lossUsd.toFixed(6)), note: noLoss ? "test harvest, no loss booked" : "manual harvest" },
           quote: attempt.partial.quote, checks: attempt.partial.checks, sim: attempt.partial.sim, tx: { signature: r.signature, status: r.status === "CONFIRMED" ? "CONFIRMED" : "PENDING" },
         }],
