@@ -10,7 +10,7 @@ import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { chainTrades } from "./chaincost.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
@@ -293,6 +293,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   }
   // Earlier runs whose receipt never landed get their memo posted again, recorded in this run.
   let memoRepairs: MemoRepair[] = [];
+  const memoRepairErrors: Array<{ n: number; error: string }> = [];
   if (live) {
     try {
       const onChain = o.onChain ?? (async (sig: string) => (await signatureStatus(o.connection, sig)) === "CONFIRMED");
@@ -300,15 +301,18 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
         try {
           const sig = await (o.memo ?? sendMemo)(o.connection, o.agent!, `harvo run ${r.n} ${r.hash}`);
           memoRepairs.push({ n: r.n, hash: r.hash, sig });
-        } catch {
-          /* tried again next run */
+        } catch (e) {
+          // tried again next run, but say why this time
+          memoRepairErrors.push({ n: r.n, error: shortError(e) });
+          console.error(`run ${r.n}: repair memo failed: ${shortError(e)}`);
         }
       }
-    } catch {
+    } catch (e) {
       memoRepairs = [];
+      console.error(`receipt repair check failed: ${shortError(e)}`);
     }
   }
-  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(memoRepairs.length ? { memoRepairs } : {}) };
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(memoRepairs.length ? { memoRepairs } : {}), ...(memoRepairErrors.length ? { memoRepairErrors } : {}) };
   const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
   return recordRun(o.root, body, memo);
 }

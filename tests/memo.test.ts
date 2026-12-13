@@ -128,3 +128,31 @@ describe("verify with a repair memo", () => {
     expect(bad.length).toBe(1);
   });
 });
+
+describe("failures are never silent", () => {
+  it("records a plain reason in the run file, keeps it out of the hash, and logs it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = await recordRun(root, body("2026-12-14T10:00:00Z"), async () => { throw new Error("Transaction simulation failed: exceeded CUs meter api-key=SECRETVALUE"); });
+    expect(f.memoSig).toBeNull();
+    expect(f.memoError).toMatch(/exceeded CUs meter/);
+    expect(f.memoError).not.toContain("SECRETVALUE");
+    expect(log).toHaveBeenCalled();
+    expect(verifyChain(root)).toEqual([]);
+    log.mockRestore();
+  });
+
+  it("a repair that fails is recorded with its reason in the next run", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await recordRun(root, body("2026-12-14T10:00:00Z"), async () => { throw new Error("x"); });
+    const second = await runSlot({
+      root, ownersDir: join(root, "owners"), connection: { getBalance: async () => 50_000_000 } as never,
+      cg: new CgClient("k", (async () => new Response(JSON.stringify({ solana: { usd: 50 } }))) as never, async () => {}),
+      agent, agentAddress: agent.publicKey.toBase58(), version: "t", now: new Date("2026-12-14T10:30:00Z"),
+      memo: (async () => { throw new Error("preflight failed"); }) as never, onChain: async () => false,
+    });
+    expect(second.memoRepairs).toBeUndefined();
+    expect(second.memoRepairErrors).toEqual([{ n: 1, error: "preflight failed" }]);
+    expect(second.memoError).toBe("preflight failed");
+    log.mockRestore();
+  });
+});

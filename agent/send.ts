@@ -1,4 +1,4 @@
-import { ComputeBudgetProgram, Connection, Keypair, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Connection, Keypair, PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { MEMO_PROGRAM } from "./constants.js";
 
 export interface SendResult {
@@ -32,6 +32,19 @@ export interface MemoOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** A memo with a signer and a 76-byte text uses about 42,000 units, so the limit leaves room. */
+export const MEMO_CU_LIMIT = 100_000;
+
+/** The unsigned memo transaction that sendMemo sends. Exported so it can be simulated in tests. */
+export function buildMemoTx(payer: PublicKey, text: string, blockhash: string, priorityCap = 50_000, cuLimit = MEMO_CU_LIMIT): VersionedTransaction {
+  const ixs = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: cuLimit }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.min(priorityCap, 20_000) }),
+    new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: payer, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") }),
+  ];
+  return new VersionedTransaction(new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
+}
+
 /**
  * One Memo from the agent wallet: the on-chain receipt for a run. It carries a small priority fee,
  * waits for confirmation, and sends again with a fresh blockhash when the first one is dropped.
@@ -39,17 +52,12 @@ export interface MemoOptions {
  */
 export async function sendMemo(c: Connection, agent: Keypair, text: string, o: MemoOptions = {}): Promise<string> {
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const ixs = [
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 30_000 }),
-    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.min(o.priorityCap ?? 50_000, 20_000) }),
-    new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: agent.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") }),
-  ];
   const tries = o.tries ?? 3;
   let last = "the memo was not confirmed";
   for (let attempt = 0; attempt < tries; attempt++) {
     try {
       const { blockhash, lastValidBlockHeight } = await c.getLatestBlockhash("confirmed");
-      const tx = new VersionedTransaction(new TransactionMessage({ payerKey: agent.publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
+      const tx = buildMemoTx(agent.publicKey, text, blockhash, o.priorityCap);
       tx.sign([agent]);
       const signature = await c.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
       const deadline = Date.now() + (o.confirmMs ?? 45_000);

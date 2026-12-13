@@ -49,6 +49,8 @@ export interface RunBody {
   note?: Note;
   /** Earlier runs whose receipt was missing or not on chain, posted again by this run. */
   memoRepairs?: MemoRepair[];
+  /** Repairs that failed this time, with the reason. */
+  memoRepairErrors?: Array<{ n: number; error: string }>;
 }
 
 export interface MemoRepair {
@@ -62,6 +64,8 @@ export interface RunFile extends RunBody {
   prevHash: string;
   hash: string;
   memoSig: string | null;
+  /** Why the receipt memo could not be sent, in a few plain words. Not part of the hash. */
+  memoError?: string;
 }
 
 export interface IndexEntry {
@@ -88,6 +92,10 @@ export function readIndex(root: string): RunIndex {
   return JSON.parse(readFileSync(p, "utf8")) as RunIndex;
 }
 
+/** A short, plain reason with anything that looks like a key removed. */
+export const shortError = (e: unknown): string =>
+  String((e as Error)?.message ?? e).replace(/api-key=[^&\s]+/g, "api-key=…").replace(/\s+/g, " ").slice(0, 160);
+
 export const runFileName = (slotIso: string): string => {
   const d = new Date(slotIso);
   const day = d.toISOString().slice(0, 10);
@@ -97,7 +105,7 @@ export const runFileName = (slotIso: string): string => {
 
 /** The part of a run file that the hash covers. */
 export const hashBody = (f: RunFile): unknown => {
-  const { hash: _h, memoSig: _m, ...rest } = f;
+  const { hash: _h, memoSig: _m, memoError: _e, ...rest } = f;
   return rest;
 };
 
@@ -135,8 +143,10 @@ export async function recordRun(
   if (sendMemo) {
     try {
       file.memoSig = await sendMemo(`harvo run ${n} ${file.hash}`);
-    } catch {
+    } catch (e) {
       file.memoSig = null;
+      file.memoError = shortError(e);
+      console.error(`run ${n}: receipt memo failed: ${file.memoError}`);
     }
   }
   const rel = runFileName(body.slot);
