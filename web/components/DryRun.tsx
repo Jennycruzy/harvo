@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Attribution } from "./Attribution";
 import { CoinCard } from "./Portfolio";
 import { Chip } from "./Chip";
-import { units, usd } from "@/lib/format";
+import { humanizeDetail, pct2, units, usd } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
 function Inner({ samples }: { samples: Array<{ label: string; address: string }> }) {
@@ -71,11 +71,11 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                 <div className="card">
                   <dl className="num grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
                     <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-2xl font-extrabold">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
-                    <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-2xl font-extrabold">{h.quote.costPct.toFixed(2)}%</dd></div>
+                    <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-2xl font-extrabold">{pct2(h.quote.costPct)}</dd></div>
                     <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-2xl font-extrabold">{before === null ? "n/a" : units(before)}</dd></div>
                     <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-2xl font-extrabold">{after === null ? "n/a" : units(after)}</dd></div>
                   </dl>
-                  <p className="mt-3 text-sm text-muted">Swap price vs CoinGecko price gap: {h.quote.gapPct.toFixed(2)}%. Route: {h.quote.leg1.venues.join(" + ")} then {h.quote.leg2?.venues.join(" + ") ?? "n/a"}. {h.sim ? `${h.sim.bytes} bytes, ${h.sim.unitsConsumed.toLocaleString("en-US")} compute units.` : ""}</p>
+                  <p className="mt-3 text-sm text-muted">Swap price vs CoinGecko price gap: {pct2(h.quote.gapPct)}. Route: {h.quote.leg1.venues.join(" + ")} then {h.quote.leg2?.venues.join(" + ") ?? "n/a"}. {h.sim ? `${h.sim.bytes} bytes, ${h.sim.unitsConsumed.toLocaleString("en-US")} compute units.` : ""}</p>
                 </div>
               ) : null}
               {h?.checks ? (
@@ -86,7 +86,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                       <li key={c.name} className="flex flex-wrap items-baseline gap-2">
                         <span className={`chip ${c.pass ? "chip-green" : "chip-red"}`}>{c.pass ? "Pass" : "Fail"}</span>
                         <strong>{c.name.replaceAll("_", " ")}</strong>
-                        <span className="text-sm text-muted">{c.detail}</span>
+                        <span className="text-sm text-muted">{humanizeDetail(c.detail, dec, res.picked?.symbol ?? "")}</span>
                       </li>
                     ))}
                   </ul>

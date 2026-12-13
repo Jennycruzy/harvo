@@ -1,6 +1,6 @@
 import type { RunFile, CoinRecord } from "@agent/record";
 import { Chip } from "./Chip";
-import { solscanTx, usd, units, utcStamp, short } from "@/lib/format";
+import { exact, humanizeDetail, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
 
 const labelFor = (endpoint: string): string => {
   if (endpoint.includes("/pnl")) return "Wallet profit and loss (average cost)";
@@ -11,27 +11,50 @@ const labelFor = (endpoint: string): string => {
   return endpoint;
 };
 
-export function CoinStory({ c }: { c: CoinRecord }) {
+const TEST_NOTE = "test harvest, no loss booked";
+
+function Pair({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted">{k}</dt>
+      <dd className="num text-lg font-bold">{v}</dd>
+    </div>
+  );
+}
+
+export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | null }) {
   const n = c.numbers;
+  const isTest = n.note === TEST_NOTE;
+  const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
+  const before = c.before && decimals !== null ? rawUnits(c.before.ownerUnits, decimals) : null;
+  const after = c.after && decimals !== null ? rawUnits(c.after.ownerUnits, decimals) : null;
+  const bought = before !== null && after !== null && sold !== null ? after - (before - sold) : null;
+  const harvested = c.code === "HARVESTED";
+  const sentence = isTest && harvested
+    ? `Test harvest: sold ${sold !== null ? exact(sold) + " " : ""}${c.symbol} and bought it back in one transaction. No loss booked (the coin was bought minutes earlier).`
+    : c.sentence;
   return (
     <section className="card-line space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-xl font-bold">{c.symbol}</h3>
         <Chip code={c.code} />
-        <span className="text-muted">{c.sentence}</span>
       </div>
-      <dl className="num grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
-        {n.priceUsd != null ? <><dt className="text-muted">Price (CoinGecko)</dt><dd>{usd(n.priceUsd, 6)}</dd></> : null}
-        {n.avgCostUsd != null ? <><dt className="text-muted">Average cost (CoinGecko)</dt><dd>{usd(n.avgCostUsd, 6)}</dd></> : null}
-        {n.lossPct != null ? <><dt className="text-muted">Down</dt><dd>{n.lossPct}%</dd></> : null}
-        {n.units != null ? <><dt className="text-muted">Units sold</dt><dd>{units(Number(n.units))}</dd></> : null}
-        {n.lossUsd != null ? <><dt className="text-muted">Loss</dt><dd>{usd(n.lossUsd)}</dd></> : null}
-        {n.poolReserveUsd != null ? <><dt className="text-muted">Pool reserve</dt><dd>{usd(n.poolReserveUsd, 0)}</dd></> : null}
+      <p>{sentence}</p>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+        {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
+        {bought !== null && harvested ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : null}
+        {before !== null ? <Pair k="You hold before" v={`${exact(before)} ${c.symbol}`} /> : null}
+        {after !== null ? <Pair k="You hold after" v={`${exact(after)} ${c.symbol}`} /> : null}
+        {n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
+        {n.avgCostUsd != null ? <Pair k="Average cost" v={<>{usd(n.avgCostUsd, 4)}{n.costSource ? <span className="block text-xs font-normal text-muted">{String(n.costSource)}</span> : null}</>} /> : null}
+        {n.lossPct != null ? <Pair k="Down" v={`${n.lossPct}%`} /> : null}
+        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest ? 0 : n.lossUsd)} /> : null}
+        {n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
       {c.quote ? (
         <div>
           <h4 className="font-bold">The quote</h4>
-          <p className="num text-sm text-muted">Swap price {usd(c.quote.impliedPriceUsd, 6)} vs CoinGecko {usd(c.quote.cgPriceUsd, 6)}, gap {c.quote.gapPct}%. Round trip cost {c.quote.costPct}%. Sell leg: {c.quote.leg1.venues.join(" + ")}. Buy leg: {c.quote.leg2?.venues.join(" + ") ?? "none"}.{c.quote.sameVenue ? " Both legs used the same venue." : ""}</p>
+          <p className="num text-sm text-muted">Swap price {usd(c.quote.impliedPriceUsd, 6)} vs CoinGecko {usd(c.quote.cgPriceUsd, 6)}, gap {pct2(c.quote.gapPct)}. Round trip cost {pct2(c.quote.costPct)}. Sell leg: {c.quote.leg1.venues.join(" + ")}. Buy leg: {c.quote.leg2?.venues.join(" + ") ?? "none"}.{c.quote.sameVenue ? " Both legs used the same venue." : ""}</p>
         </div>
       ) : null}
       {c.checks ? (
@@ -39,14 +62,13 @@ export function CoinStory({ c }: { c: CoinRecord }) {
           <h4 className="font-bold">Checks on the simulation</h4>
           <ul className="mt-1 space-y-1 text-sm">
             {c.checks.map((k) => (
-              <li key={k.name}><span className={`chip ${k.pass ? "chip-green" : "chip-red"}`}>{k.pass ? "Pass" : "Fail"}</span> <strong>{k.name.replaceAll("_", " ")}</strong> <span className="text-muted">{k.detail}</span></li>
+              <li key={k.name}><span className={`chip ${k.pass ? "chip-green" : "chip-red"}`}>{k.pass ? "Pass" : "Fail"}</span> <strong>{k.name.replaceAll("_", " ")}</strong> <span className="text-muted">{humanizeDetail(k.detail, decimals, c.symbol)}</span></li>
             ))}
           </ul>
         </div>
       ) : null}
       {c.sim ? <p className="num text-sm text-muted">Simulation: {c.sim.err ? "error" : "no error"}, {c.sim.bytes} bytes, {c.sim.unitsConsumed.toLocaleString("en-US")} compute units.</p> : null}
       {c.tx ? <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({c.tx.status.toLowerCase()})</p> : null}
-      {c.before && c.after ? <p className="num text-sm text-muted">Owner units before {c.before.ownerUnits}, after {c.after.ownerUnits} (raw units).</p> : null}
       <div>
         <h4 className="font-bold">CoinGecko responses behind these numbers</h4>
         <ul className="mt-1 space-y-1 text-sm">
@@ -59,21 +81,21 @@ export function CoinStory({ c }: { c: CoinRecord }) {
   );
 }
 
-export function RunStory({ run }: { run: RunFile }) {
+export function RunStory({ run, decimals = {} }: { run: RunFile; decimals?: Record<string, number> }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`chip ${run.mode === "live" ? "chip-grey" : "chip-amber"}`}>{run.mode === "live" ? "Live" : "SIMULATED, NOTHING SENT"}</span>
         <span className="num">{utcStamp(run.slot)}</span>
       </div>
-      {run.alerts?.length ? <p className="card">{run.alerts.join(" · ")}</p> : null}
-      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} />))}
+      {run.alerts?.filter((a) => a !== TEST_NOTE && a !== "manual harvest").length ? <p className="card">{run.alerts.filter((a) => a !== TEST_NOTE && a !== "manual harvest").join(" · ")}</p> : null}
+      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} />))}
       <section className="card">
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>
         <p className="num break-all text-sm text-muted">Earlier run hash <code>{run.prevHash}</code></p>
         {run.memoSig ? <p className="mt-1 text-sm">On-chain memo: <a href={solscanTx(run.memoSig)} target="_blank" rel="noreferrer">{short(run.memoSig)} on Solscan ↗</a></p> : <p className="mt-1 text-sm text-muted">No on-chain memo was sent for this run.</p>}
-        <p className="mt-2 text-sm text-muted">Agent version {run.version}. Run took {run.durationMs} ms.</p>
+        <p className="mt-2 text-sm text-muted">{run.version === "manual" ? "First run, started by hand to prove the flow. Scheduled runs start at run 2." : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
       </section>
     </div>
   );

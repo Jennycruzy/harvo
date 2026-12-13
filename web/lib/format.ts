@@ -44,3 +44,35 @@ export function chipFor(code: string): { kind: ChipKind; label: string } {
   };
   return { kind: "grey", label: labels[code] ?? code };
 }
+
+/** Up to six decimals, no trailing zeros, thousands separators. */
+export const exact = (n: number): string => {
+  if (!Number.isFinite(n)) return "unknown";
+  const s = n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  return s;
+};
+
+export const rawUnits = (raw: string | number | bigint | null | undefined, decimals: number): number | null => {
+  if (raw === null || raw === undefined || raw === "") return null;
+  return Number(raw) / 10 ** decimals;
+};
+
+export const sol = (lamports: string | number): string => `${exact(Number(lamports) / 1e9)} SOL`;
+
+/** Rewrites the stored check details from base units into coin units and SOL. Unknown text is returned as it is. */
+export function humanizeDetail(detail: string, decimals: number | null, symbol: string): string {
+  let m = detail.match(/^owner balance (\d+) -> (\d+), needs at least (\d+)$/);
+  if (m && decimals !== null) {
+    const [a, b, c] = [m[1]!, m[2]!, m[3]!].map((x) => exact(Number(x) / 10 ** decimals));
+    return `${a} -> ${b} ${symbol}, needs at least ${c}`;
+  }
+  m = detail.match(/^owner SOL (\d+) -> (\d+) lamports$/);
+  if (m) return `owner SOL ${sol(m[1]!)} -> ${sol(m[2]!)}`;
+  m = detail.match(/^agent paid (-?\d+) lamports, limit (\d+)$/);
+  if (m) return `agent paid ${sol(m[1]!)}, limit ${sol(m[2]!)}`;
+  m = detail.match(/^agent wSOL (\d+), agent coin account (.*)$/);
+  if (m) return `agent wSOL ${m[1]}, agent coin account ${m[2]}`;
+  return detail;
+}
+
+export const pct2 = (n: number | string | null | undefined): string => (Number.isFinite(Number(n)) ? Number(n).toFixed(2) + "%" : "unknown");

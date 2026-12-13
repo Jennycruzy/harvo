@@ -170,7 +170,7 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 - Same-coin buy back books the loss under current US rules. A proposed US bill would change that. In the UK, Canada and Australia it does not, so choose the 31-day pack there. This is not tax advice.
 - The round trip resets your cost basis with near-zero net volume. The two legs go through different pools where possible, and each trade is capped at 0.5% of pool liquidity.
 - Selling uses up the budget and buying back does not restore it, so you may need to top up.
-- The agent's own guard program is not built. Today the limit is the cap, the pre-send checks and the public record.
+- The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.
 - Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.
 - The live agent runs for wallets that granted it. The public record is our own demo wallet.
 - Solana only. Token-2022 coins with transfer fees or hooks are skipped.

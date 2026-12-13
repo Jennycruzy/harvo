@@ -1,5 +1,6 @@
 "use client";
 import { useWallet } from "@solana/wallet-adapter-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Attribution } from "./Attribution";
@@ -76,9 +77,19 @@ function Inner() {
 
   if (!address) {
     return (
-      <div>
-        <p className="mb-4">Connect the wallet that holds the coins. You will sign one permission in your own wallet.</p>
-        <WalletButton />
+      <div className="space-y-6">
+        <div>
+          <p className="mb-4">Connect the wallet that holds the coins. You will sign one permission in your own wallet.</p>
+          <WalletButton />
+        </div>
+        <section className="card">
+          <h2 className="text-xl font-bold">What you will sign</h2>
+          <p className="mt-2">One transaction with a capped permission on each coin you choose. It lets the Harvo agent move at most that amount of that coin, and only through a sell and buy back that it simulates and checks first. The agent pays the fees. Nothing else in your wallet can be touched.</p>
+          <p className="mt-3 font-semibold">Example</p>
+          <p className="num text-muted">You hold 1,000 WIF and choose a budget of 1×. The permission is for at most 1,000 WIF. Not a token more, and no other coin.</p>
+          <p className="mt-3">You can revoke it in one tap, here or from a link, at any time.</p>
+          <p className="mt-4"><Link className="btn btn-quiet" href="/app/dry-run">Try it on any wallet first</Link></p>
+        </section>
       </div>
     );
   }

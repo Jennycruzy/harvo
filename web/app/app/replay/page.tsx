@@ -6,6 +6,7 @@ import { RunStory } from "@/components/RunStory";
 import { Attribution } from "@/components/Attribution";
 import { loadIndex, loadRun } from "@/lib/server/data";
 import { utcStamp } from "@/lib/format";
+import { decimalsFor } from "@/lib/server/decimals";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function Replay() {
       {run ? (
         <>
           <p className="banner banner-rec">RECORDED {utcStamp(run.slot)}. This is a saved run, not live data.</p>
-          <div className="mt-6"><RunStory run={run} /></div>
+          <div className="mt-6"><RunStory run={run} decimals={await decimalsFor(run)} /></div>
         </>
       ) : (
         <p className="card">No run has been published yet, so there is nothing to replay.</p>

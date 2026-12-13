@@ -38,7 +38,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
       <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
           ["Slots run", runs.length - missed],
-          ["Harvests", harvests.length],
+          [harvests.length === 1 ? "Harvest" : "Harvests", harvests.length],
           ["Missed", missed],
           ["Loss booked", usd(loss)],
         ].map(([k, v]) => (

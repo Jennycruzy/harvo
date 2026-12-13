@@ -20,7 +20,9 @@ test("landing shows the one line, a real run and the attribution", async ({ page
   const bad = watchConsole(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(ONE_LINE);
-  await expect(page.getByText(/runs published/).first()).toBeVisible();
+  await expect(page.getByText(/runs? published/).first()).toBeVisible();
+  await expect(page.getByText("Latest harvest")).toBeVisible();
+  await expect(page.getByText("Latest check:")).toBeVisible();
   await expect(page.getByText("Not tax advice. Rules differ by country and may change.")).toBeVisible();
   await expect(page.getByRole("link", { name: "CoinGecko" }).first()).toBeVisible();
   await noSideScroll(page);
@@ -31,7 +33,7 @@ test("runs page lists runs with counters, and a run opens with its CoinGecko has
   const bad = watchConsole(page);
   await page.goto("/app/runs");
   await expect(page.getByText("Slots run")).toBeVisible();
-  await expect(page.getByText("Harvests", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Harvests?$/)).toBeVisible();
   await page.getByRole("link", { name: "See the numbers behind this run" }).first().click();
   await expect(page.getByRole("heading", { name: /^Run \d+$/ })).toBeVisible();
   await expect(page.getByText(/sha256/).first()).toBeVisible();
@@ -69,6 +71,8 @@ test("setup asks for a wallet and explains what is signed", async ({ page }) => 
   const bad = watchConsole(page);
   await page.goto("/app/setup");
   await expect(page.getByRole("button", { name: "Connect wallet" })).toBeVisible();
+  await expect(page.getByText("What you will sign")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try it on any wallet first" })).toBeVisible();
   await noSideScroll(page);
   expect(bad).toEqual([]);
 });

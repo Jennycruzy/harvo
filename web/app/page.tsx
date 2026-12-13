@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/Shell";
+import { Chip } from "@/components/Chip";
 import { RunCard } from "@/components/RunCard";
 import { loadIndex, loadRun } from "@/lib/server/data";
 
@@ -8,10 +9,16 @@ export const dynamic = "force-dynamic";
 async function latest() {
   try {
     const idx = await loadIndex();
-    const pick = [...idx.runs].reverse().find((r) => r.harvested > 0) ?? idx.runs.at(-1);
-    return { count: idx.runs.length, run: pick ? await loadRun(pick.n) : null, harvests: idx.runs.reduce((s, r) => s + r.harvested, 0) };
+    const lastHarvest = [...idx.runs].reverse().find((r) => r.harvested > 0);
+    const lastRun = idx.runs.at(-1);
+    return {
+      count: idx.runs.length,
+      harvests: idx.runs.reduce((s, r) => s + r.harvested, 0),
+      harvest: lastHarvest ? await loadRun(lastHarvest.n) : null,
+      check: lastRun ? await loadRun(lastRun.n) : null,
+    };
   } catch {
-    return { count: 0, run: null, harvests: 0 };
+    return { count: 0, harvests: 0, harvest: null, check: null };
   }
 }
 
@@ -23,7 +30,7 @@ const steps = [
 ];
 
 export default async function Landing() {
-  const { count, run, harvests } = await latest();
+  const { count, harvest, check, harvests } = await latest();
   return (
     <>
       <Header />
@@ -43,14 +50,17 @@ export default async function Landing() {
         </section>
 
         <section aria-labelledby="latest" className="pb-12">
-          <h2 id="latest" className="text-2xl font-bold">Latest run</h2>
+          <h2 id="latest" className="text-2xl font-bold">Latest harvest</h2>
           <div className="mt-4">
-            {run ? (
-              <RunCard run={run} />
-            ) : (
-              <div className="card"><p className="num">{count} runs published so far.</p></div>
-            )}
-            <p className="mt-2 text-sm text-muted num">{count} runs published, {harvests} harvests, all read live from the public record.</p>
+            {harvest ? <RunCard run={harvest} /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
+            {check ? (
+              <p className="mt-4 flex flex-wrap items-center gap-2">
+                <strong>Latest check:</strong>
+                <span className="num">run {check.n}, {check.slot.slice(11, 16)} UTC</span>
+                {check.alerts?.includes("MISSED") ? <Chip code="MISSED" /> : check.owners.flatMap((o) => o.coins).map((c) => <span key={c.mint} className="inline-flex items-center gap-1"><span className="text-sm">{c.symbol}</span><Chip code={c.code} /></span>)}
+              </p>
+            ) : null}
+            <p className="mt-2 text-sm text-muted num">{count} {count === 1 ? "run" : "runs"} published, {harvests} {harvests === 1 ? "harvest" : "harvests"}, all read live from the public record.</p>
           </div>
         </section>
 
@@ -85,7 +95,7 @@ export default async function Landing() {
             <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>
             <li>A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.</li>
             <li>Same-coin buy back books the loss under current US rules. A proposed US bill would change that. In the UK, Canada and Australia it does not, so choose the 31-day pack there. Not tax advice.</li>
-            <li>The agent&apos;s own guard program is not built. Today the limit is the cap, the pre-send checks and the public record.</li>
+            <li>The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.</li>
           </ul>
         </section>
       </main>
