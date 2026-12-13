@@ -1,4 +1,4 @@
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ const MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
 
 const settings: Settings = {
   owner: OWNER,
-  coins: [{ mint: MINT, symbol: "WIF", decimals: 6, ata: "AtaWif", budget: "1000000000", pack: "same" }],
+  coins: [{ mint: MINT, symbol: "WIF", decimals: 6, ata: "11111111111111111111111111111112", budget: "1000000000", pack: "same" }],
   thresholdPct: 10,
   minLossUsd: 1,
   maxCostPct: 1,
@@ -289,5 +289,42 @@ describe("grant scan", () => {
     const f = await runSlot(opts({ scan: async () => { throw new Error("rpc down"); } }, fakeFetch(0.95, 1)));
     expect(f.alerts?.[0]).toMatch(/grant scan failed/);
     expect(f.owners[0]!.coins[0]!.code).toBe("NOTHING_TO_DO");
+  });
+});
+
+describe("average cost from the chain", () => {
+  const OWNER_KEY = new PublicKey(OWNER);
+  const swapTx = {
+    blockTime: 1_797_000_000,
+    meta: {
+      err: null, fee: 5000, preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5000 - 16_000_000],
+      preTokenBalances: [], postTokenBalances: [{ accountIndex: 5, mint: MINT, owner: OWNER, uiTokenAmount: { amount: "800000000", decimals: 6, uiAmountString: "800" } }],
+    },
+    transaction: { signatures: ["SWAP"], message: { accountKeys: [{ pubkey: OWNER_KEY }] } },
+  };
+  const connection = { getBalance: async () => 50_000_000, getSignaturesForAddress: async () => [{ signature: "SWAP", err: null }], getParsedTransaction: async () => swapTx } as never;
+  const emptyFetch = () => {
+    const base = fakeFetch(0.95, 1);
+    return vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("/pnl")) return new Response(JSON.stringify({ data: { attributes: { token_stats: [] } } }));
+      if (u.includes("/trades")) return new Response(JSON.stringify({ data: [] }));
+      if (u.includes("market_chart/range")) return new Response(JSON.stringify({ prices: [[1_797_000_000_000, 50]] }));
+      return base(u);
+    });
+  };
+
+  it("uses the wallet's own swaps from the chain when neither PnL nor CoinGecko trades know the coin", async () => {
+    const f = await runSlot(opts({ connection, now: new Date("2026-12-14T10:00:00Z") }, emptyFetch()));
+    const c = f.owners[0]!.coins[0]!;
+    expect(c.numbers.costSource).toBe("Solana transactions, priced by CoinGecko");
+    // 0.016 SOL at $50 for 800 units
+    expect(c.numbers.avgCostUsd).toBeCloseTo(0.001, 9);
+    expect(c.cg.some((r) => r.endpoint.includes("market_chart"))).toBe(true);
+  });
+
+  it("stays COST_UNKNOWN when the chain does not explain the holding", async () => {
+    const f = await runSlot(opts({ connection, readAccount: async () => ({ ...delegated, balance: 50_000_000n }) }, emptyFetch()));
+    expect(f.owners[0]!.coins[0]!.code).toBe("COST_UNKNOWN");
   });
 });

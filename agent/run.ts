@@ -8,6 +8,7 @@ import { prepareHarvest, prepareRebuy, type HarvestAttempt } from "./harvest.js"
 import { readTokenAccount } from "./onchain.js";
 import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
+import { chainTrades } from "./chaincost.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
 import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo } from "./send.js";
@@ -186,7 +187,20 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
           costSource = "CoinGecko wallet trades + Harvo records";
         }
       } catch {
-        /* no trades available: COST_UNKNOWN below */
+        /* no trades available: try the chain */
+      }
+      if (avg === null) {
+        // Third source: the wallet's own swaps of this coin read from the chain, priced by CoinGecko.
+        try {
+          const trades = await chainTrades(o.connection, o.cg, owner, coin.ata, coin.mint, costRefs);
+          const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals), Number(onchain.balance) / 10 ** coin.decimals);
+          if (result) {
+            avg = result.avgCostUsd;
+            costSource = "Solana transactions, priced by CoinGecko";
+          }
+        } catch {
+          /* still unknown: COST_UNKNOWN below */
+        }
       }
     }
     cgRefs.push(...costRefs);

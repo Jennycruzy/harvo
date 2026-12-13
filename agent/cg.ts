@@ -111,6 +111,11 @@ export class CgClient {
     }));
   }
 
+  /** SOL price history in USD between two unix times (seconds). */
+  async solPriceRange(from: number, to: number) {
+    return this.get<{ prices: Array<[number, number]> }>(`/coins/solana/market_chart/range?vs_currency=usd&from=${from}&to=${to}`, (j) => ({ points: j.prices.length, from, to }));
+  }
+
   async solUsd() {
     return this.get<{ solana: { usd: number } }>(`/simple/price?ids=solana&vs_currencies=usd`, (j) => ({
       solUsd: j.solana.usd,
