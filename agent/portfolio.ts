@@ -1,7 +1,7 @@
 import { PublicKey, type Connection } from "@solana/web3.js";
 import { ata } from "./build.js";
 import { parseTokenInfo, topPool, type CgClient } from "./cg.js";
-import { safetyFailure } from "./decide.js";
+import { safetyFailure, safetyNote } from "./decide.js";
 import { readMintExtensions, readTokenAccount } from "./onchain.js";
 import type { CgRef } from "./types.js";
 
@@ -21,6 +21,7 @@ export interface PortfolioRow {
   lossPct: number;
   eligible: boolean;
   reason: string | null;
+  note: string | null;
   poolReserveUsd: number | null;
 }
 
@@ -65,15 +66,18 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
   for (const x of candidates.slice(0, maxRows)) {
     let eligible = false;
     let reason: string | null = null;
+    let note: string | null = null;
     let reserve: number | null = null;
     let program = "";
     try {
       const [info, pools, ext] = await Promise.all([cg.tokenInfo(x.b.address), cg.tokenPools(x.b.address), readMintExtensions(c, x.b.address)]);
       reserve = topPool(pools.json)?.reserveUsd ?? null;
       program = ext.program;
-      const fail = safetyFailure(parseTokenInfo(info.json), reserve);
+      const parsedInfo = parseTokenInfo(info.json);
+      const fail = safetyFailure(parsedInfo, reserve);
+      note = safetyNote(parsedInfo, reserve);
       if (ext.unsupported.length) reason = "This token type is not supported.";
-      else if (fail) reason = `CoinGecko's token check did not pass (${fail}).`;
+      else if (fail) reason = `CoinGecko's token check did not pass: ${fail}.`;
       else eligible = true;
     } catch {
       reason = "Could not check this coin right now.";
@@ -95,6 +99,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       lossPct: Number((((x.cost! - x.price) / x.cost!) * 100).toFixed(1)),
       eligible,
       reason,
+      note,
       poolReserveUsd: reserve,
     });
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { judgeQuote, safetyFailure, screen, sentenceFor, slippageBps, type ScreenInput } from "../agent/decide.js";
+import { judgeQuote, safetyFailure, safetyNote, screen, sentenceFor, slippageBps, type ScreenInput } from "../agent/decide.js";
 import { AGENT_ADDRESS } from "../agent/constants.js";
 import type { TokenInfo } from "../agent/types.js";
 
@@ -116,6 +116,23 @@ describe("screen", () => {
       JSON.stringify(screen(base()), (_k, v) => (typeof v === "bigint" ? v.toString() : v)),
     );
   });
+});
+
+describe("mint authority rule", () => {
+  const listed = { ...goodInfo, mintAuthority: "yes" as const, gtScore: 75, coingeckoCoinId: "jito-staked-sol" };
+  it("accepts a live mint authority for a listed, trusted coin with a deep pool, and says why", () => {
+    expect(safetyFailure(listed, 2_000_000)).toBeNull();
+    expect(safetyNote(listed, 2_000_000)).toMatch(/normal for bridged and staked tokens.*75/);
+  });
+  it("still fails when any condition is missing", () => {
+    expect(safetyFailure({ ...listed, coingeckoCoinId: null }, 2_000_000)).toMatch(/create more/);
+    expect(safetyFailure({ ...listed, gtScore: 69 }, 2_000_000)).toMatch(/create more/);
+    expect(safetyFailure(listed, 900_000)).toMatch(/create more/);
+  });
+  it("a live freeze authority always fails", () => {
+    expect(safetyFailure({ ...listed, freezeAuthority: "yes" }, 2_000_000)).toMatch(/freeze/);
+  });
+  it("a renounced mint authority needs no special rule", () => expect(safetyNote(goodInfo, 2_000_000)).toBeNull());
 });
 
 describe("safetyFailure", () => {

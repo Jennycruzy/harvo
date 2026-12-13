@@ -82,15 +82,30 @@ const skip = (code: OutcomeCode, numbers: Numbers = {}): Screen => ({
   numbers,
 });
 
-/** Why the token check fails, or null when it passes. */
+/** A live mint authority is normal for bridged and staked tokens when CoinGecko lists the coin, trusts it and the pool is deep. */
+export function mintAuthorityAccepted(info: TokenInfo, reserveUsd: number | null): boolean {
+  return info.mintAuthority === "yes" && info.coingeckoCoinId !== null && (info.gtScore ?? 0) >= 70 && (reserveUsd ?? 0) >= 1_000_000;
+}
+
+/** Why the token check fails, in plain words, or null when it passes. */
 export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null): string | null {
   if (!info) return "no token info";
-  if (info.mintAuthority !== "no") return "mint authority not renounced";
-  if (info.freezeAuthority !== "no") return "freeze authority not renounced";
+  if (info.mintAuthority === "unknown") return "mint authority could not be read";
+  if (info.mintAuthority === "yes" && !mintAuthorityAccepted(info, reserveUsd)) {
+    return "the issuer can still create more of this token, and it is not a CoinGecko-listed coin with a trust score of 70 or more and a pool of $1M or more";
+  }
+  if (info.freezeAuthority !== "no") return info.freezeAuthority === "yes" ? "the issuer can freeze accounts (freeze authority is live)" : "freeze authority could not be read";
   if (info.isHoneypot === "yes") return "flagged as honeypot";
-  if (info.gtScore === null || info.gtScore < LIMITS.minGtScore) return "score below floor";
+  if (info.gtScore === null || info.gtScore < LIMITS.minGtScore) return "CoinGecko trust score is below the floor";
   if (reserveUsd === null || reserveUsd < LIMITS.minPoolReserveUsd) return "pool too small";
   return null;
+}
+
+/** A sentence to show when the check passes only because the mint authority rule applied. */
+export function safetyNote(info: TokenInfo | null, reserveUsd: number | null): string | null {
+  return info && mintAuthorityAccepted(info, reserveUsd) && safetyFailure(info, reserveUsd) === null
+    ? `Mint authority is held by the issuer, which is normal for bridged and staked tokens. CoinGecko trust score ${Math.round(info.gtScore ?? 0)}.`
+    : null;
 }
 
 /**

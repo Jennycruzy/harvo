@@ -51,6 +51,7 @@ export function CoinCard({ r }: { r: P["rows"][number] }) {
         <dt className="text-muted">Price now</dt><dd className="text-right">{usd(r.priceUsd, 4)}</dd>
       </dl>
       {r.reason ? <p className="mt-3 text-sm text-muted">{r.reason}</p> : null}
+      {r.note ? <p className="mt-3 text-sm text-muted">{r.note}</p> : null}
     </article>
   );
 }
