@@ -1,0 +1,249 @@
+{
+  "slot": "2026-12-13T18:30:02.637Z",
+  "version": "d35ae73",
+  "mode": "live",
+  "owners": [
+    {
+      "owner": "BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK",
+      "settingsHash": "81f3af34c70b60d487f75cebf1e8ea2cbb9d42159464eceb2c111b6287e952c3",
+      "coins": [
+        {
+          "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+          "symbol": "WIF",
+          "code": "ALREADY_TODAY",
+          "sentence": "This coin was already harvested today (UTC). One harvest per coin per day.",
+          "numbers": {
+            "costSource": "CoinGecko wallet PnL"
+          },
+          "cg": [
+            {
+              "endpoint": "/onchain/wallets/BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK/pnl",
+              "sha256": "34576333e6455ee19a9a3ae0f6203bf47708ce4fa51e22c8cd3354fc393460ca",
+              "fields": {
+                "tokens": 5
+              }
+            },
+            {
+              "endpoint": "/onchain/simple/networks/solana/token_price/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm,7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr,9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+              "sha256": "acd4f9b3a6a0d3ddcc5de5a92c0a44f091fc86d9acb41cbdee8e8bda15d3ba5f",
+              "fields": {
+                "prices": {
+                  "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr": "0.0241125804719722124423704886957107613312561685",
+                  "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump": "0.05817715968391394137413908214337163284414203",
+                  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "0.11372949438694345515538650119642836765845634"
+                }
+              }
+            },
+            {
+              "endpoint": "/simple/price",
+              "sha256": "4e5a1e7498cf419bc23a406a31bb1c5784fadd90e17c7797b245fbe778be4453",
+              "fields": {
+                "solUsd": 57.74
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/info",
+              "sha256": "3e8b2f0df9592312b24dda1c9d0f13b438a7748de459982fad18db6b563e21da",
+              "fields": {
+                "gtScore": 78.8051948051948,
+                "mintAuthority": "no",
+                "freezeAuthority": "no",
+                "isHoneypot": "unknown",
+                "categories": [
+                  "With Something",
+                  "Dog",
+                  "Animal"
+                ],
+                "categoryIds": [
+                  "with-something",
+                  "dog",
+                  "animal"
+                ],
+                "coingeckoCoinId": "dogwifcoin"
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm/pools",
+              "sha256": "c47fd0109cdc6c185612200fc7336014365fc27ea62b12e380ca97c52054f027",
+              "fields": {
+                "top": {
+                  "address": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+                  "dex": "raydium",
+                  "reserveUsd": 3243030.3515
+                }
+              }
+            }
+          ]
+        },
+        {
+          "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+          "symbol": "POPCAT",
+          "code": "NOTHING_TO_DO",
+          "sentence": "The coin is not down enough against your cost, so nothing was done.",
+          "numbers": {
+            "priceUsd": 0.024112580471972213,
+            "avgCostUsd": 0.02399001977656473,
+            "lossPct": -0.5109,
+            "poolReserveUsd": 1942302.2642,
+            "costSource": "CoinGecko wallet PnL"
+          },
+          "cg": [
+            {
+              "endpoint": "/onchain/wallets/BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK/pnl",
+              "sha256": "34576333e6455ee19a9a3ae0f6203bf47708ce4fa51e22c8cd3354fc393460ca",
+              "fields": {
+                "tokens": 5
+              }
+            },
+            {
+              "endpoint": "/onchain/simple/networks/solana/token_price/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm,7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr,9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+              "sha256": "acd4f9b3a6a0d3ddcc5de5a92c0a44f091fc86d9acb41cbdee8e8bda15d3ba5f",
+              "fields": {
+                "prices": {
+                  "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr": "0.0241125804719722124423704886957107613312561685",
+                  "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump": "0.05817715968391394137413908214337163284414203",
+                  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "0.11372949438694345515538650119642836765845634"
+                }
+              }
+            },
+            {
+              "endpoint": "/simple/price",
+              "sha256": "4e5a1e7498cf419bc23a406a31bb1c5784fadd90e17c7797b245fbe778be4453",
+              "fields": {
+                "solUsd": 57.74
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr/info",
+              "sha256": "da37a2c4d054188ac0e12974d742a40db04dd4d3f3194402d05f6549fb396009",
+              "fields": {
+                "gtScore": 86.70129870129871,
+                "mintAuthority": "no",
+                "freezeAuthority": "no",
+                "isHoneypot": "unknown",
+                "categories": [
+                  "Animal",
+                  "Cat",
+                  "Murad Picks"
+                ],
+                "categoryIds": [
+                  "animal",
+                  "cat",
+                  "murad-picks"
+                ],
+                "coingeckoCoinId": "popcat"
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr/pools",
+              "sha256": "1634097b3917f39ccdb341e0dd003c7ea023b0048179bc00d2292023d54d5616",
+              "fields": {
+                "top": {
+                  "address": "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo",
+                  "dex": "raydium",
+                  "reserveUsd": 1942302.2642
+                }
+              }
+            }
+          ]
+        },
+        {
+          "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+          "symbol": "FARTCOIN",
+          "code": "NOTHING_TO_DO",
+          "sentence": "The coin is not down enough against your cost, so nothing was done.",
+          "numbers": {
+            "priceUsd": 0.05817715968391394,
+            "avgCostUsd": 0.05766759439046818,
+            "lossPct": -0.8836,
+            "poolReserveUsd": 3579701.7122,
+            "costSource": "Solana transactions, priced by CoinGecko"
+          },
+          "cg": [
+            {
+              "endpoint": "/onchain/wallets/BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK/pnl",
+              "sha256": "34576333e6455ee19a9a3ae0f6203bf47708ce4fa51e22c8cd3354fc393460ca",
+              "fields": {
+                "tokens": 5
+              }
+            },
+            {
+              "endpoint": "/onchain/simple/networks/solana/token_price/EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm,7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr,9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+              "sha256": "acd4f9b3a6a0d3ddcc5de5a92c0a44f091fc86d9acb41cbdee8e8bda15d3ba5f",
+              "fields": {
+                "prices": {
+                  "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr": "0.0241125804719722124423704886957107613312561685",
+                  "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump": "0.05817715968391394137413908214337163284414203",
+                  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "0.11372949438694345515538650119642836765845634"
+                }
+              }
+            },
+            {
+              "endpoint": "/simple/price",
+              "sha256": "4e5a1e7498cf419bc23a406a31bb1c5784fadd90e17c7797b245fbe778be4453",
+              "fields": {
+                "solUsd": 57.74
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump/info",
+              "sha256": "6fb42a993747f176b6a3a5fc9426d76d1f5078b333f218c96fbccb0876adf932",
+              "fields": {
+                "gtScore": 68.29305194805195,
+                "mintAuthority": "no",
+                "freezeAuthority": "no",
+                "isHoneypot": "unknown",
+                "categories": [
+                  "Pump Fun",
+                  "Ai",
+                  "Ai Agents",
+                  "Nmurad Picks"
+                ],
+                "categoryIds": [
+                  "pump-fun",
+                  "ai",
+                  "ai-agents",
+                  "nmurad-picks"
+                ],
+                "coingeckoCoinId": "fartcoin"
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/tokens/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump/pools",
+              "sha256": "66c6fecac043831f83371aa281a02bf7da85526e5bb114bd5f0e60775a7ff857",
+              "fields": {
+                "top": {
+                  "address": "Bzc9NZfMqkXR6fz1DBph7BDf9BroyEf6pnzESP7v5iiw",
+                  "dex": "raydium",
+                  "reserveUsd": 3579701.7122
+                }
+              }
+            },
+            {
+              "endpoint": "/onchain/networks/solana/wallets/BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK/trades",
+              "sha256": "2723db8603ddbd477486f30e3b0d6000e06b967058697df37c17f3eebcd1b062",
+              "fields": {
+                "trades": 3,
+                "page": 1
+              }
+            },
+            {
+              "endpoint": "/coins/solana/market_chart/range",
+              "sha256": "69eb0bde8ac2f332af5f6b533fd01174b684e6ec848011d62d65cbb074708fb1",
+              "fields": {
+                "points": 24,
+                "from": 1797177146,
+                "to": 1797184346
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "durationMs": 2753,
+  "n": 9,
+  "prevHash": "192be373ed6d96a1a275ea6cfb5da046e6889f941365017976c8295944e9397e",
+  "hash": "73512527280937089771b3127c0d830eadbfc603ead552df7df0ff4ecdfcd903",
+  "memoSig": "2Cf2WQF9RskLxeyE4YHAirKSLtEsBeNRh1kugqrTjaowXn27AjfJLyTRNFCxFANLHuMjMMJPCuaNyAgjY6i12vcd"
+}
