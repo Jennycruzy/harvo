@@ -77,6 +77,7 @@ CoinGecko data drives every decision. Each response is hashed and the hash is st
 | Holdings | `/onchain/wallets/{w}/balances?networks=solana` | portfolio, dry run |
 | Average cost | `/onchain/wallets/{w}/pnl?networks=solana` | setup, every run |
 | Average cost when PnL is empty | `/onchain/networks/solana/wallets/{w}/trades` | every run (fresh wallets) |
+| Price of SOL at the time of a past swap | `/coins/solana/market_chart/range` | every run (when a cost has to be read from the chain) |
 | Price, and the price check against the swap quote | `/onchain/simple/networks/solana/token_price/{addresses}` | every run |
 | Live pool price | WebSocket `OnchainSimpleTokenPrice` | before each harvest |
 | Safety fields (mint and freeze authority, score, honeypot flag) | `/onchain/networks/solana/tokens/{a}/info` | setup, every run |
@@ -85,7 +86,7 @@ CoinGecko data drives every decision. Each response is hashed and the hash is st
 | Candidate coins for the demo wallet | `/onchain/pools/megafilter` | demo setup script |
 | SOL price | `/simple/price?ids=solana` | every run |
 
-The average cost uses the average-cost method, and the app says so. When wallet PnL has nothing for a coin, Harvo rebuilds the cost from the wallet's trades and its own harvest records, and the run file says which source it used. If neither explains what the wallet holds, the coin is skipped with `COST_UNKNOWN`. The agent never guesses a cost.
+The average cost uses the average-cost method, and the app says so. When wallet PnL has nothing for a coin, Harvo rebuilds the cost from the wallet's trades and its own harvest records. If CoinGecko's trades do not list the buy either (a route through a pool it does not index), Harvo reads the wallet's own swaps from Solana and prices the SOL or stablecoin spent with CoinGecko. The run file says which source it used. If neither explains what the wallet holds, the coin is skipped with `COST_UNKNOWN`. The agent never guesses a cost.
 
 Run files keep only the fields that were used plus the response hashes. Data by CoinGecko appears on every screen that shows their data.
 
