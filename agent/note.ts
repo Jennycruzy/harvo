@@ -1,0 +1,110 @@
+import type { RunFile } from "./record.js";
+
+export interface Fact {
+  id: number;
+  text: string;
+}
+
+export interface Note {
+  text: string;
+  source: "template" | "model";
+  model?: string;
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+
+/** Numbered facts for the last stretch of runs. Every figure comes from the run files. */
+export function buildFacts(runs: RunFile[]): Fact[] {
+  const live = runs.filter((r) => !r.alerts?.includes("MISSED"));
+  const missed = runs.length - live.length;
+  const coins = live.flatMap((r) => r.owners.flatMap((o) => o.coins));
+  const harvested = coins.filter((c) => c.code === "HARVESTED");
+  const loss = harvested.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
+  const facts: string[] = [`I checked ${live.length} times.`];
+  if (missed) facts.push(`${missed} ${missed === 1 ? "slot was" : "slots were"} missed.`);
+  facts.push(harvested.length ? `I harvested ${harvested.length} times and booked ${money(loss)} of losses.` : "I harvested 0 times.");
+  for (const c of harvested) {
+    const cost = c.quote ? ` at a round trip cost of ${c.quote.costPct.toFixed(2)}%` : "";
+    facts.push(`I sold and bought back ${c.symbol}${cost}.`);
+  }
+  const skips = new Map<string, number>();
+  for (const c of coins) if (c.code !== "HARVESTED") skips.set(`${c.symbol} ${c.sentence}`, (skips.get(`${c.symbol} ${c.sentence}`) ?? 0) + 1);
+  for (const [k, n] of [...skips].slice(0, 4)) facts.push(`${k.split(" ")[0]} was skipped ${n} times. ${k.split(" ").slice(1).join(" ")}`);
+  return facts.map((text, i) => ({ id: i + 1, text }));
+}
+
+export function templateNote(facts: Fact[]): Note {
+  return { text: facts.map((f) => f.text).join(" "), source: "template" };
+}
+
+const NUM = /\d+(?:[.,]\d+)*/g;
+
+/** Every number in the text must appear in the facts. Anything else is rejected. */
+export function numbersAllowed(text: string, facts: Fact[]): { ok: boolean; unknown: string[] } {
+  const allowed = new Set(facts.flatMap((f) => f.text.match(NUM) ?? []));
+  const unknown = (text.match(NUM) ?? []).filter((n) => !allowed.has(n));
+  return { ok: unknown.length === 0, unknown };
+}
+
+export interface ModelOptions {
+  apiKey: string;
+  model: string;
+  doFetch?: typeof fetch;
+}
+
+/** Ask a free OpenRouter model to turn the facts into a short note. Returns null on any problem. */
+export async function modelText(facts: Fact[], instruction: string, o: ModelOptions): Promise<string | null> {
+  if (!o.model.endsWith(":free")) throw new Error("only free models are allowed");
+  const f = o.doFetch ?? fetch;
+  const prompt = `${instruction}\nUse only these facts and no other numbers. Plain words, at most 90 words, no advice.\n${facts.map((x) => `${x.id}. ${x.text}`).join("\n")}`;
+  try {
+    const res = await f("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${o.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: o.model, messages: [{ role: "user", content: prompt }], max_tokens: 300, temperature: 0.2 }),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const t = j.choices?.[0]?.message?.content?.trim();
+    return t || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The note: model text if it passes the number check, otherwise the template. Rules decide trades either way. */
+export async function dailyNote(facts: Fact[], opts?: ModelOptions): Promise<Note> {
+  if (opts) {
+    const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", opts);
+    if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model: opts.model };
+  }
+  return templateNote(facts);
+}
+
+/** Facts from one run file, for questions about that run. */
+export function runFacts(run: RunFile): Fact[] {
+  const out: string[] = [];
+  for (const o of run.owners)
+    for (const c of o.coins) {
+      out.push(`${c.symbol}: ${c.sentence}`);
+      const n = c.numbers;
+      if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was ${Number(n.priceUsd)} and average cost was ${Number(n.avgCostUsd)}.`);
+      if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct)}% below cost.`);
+      if (c.quote) out.push(`${c.symbol} swap price gap was ${c.quote.gapPct}% and cost was ${c.quote.costPct}%.`);
+    }
+  if (run.alerts?.length) out.push(run.alerts.join(". "));
+  return out.map((text, i) => ({ id: i + 1, text }));
+}
+
+/** Answer a question from the run file only. The model is optional; the fallback is the plain facts. */
+export async function answerFromRun(run: RunFile, question: string, opts?: ModelOptions): Promise<Note> {
+  const facts = runFacts(run);
+  const q = question.toLowerCase();
+  const mentioned = facts.filter((f) => run.owners.some((o) => o.coins.some((c) => q.includes(c.symbol.toLowerCase()) && f.text.startsWith(c.symbol))));
+  const relevant = mentioned.length ? mentioned : facts;
+  if (opts) {
+    const t = await modelText(relevant, `Answer this question about one agent run: ${question.slice(0, 200)}`, opts);
+    if (t && numbersAllowed(t, relevant).ok) return { text: t, source: "model", model: opts.model };
+  }
+  return { text: relevant.map((f) => f.text).join(" ") || "This run has nothing recorded.", source: "template" };
+}

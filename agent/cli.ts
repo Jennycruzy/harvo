@@ -6,6 +6,7 @@ import { loadEnvFile, need } from "./env.js";
 import { health } from "./health.js";
 import { publishRuns } from "./publish.js";
 import { connection, loadKeypair } from "./rpc.js";
+import { dailyNote } from "./note.js";
 import { runSlot } from "./run.js";
 import { watchdog } from "./watchdog.js";
 
@@ -47,6 +48,7 @@ async function main() {
       agent,
       version: version(),
       priorityMicroLamports: Number(process.env.PRIORITY_FEE_CAP ?? 50_000),
+      writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY && process.env.NOTE_MODEL ? { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.NOTE_MODEL } : undefined),
     });
     const pushed = publishRuns(dataDir, branch, `Add run ${f.n}`, IDENTITY);
     console.log(`run ${f.n} ${f.mode} recorded${pushed ? " and published" : ""}; coins: ${f.owners.flatMap((o) => o.coins.map((x) => `${x.symbol}=${x.code}`)).join(" ") || "none"}`);

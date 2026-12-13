@@ -269,3 +269,17 @@ describe("31-day pack", () => {
     expect(rebuyOk).not.toHaveBeenCalled();
   });
 });
+
+describe("daily note", () => {
+  it("is written once, in the first slot at or after 09:00 UTC, and is part of the hashed record", async () => {
+    const writeNote = vi.fn(async (facts: { text: string }[]) => ({ text: facts.map((f) => f.text).join(" "), source: "template" as const }));
+    const early = await runSlot(opts({ writeNote, now: new Date("2026-12-14T08:30:00Z") }, fakeFetch(0.95, 1)));
+    expect(early.note).toBeUndefined();
+    const first = await runSlot(opts({ writeNote, now: new Date("2026-12-14T09:00:00Z") }, fakeFetch(0.95, 1)));
+    expect(first.note?.text).toContain("I checked");
+    const again = await runSlot(opts({ writeNote, now: new Date("2026-12-14T09:30:00Z") }, fakeFetch(0.95, 1)));
+    expect(again.note).toBeUndefined();
+    expect(writeNote).toHaveBeenCalledTimes(1);
+    expect(verifyChain(root)).toEqual([]);
+  });
+});

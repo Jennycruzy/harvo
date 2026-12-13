@@ -4,6 +4,7 @@ import { chainHash, GENESIS_HASH } from "./hash.js";
 import type { CheckResult } from "./checks.js";
 import type { Numbers } from "./decide.js";
 import type { HarvestEvent } from "./cost.js";
+import type { Note } from "./note.js";
 import type { CgRef, OutcomeCode } from "./types.js";
 
 export interface CoinRecord {
@@ -44,6 +45,8 @@ export interface RunBody {
   owners: OwnerRecord[];
   durationMs: number;
   alerts?: string[];
+  /** Daily note written at 09:00 UTC from the numbered facts of the last 24 hours. */
+  note?: Note;
 }
 
 export interface RunFile extends RunBody {
@@ -258,4 +261,17 @@ export function pendingRebuy(root: string, owner: string, mint: string): Pending
     }
   }
   return null;
+}
+
+/** Runs from the 24 hours before `now`, oldest first. */
+export function recentRuns(root: string, now: Date, hours = 24): RunFile[] {
+  const from = now.getTime() - hours * 3_600_000;
+  return readIndex(root).runs.filter((e) => Date.parse(e.slot) > from).map((e) => readRun(root, e.file));
+}
+
+/** The note is due in the first slot at or after 09:00 UTC that has no note yet today. */
+export function noteDue(root: string, now: Date): boolean {
+  if (now.getUTCHours() < 9) return false;
+  const day = now.toISOString().slice(0, 10);
+  return !readIndex(root).runs.some((e) => e.slot.slice(0, 10) === day && readRun(root, e.file).note);
 }

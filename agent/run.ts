@@ -8,9 +8,10 @@ import { prepareHarvest, prepareRebuy, type HarvestAttempt } from "./harvest.js"
 import { readTokenAccount } from "./onchain.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, pendingRebuy, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo } from "./send.js";
 import { streamPrice } from "./stream.js";
+import { buildFacts, type Note } from "./note.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
 
 export interface RunOptions {
@@ -27,6 +28,8 @@ export interface RunOptions {
   /** Public address the agent key must match. Defaults to the published agent address. */
   agentAddress?: string;
   streamPrice?: (mint: string) => Promise<{ priceUsd: number } | null>;
+  /** Turns the numbered facts of the last 24 hours into the daily note. */
+  writeNote?: (facts: ReturnType<typeof buildFacts>) => Promise<Note>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
   prepareRebuy?: typeof prepareRebuy;
@@ -253,7 +256,15 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     };
   }
 
-  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}) };
+  let note: Note | undefined;
+  if (o.writeNote && noteDue(o.root, now)) {
+    try {
+      note = await o.writeNote(buildFacts(recentRuns(o.root, now)));
+    } catch {
+      alerts.push("daily note could not be written");
+    }
+  }
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}) };
   const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
   return recordRun(o.root, body, memo);
 }

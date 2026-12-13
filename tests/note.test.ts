@@ -1,0 +1,56 @@
+import { describe, expect, it, vi } from "vitest";
+import { answerFromRun, buildFacts, dailyNote, modelText, numbersAllowed, templateNote } from "../agent/note.js";
+import type { RunFile } from "../agent/record.js";
+
+const run = (n: number, coins: unknown[], alerts?: string[]): RunFile =>
+  ({ n, slot: "2026-12-14T10:00:00Z", version: "t", mode: "live", durationMs: 1, prevHash: "", hash: "", memoSig: null, alerts, owners: [{ owner: "o", settingsHash: "h", coins }] }) as unknown as RunFile;
+const harvested = { mint: "m", symbol: "WIF", code: "HARVESTED", sentence: "Sold.", numbers: { lossUsd: 212.4 }, cg: [], quote: { costPct: 0.09 } };
+const skipped = { mint: "b", symbol: "BONK", code: "PRICE_GAP", sentence: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.", numbers: {}, cg: [] };
+
+describe("facts and template", () => {
+  const facts = buildFacts([run(1, [harvested, skipped]), run(2, [skipped]), run(3, [], ["MISSED"])]);
+  it("counts only what the run files hold", () => {
+    expect(facts[0]!.text).toBe("I checked 2 times.");
+    expect(facts.map((f) => f.text).join(" ")).toContain("1 slot was missed.");
+    expect(facts.map((f) => f.text).join(" ")).toContain("$212.40");
+    expect(facts.map((f) => f.text).join(" ")).toContain("BONK was skipped 2 times.");
+  });
+  it("the template note is the facts", () => {
+    expect(templateNote(facts).text).toContain("I checked 2 times.");
+  });
+});
+
+describe("number checker", () => {
+  const facts = buildFacts([run(1, [harvested])]);
+  it("accepts numbers that were given", () => expect(numbersAllowed("I checked 1 times and booked $212.40.", facts).ok).toBe(true));
+  it("rejects a number that was not given", () => expect(numbersAllowed("I booked $500.00 today.", facts)).toMatchObject({ ok: false, unknown: ["500.00"] }));
+});
+
+describe("model use", () => {
+  const facts = buildFacts([run(1, [harvested])]);
+  const reply = (content: string) => vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] })));
+  it("refuses a model that is not free", async () => {
+    await expect(modelText(facts, "x", { apiKey: "k", model: "openai/gpt-4o" })).rejects.toThrow(/free/);
+  });
+  it("uses the model text when its numbers check out", async () => {
+    const n = await dailyNote(facts, { apiKey: "k", model: "a/b:free", doFetch: reply("I checked 1 times and booked $212.40 in losses.") as never });
+    expect(n.source).toBe("model");
+  });
+  it("falls back to the template when the model invents a number", async () => {
+    const n = await dailyNote(facts, { apiKey: "k", model: "a/b:free", doFetch: reply("I booked $999.00 today.") as never });
+    expect(n.source).toBe("template");
+    expect(n.text).toContain("$212.40");
+  });
+  it("falls back when the service fails", async () => {
+    const n = await dailyNote(facts, { apiKey: "k", model: "a/b:free", doFetch: vi.fn(async () => new Response("no", { status: 500 })) as never });
+    expect(n.source).toBe("template");
+  });
+});
+
+describe("ask why", () => {
+  it("answers only from the run file, about the coin named", async () => {
+    const a = await answerFromRun(run(1, [harvested, skipped]), "why was BONK skipped?");
+    expect(a.text).toContain("BONK");
+    expect(a.text).not.toContain("WIF");
+  });
+});
