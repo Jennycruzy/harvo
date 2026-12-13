@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Footer, Header } from "@/components/Shell";
 import { Chip } from "@/components/Chip";
 import { RunCard } from "@/components/RunCard";
+import { TryCard } from "@/components/TryCard";
+import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +50,8 @@ export default async function Landing() {
             <Link href="/app/setup" className="btn btn-quiet">Set it up</Link>
           </div>
         </section>
+
+        <div className="pb-12"><TryCard wallet={SAMPLE_WALLETS[0]!.address} /></div>
 
         <section aria-labelledby="latest" className="pb-12">
           <h2 id="latest" className="text-2xl font-bold">Latest harvest</h2>
