@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     const run = await loadRun(Number(n));
     if (!run) return json({ error: "No such run." }, 404);
     const key = env("OPENROUTER_API_KEY");
-    const model = parseModels(env("NOTE_MODEL"))[0];
-    const a = await answerFromRun(run, q, key ? { apiKey: key, model } : undefined);
+    const model = env("NOTE_MODEL") ? parseModels(env("NOTE_MODEL"))[0] : undefined;
+    const a = await answerFromRun(run, q, key && model ? { apiKey: key, model } : undefined);
     return json({ answer: a.text, source: a.source === "model" ? "A free language model wrote this from the run file and every number was checked against it." : "Taken straight from the run file." });
   } catch (e) {
     return fail(e);
