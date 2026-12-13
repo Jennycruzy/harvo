@@ -1,3 +1,4 @@
+import { grantActions } from "@agent/actions";
 import { actionError, actionJson, actionOptions, icon } from "@/lib/server/actions";
 import { rpc } from "@/lib/server/clients";
 import { buildGrant } from "@/lib/server/grant";
@@ -13,7 +14,7 @@ export function GET(req: Request) {
     title: "Top up your Harvo harvest budget",
     description: "Selling uses up the budget and buying back does not restore it. This sets a fresh budget on the chosen coins. It replaces the earlier permission on the same coin. Not tax advice.",
     label: "Top up",
-    links: { actions: [{ type: "transaction", label: "Top up", href: `${u.pathname}?${u.searchParams.toString()}` }] },
+    links: { actions: grantActions(`${u.pathname}?${u.searchParams.toString()}`, "Top up") },
   });
 }
 

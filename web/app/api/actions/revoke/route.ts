@@ -2,7 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 import { actionError, actionJson, actionOptions, icon } from "@/lib/server/actions";
 import { rpc } from "@/lib/server/clients";
 import { buildRevoke } from "@/lib/server/grant";
-import { planError } from "@/lib/server/blink";
+import { delegatedMints, planError } from "@/lib/server/blink";
 
 export const OPTIONS = actionOptions;
 
@@ -21,10 +21,12 @@ export function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const { account } = (await req.json()) as { account: string };
-    const mints = (new URL(req.url).searchParams.get("coins") ?? "").split(",").filter(Boolean);
-    if (!mints.length || mints.length > 5) return actionError("Pick between 1 and 5 coins.");
-    mints.forEach((m) => new PublicKey(m));
     new PublicKey(account);
+    let mints = (new URL(req.url).searchParams.get("coins") ?? "").split(",").filter(Boolean);
+    // No coins named: revoke every coin where the agent holds the permission on this account.
+    if (!mints.length) mints = await delegatedMints(account);
+    if (mints.length > 5) return actionError("Pick between 1 and 5 coins.");
+    mints.forEach((m) => new PublicKey(m));
     const built = await buildRevoke(rpc(), account, mints);
     return actionJson({ type: "transaction", transaction: built.transaction, message: "Permission removed" });
   } catch (e) {

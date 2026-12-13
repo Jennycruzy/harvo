@@ -1,3 +1,4 @@
+import { grantActions } from "@agent/actions";
 import { actionError, actionJson, actionOptions, icon } from "@/lib/server/actions";
 import { rpc } from "@/lib/server/clients";
 import { buildGrant } from "@/lib/server/grant";
@@ -13,9 +14,9 @@ export function GET(req: Request) {
     type: "action",
     icon: icon(req),
     title: "Give Harvo a capped permission",
-    description: `Sign one permission that lets the Harvo agent sell and buy back your chosen coins in one transaction, up to ${multiple}× your current holding of each. It can move nothing else. You can revoke it any time. Not tax advice.`,
+    description: u.searchParams.get("coins") ? `Sign one permission that lets the Harvo agent sell and buy back your chosen coins in one transaction, up to ${multiple}× your current holding of each. It can move nothing else. You can revoke it any time. Not tax advice.` : "Sign one permission on your coins that are below your average cost, up to five of them. It lets the Harvo agent sell and buy back each in one transaction, up to your budget of the holding. It can move nothing else. You can revoke it any time. Not tax advice.",
     label: "Sign the permission",
-    links: { actions: [{ type: "transaction", label: "Sign the permission", href }] },
+    links: { actions: grantActions(href, "Sign the permission") },
   });
 }
 
