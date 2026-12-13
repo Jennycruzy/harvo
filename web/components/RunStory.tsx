@@ -70,12 +70,23 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
       {c.sim ? <p className="num text-sm text-muted">Simulation: {c.sim.err ? "error" : "no error"}, {c.sim.bytes} bytes, {c.sim.unitsConsumed.toLocaleString("en-US")} compute units.</p> : null}
       {c.tx ? <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({c.tx.status.toLowerCase()})</p> : null}
       <div>
-        <h4 className="font-bold">CoinGecko responses behind these numbers</h4>
-        <ul className="mt-1 space-y-1 text-sm">
-          {c.cg.map((r) => (
-            <li key={r.endpoint + r.sha256}>{labelFor(r.endpoint)} <code className="break-all text-xs text-muted">sha256 {r.sha256}</code></li>
-          ))}
-        </ul>
+        <h4 className="font-bold">Where the numbers came from</h4>
+        <p className="mt-1 text-sm text-muted">Each CoinGecko response is shown with its endpoint, the values used, and a fingerprint (sha256) of the full response. The responses themselves are not republished.</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr className="text-muted"><th className="py-1 pr-3 font-semibold">Used for</th><th className="py-1 pr-3 font-semibold">Endpoint</th><th className="py-1 pr-3 font-semibold">Values used</th><th className="py-1 font-semibold">Fingerprint (sha256)</th></tr></thead>
+            <tbody>
+              {c.cg.map((r) => (
+                <tr key={r.endpoint + r.sha256} className="border-t border-line align-top">
+                  <td className="py-2 pr-3">{labelFor(r.endpoint)}</td>
+                  <td className="py-2 pr-3"><code className="break-all text-xs">{r.endpoint}</code></td>
+                  <td className="py-2 pr-3">{Object.entries(r.fields ?? {}).map(([k, v]) => <div key={k}><span className="text-muted">{k}:</span> {typeof v === "object" ? JSON.stringify(v) : String(v)}</div>)}</td>
+                  <td className="py-2"><code className="break-all text-xs text-muted">{r.sha256}</code></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );

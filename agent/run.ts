@@ -173,7 +173,13 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     } catch {
       /* a missing token check fails closed in screen() */
     }
-    const cgRefs: CoinRecord["cg"] = [...a.refs, ...[infoRef, poolRef].filter((x): x is NonNullable<typeof x> => x !== null)];
+    // Each reference keeps the exact values this coin used from that response, next to the fingerprint of the whole response.
+    const used = (r: CoinRecord["cg"][number]): CoinRecord["cg"][number] => {
+      if (r.endpoint.endsWith("/pnl")) return { ...r, fields: { ...r.fields, [`${coin.symbol} average_buy_price_usd`]: a.pnl?.data.attributes.token_stats.find((t) => t.address === coin.mint)?.average_buy_price_usd ?? null } };
+      if (r.endpoint.includes("token_price")) return { ...r, fields: { [`${coin.symbol} price_usd`]: a.prices[coin.mint] ?? null } };
+      return r;
+    };
+    const cgRefs: CoinRecord["cg"] = [...a.refs.map(used), ...[infoRef, poolRef].filter((x): x is NonNullable<typeof x> => x !== null)];
 
     const stat = a.pnl?.data.attributes.token_stats.find((t) => t.address === coin.mint);
     let avg = stat?.average_buy_price_usd != null ? Number(stat.average_buy_price_usd) : null;

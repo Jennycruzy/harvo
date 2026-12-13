@@ -70,7 +70,7 @@ Before it is sent, the transaction is simulated on mainnet and seven checks must
 
 ## How CoinGecko API is used
 
-CoinGecko data drives every decision. Each response is hashed and the hash is stored in the run file next to the fields the agent used.
+CoinGecko data drives every decision. Each response is fingerprinted (sha256 of the full response), and the run file stores the fingerprint next to the endpoint and the values the agent used. The raw responses are not republished, in line with CoinGecko's data terms.
 
 | Need | Endpoint | Where |
 |---|---|---|

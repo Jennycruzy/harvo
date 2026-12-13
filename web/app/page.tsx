@@ -80,7 +80,7 @@ export default async function Landing() {
         <section className="grid gap-4 pb-12 sm:grid-cols-2">
           <div className="card-line">
             <h2 className="text-xl font-bold">What CoinGecko does here</h2>
-            <p className="mt-2 text-muted">Average cost from wallet profit and loss, holdings from wallet balances, prices to check every swap quote, token safety fields, pool depth to size each trade, and categories to find similar coins. Every number links to the stored response.</p>
+            <p className="mt-2 text-muted">Average cost from wallet profit and loss, holdings from wallet balances, prices to check every swap quote, token safety fields, pool depth to size each trade, and categories to find similar coins. Every number on a run shows the endpoint it came from, the values used and a fingerprint (sha256) of the full response.</p>
           </div>
           <div className="card-line">
             <h2 className="text-xl font-bold">What Solana does here</h2>
