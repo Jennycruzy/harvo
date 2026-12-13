@@ -1,0 +1,169 @@
+"use client";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Attribution } from "./Attribution";
+import { usePortfolio } from "./Portfolio";
+import { useSigner } from "./SignFlow";
+import { WalletButton } from "./WalletButton";
+import { short, units, usd } from "@/lib/format";
+import type { Built } from "@/lib/server/grant";
+
+interface Twin { mint: string; symbol: string; decimals: number; reserveUsd: number }
+type Country = "US" | "UK" | "CA" | "AU" | "OTHER";
+
+function Inner() {
+  const { publicKey } = useWallet();
+  const params = useSearchParams();
+  const address = publicKey?.toBase58() ?? params.get("wallet");
+  const { data, error: loadErr, loading } = usePortfolio(address);
+  const { signAndSend, run, status, setStatus, error, canSign, post } = useSigner();
+
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [threshold, setThreshold] = useState(10);
+  const [minLoss, setMinLoss] = useState(1);
+  const [maxCost, setMaxCost] = useState(1);
+  const [multiple, setMultiple] = useState(1);
+  const [country, setCountry] = useState<Country>("US");
+  const [twinFor, setTwinFor] = useState<Record<string, Twin | null>>({});
+  const [twinList, setTwinList] = useState<Record<string, Twin[]>>({});
+  const [done, setDone] = useState<{ signature: string; stored: boolean | string } | null>(null);
+
+  const eligible = useMemo(() => data?.rows.filter((r) => r.eligible) ?? [], [data]);
+  const chosen = eligible.filter((r) => picked[r.mint]);
+
+  useEffect(() => {
+    for (const r of chosen) {
+      if (country !== "US" && !twinList[r.mint]) {
+        fetch(`/api/twins?mint=${r.mint}`).then((x) => x.json()).then((j) => setTwinList((t) => ({ ...t, [r.mint]: j.twins ?? [] }))).catch(() => setTwinList((t) => ({ ...t, [r.mint]: [] })));
+      }
+    }
+  }, [chosen, country, twinList]);
+
+  const needsTwin = country !== "US";
+  const ready = chosen.length > 0 && canSign && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
+
+  async function grant() {
+    const res = await run(async () => {
+      const built = await post<Built>("/api/grant", {
+        owner: publicKey!.toBase58(),
+        coins: chosen.map((r) => ({
+          mint: r.mint, symbol: r.symbol, multiple,
+          pack: needsTwin ? "twin" : "same",
+          twinMint: needsTwin ? twinFor[r.mint]!.mint : undefined,
+          twinDecimals: needsTwin ? twinFor[r.mint]!.decimals : undefined,
+        })),
+        thresholdPct: threshold, minLossUsd: minLoss, maxCostPct: maxCost, country,
+      });
+      const signature = await signAndSend(built.transaction);
+      setStatus("Confirming on chain…");
+      let stored: boolean | string = false;
+      for (let i = 0; i < 12 && !stored; i++) {
+        await new Promise((r) => setTimeout(r, 2500));
+        try {
+          await post("/api/grants", { settings: built.settings, hash: built.hash, grantSig: signature });
+          stored = true;
+        } catch (e) {
+          stored = (e as Error).message.startsWith("Recording") ? (e as Error).message : false;
+          if (typeof stored === "string") break;
+        }
+      }
+      return { signature, stored };
+    });
+    if (res) { setDone(res); setStatus(null); }
+  }
+
+  if (!address) {
+    return (
+      <div>
+        <p className="mb-4">Connect the wallet that holds the coins. You will sign one permission in your own wallet.</p>
+        <WalletButton />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-8">
+      {!publicKey ? <div className="card"><p className="mb-3">You are looking at {short(address)} read only. Connect that wallet to sign.</p><WalletButton /></div> : null}
+      {loading ? <p className="text-muted" role="status">Reading your coins from CoinGecko…</p> : null}
+      {loadErr ? <p className="font-semibold text-[var(--red)]" role="alert">{loadErr}</p> : null}
+
+      {data ? (
+        <>
+          <section>
+            <h2 className="text-2xl font-bold">1. Choose coins to watch</h2>
+            {eligible.length === 0 ? <p className="mt-3 card">No coin in this wallet is below cost and eligible right now.</p> : null}
+            <ul className="mt-3 space-y-3">
+              {eligible.map((r) => (
+                <li key={r.mint} className="card-line">
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <input type="checkbox" className="h-6 w-6" checked={!!picked[r.mint]} onChange={(e) => setPicked((p) => ({ ...p, [r.mint]: e.target.checked }))} />
+                    <span className="flex-1"><strong>{r.symbol}</strong> <span className="num text-muted">{units(r.units)} held, down {usd(r.lossUsd)} ({r.lossPct}%)</span></span>
+                  </label>
+                  {picked[r.mint] && needsTwin ? (
+                    <div className="mt-3 pl-9">
+                      <label className="text-sm font-semibold" htmlFor={`tw-${r.mint}`}>Buy back a similar coin instead (same CoinGecko category)</label>
+                      <select id={`tw-${r.mint}`} value={twinFor[r.mint]?.mint ?? ""} onChange={(e) => setTwinFor((t) => ({ ...t, [r.mint]: twinList[r.mint]?.find((x) => x.mint === e.target.value) ?? null }))}>
+                        <option value="">{twinList[r.mint] ? (twinList[r.mint]!.length ? "Choose a coin" : "No similar coin passed the checks") : "Looking…"}</option>
+                        {(twinList[r.mint] ?? []).map((t) => <option key={t.mint} value={t.mint}>{t.symbol}, pool {usd(t.reserveUsd, 0)}</option>)}
+                      </select>
+                      <p className="mt-1 text-sm text-muted">A different coin carries a different risk. That is your choice.</p>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-bold">2. Your rules</h2>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <div><label htmlFor="th" className="font-semibold">Act when a coin is down at least (%)</label><input id="th" type="number" min={1} max={90} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></div>
+              <div><label htmlFor="ml" className="font-semibold">Minimum loss to book ($)</label><input id="ml" type="number" min={0.5} step={0.5} value={minLoss} onChange={(e) => setMinLoss(Number(e.target.value))} /></div>
+              <div><label htmlFor="mc" className="font-semibold">Highest cost of the round trip (%)</label><input id="mc" type="number" min={0.1} max={1} step={0.1} value={maxCost} onChange={(e) => setMaxCost(Number(e.target.value))} /></div>
+              <div><label htmlFor="bm" className="font-semibold">Harvest budget, times your position</label><select id="bm" value={multiple} onChange={(e) => setMultiple(Number(e.target.value))}><option value={1}>1×</option><option value={2}>2×</option><option value={3}>3×</option></select></div>
+              <div className="sm:col-span-2">
+                <label htmlFor="ct" className="font-semibold">Tax country</label>
+                <select id="ct" value={country} onChange={(e) => setCountry(e.target.value as Country)}>
+                  <option value="US">United States: sell and buy the same coin back</option>
+                  <option value="UK">United Kingdom: buy back a similar coin</option>
+                  <option value="CA">Canada: buy back a similar coin</option>
+                  <option value="AU">Australia: buy back a similar coin</option>
+                  <option value="OTHER">Other: buy back a similar coin</option>
+                </select>
+                <p className="mt-1 text-sm text-muted">Your choice. Not tax advice. It only picks the default.</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="card" aria-live="polite">
+            <h2 className="text-2xl font-bold">3. What you sign</h2>
+            {chosen.length === 0 ? <p className="mt-2 text-muted">Choose a coin to see exactly what the permission allows.</p> : (
+              <>
+                <p className="mt-2">You sign one permission. It lets the agent move at most:</p>
+                <ul className="num mt-2 text-xl font-bold">{chosen.map((r) => <li key={r.mint}>{units(r.units * multiple)} {r.symbol}</li>)}</ul>
+                <p className="mt-3 text-muted">The agent can use it only to sell and buy back in one transaction that it simulates and checks first. It pays the fees. You can revoke it in one tap at any time. Selling uses up the budget, and buying back does not restore it, so you may need to top up.</p>
+              </>
+            )}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button className="btn" disabled={!ready || !!status} onClick={grant}>Sign the permission</button>
+              {status ? <span role="status" className="text-muted">{status}</span> : null}
+            </div>
+            {error ? <p className="mt-3 font-semibold text-[var(--red)]" role="alert">{error}</p> : null}
+            {done ? (
+              <div className="mt-4 rounded-2xl bg-white p-4" role="status">
+                <p className="font-bold">Permission signed.</p>
+                <p className="text-sm"><a href={`https://solscan.io/tx/${done.signature}`} target="_blank" rel="noreferrer">See it on Solscan ↗</a></p>
+                <p className="text-sm text-muted">{done.stored === true ? "The agent will pick it up on its next check." : typeof done.stored === "string" ? done.stored : "The permission is on chain. Saving your settings did not finish; try Sign again later."}</p>
+              </div>
+            ) : null}
+          </section>
+          <Attribution />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function SetupView() {
+  return <Suspense fallback={null}><Inner /></Suspense>;
+}

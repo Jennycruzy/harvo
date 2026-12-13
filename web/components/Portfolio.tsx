@@ -1,0 +1,102 @@
+"use client";
+import { useWallet } from "@solana/wallet-adapter-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Attribution } from "./Attribution";
+import { WalletButton } from "./WalletButton";
+import { units, usd } from "@/lib/format";
+import type { Portfolio as P } from "@/lib/server/portfolio";
+
+export function usePortfolio(address: string | null) {
+  const [data, setData] = useState<P | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!address) return;
+    let live = true;
+    setLoading(true);
+    setError(null);
+    fetch(`/api/portfolio?wallet=${encodeURIComponent(address)}`)
+      .then(async (r) => {
+        const j = await r.json();
+        if (!live) return;
+        if (!r.ok) setError(j.error ?? "Could not read that wallet.");
+        else setData(j);
+      })
+      .catch(() => live && setError("Could not reach the server."))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [address]);
+  return { data, error, loading };
+}
+
+export function CoinCard({ r }: { r: P["rows"][number] }) {
+  return (
+    <article className="card-line fade-in">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-xl font-bold">{r.symbol}</h3>
+          <p className="text-sm text-muted">{r.name}</p>
+        </div>
+        <span className={`chip ${r.eligible ? "chip-green" : "chip-grey"}`}>{r.eligible ? "Can be watched" : "Not eligible"}</span>
+      </div>
+      <p className="num mt-4 text-3xl font-extrabold text-[var(--red)]">-{usd(r.lossUsd)}</p>
+      <p className="num text-muted">{r.lossPct}% below your average cost</p>
+      <dl className="num mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">You hold</dt><dd className="text-right">{units(r.units)} {r.symbol}</dd>
+        <dt className="text-muted">Value now</dt><dd className="text-right">{usd(r.valueUsd)}</dd>
+        <dt className="text-muted">Average cost</dt><dd className="text-right">{usd(r.avgCostUsd, 4)} <span className="text-muted">(CoinGecko wallet PnL)</span></dd>
+        <dt className="text-muted">Price now</dt><dd className="text-right">{usd(r.priceUsd, 4)}</dd>
+      </dl>
+      {r.reason ? <p className="mt-3 text-sm text-muted">{r.reason}</p> : null}
+    </article>
+  );
+}
+
+export function PortfolioView() {
+  const { publicKey } = useWallet();
+  const [typed, setTyped] = useState("");
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const address = publicKey?.toBase58() ?? submitted;
+  const { data, error, loading } = usePortfolio(address);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-start gap-6">
+        <WalletButton />
+        <form
+          className="flex min-w-[260px] flex-1 flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmitted(typed.trim());
+          }}
+        >
+          <label className="sr-only" htmlFor="addr">Wallet address</label>
+          <input id="addr" type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or paste any address to look (read only)" className="min-w-[200px] flex-1" />
+          <button className="btn btn-quiet" type="submit">Look</button>
+        </form>
+      </div>
+      {loading ? <p className="mt-6 text-muted" role="status">Reading the wallet from CoinGecko…</p> : null}
+      {error ? <p className="mt-6 font-semibold text-[var(--red)]" role="alert">{error}</p> : null}
+      {data ? (
+        <section className="mt-8" aria-live="polite">
+          <p className="num text-lg">
+            {data.belowCostCount === 0 ? "None of the coins in this wallet are below your average cost." : <><strong>{data.belowCostCount}</strong> coin{data.belowCostCount === 1 ? "" : "s"} below cost, {usd(data.totalLossUsd)} down in total.</>}
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {data.rows.map((r) => <CoinCard key={r.mint} r={r} />)}
+          </div>
+          {data.rows.length ? (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link className="btn" href={`/app/setup?wallet=${data.wallet}`}>Set up the agent</Link>
+              <Link className="btn btn-quiet" href={`/app/dry-run?wallet=${data.wallet}`}>Simulate a harvest</Link>
+            </div>
+          ) : null}
+          <div className="mt-6"><Attribution /></div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

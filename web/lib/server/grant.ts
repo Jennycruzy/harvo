@@ -1,0 +1,82 @@
+import "server-only";
+import { createApproveCheckedInstruction, createRevokeInstruction } from "@solana/spl-token";
+import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction, type Connection } from "@solana/web3.js";
+import { ata, tokenProgramFor } from "@agent/build";
+import { AGENT_ADDRESS, MEMO_PROGRAM } from "@agent/constants";
+import { settingsHash } from "@agent/hash";
+import { grantMemo, revokeMemo } from "@agent/owners";
+import { readTokenAccount } from "@agent/onchain";
+import type { CoinSetting, Settings } from "@agent/types";
+
+export interface GrantRequest {
+  owner: string;
+  coins: Array<{ mint: string; symbol: string; multiple: number; pack?: CoinSetting["pack"]; twinMint?: string; twinDecimals?: number }>;
+  thresholdPct: number;
+  minLossUsd: number;
+  maxCostPct: number;
+  country: Settings["country"];
+}
+
+export interface Built {
+  /** Base64 of an unsigned transaction. The owner is the fee payer. */
+  transaction: string;
+  settings?: Settings;
+  hash?: string;
+  maxMoves: Array<{ symbol: string; units: number }>;
+}
+
+const memoIx = (owner: PublicKey, text: string) =>
+  new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: owner, isSigner: true, isWritable: false }], data: Buffer.from(text) });
+
+async function pack(c: Connection, owner: PublicKey, ixs: TransactionInstruction[]): Promise<string> {
+  const { blockhash } = await c.getLatestBlockhash("confirmed");
+  const msg = new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message();
+  return Buffer.from(new VersionedTransaction(msg).serialize()).toString("base64");
+}
+
+export function validateGrant(r: GrantRequest): void {
+  if (!r.coins.length || r.coins.length > 5) throw new Error("Pick between 1 and 5 coins.");
+  if (!(r.thresholdPct >= 1 && r.thresholdPct <= 90)) throw new Error("Threshold must be between 1% and 90%.");
+  if (!(r.minLossUsd >= 0.5 && r.minLossUsd <= 100000)) throw new Error("Minimum loss must be at least $0.50.");
+  if (!(r.maxCostPct > 0 && r.maxCostPct <= 1)) throw new Error("Cost limit must be above 0 and at most 1%.");
+  for (const k of r.coins) if (!(k.multiple >= 1 && k.multiple <= 3)) throw new Error("Budget must be 1 to 3 times the position.");
+}
+
+/** One transaction: a capped permission for each chosen coin plus a memo carrying the settings hash. */
+export async function buildGrant(c: Connection, r: GrantRequest): Promise<Built> {
+  validateGrant(r);
+  const owner = new PublicKey(r.owner);
+  const agent = new PublicKey(AGENT_ADDRESS);
+  const ixs: TransactionInstruction[] = [];
+  const settings: Settings = { owner: r.owner, coins: [], thresholdPct: r.thresholdPct, minLossUsd: r.minLossUsd, maxCostPct: r.maxCostPct, country: r.country };
+  const maxMoves: Built["maxMoves"] = [];
+  for (const k of r.coins) {
+    const mint = new PublicKey(k.mint);
+    const program = await tokenProgramFor(c, mint);
+    const parsed = (await c.getParsedAccountInfo(mint)).value?.data as { parsed: { info: { decimals: number } } };
+    const decimals = parsed.parsed.info.decimals;
+    const account = ata(mint, owner, program);
+    const { balance } = await readTokenAccount(c, account.toBase58());
+    if (balance === 0n) throw new Error(`You hold none of ${k.symbol}.`);
+    const budget = BigInt(Math.floor(Number(balance) * k.multiple));
+    settings.coins.push({ mint: k.mint, symbol: k.symbol, decimals, ata: account.toBase58(), budget: budget.toString(), pack: k.pack ?? "same", twinMint: k.twinMint, twinDecimals: k.twinDecimals });
+    ixs.push(createApproveCheckedInstruction(account, mint, agent, owner, budget, decimals, [], program));
+    maxMoves.push({ symbol: k.symbol, units: Number(budget) / 10 ** decimals });
+  }
+  const hash = settingsHash(settings);
+  ixs.push(memoIx(owner, grantMemo(hash)));
+  return { transaction: await pack(c, owner, ixs), settings, hash, maxMoves };
+}
+
+/** One transaction that removes the permission on each token account and writes a memo. */
+export async function buildRevoke(c: Connection, ownerAddr: string, mints: string[]): Promise<Built> {
+  const owner = new PublicKey(ownerAddr);
+  const ixs: TransactionInstruction[] = [];
+  for (const m of mints) {
+    const mint = new PublicKey(m);
+    const program = await tokenProgramFor(c, mint);
+    ixs.push(createRevokeInstruction(ata(mint, owner, program), owner, [], program));
+  }
+  ixs.push(memoIx(owner, revokeMemo(ownerAddr)));
+  return { transaction: await pack(c, owner, ixs), maxMoves: [] };
+}

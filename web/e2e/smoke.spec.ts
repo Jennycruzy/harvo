@@ -1,0 +1,90 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ONE_LINE = "Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.";
+
+function watchConsole(page: Page) {
+  const bad: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") bad.push(m.text());
+  });
+  page.on("pageerror", (e) => bad.push(e.message));
+  return bad;
+}
+
+async function noSideScroll(page: Page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBeLessThanOrEqual(1);
+}
+
+test("landing shows the one line, a real run and the attribution", async ({ page }) => {
+  const bad = watchConsole(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ONE_LINE);
+  await expect(page.getByText(/runs published/).first()).toBeVisible();
+  await expect(page.getByText("Not tax advice. Rules differ by country and may change.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "CoinGecko" }).first()).toBeVisible();
+  await noSideScroll(page);
+  expect(bad).toEqual([]);
+});
+
+test("runs page lists runs with counters, and a run opens with its CoinGecko hashes", async ({ page }) => {
+  const bad = watchConsole(page);
+  await page.goto("/app/runs");
+  await expect(page.getByText("Slots run")).toBeVisible();
+  await expect(page.getByText("Harvests", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "See the numbers behind this run" }).first().click();
+  await expect(page.getByRole("heading", { name: /^Run \d+$/ })).toBeVisible();
+  await expect(page.getByText(/sha256/).first()).toBeVisible();
+  await expect(page.getByText("Receipt chain")).toBeVisible();
+  await noSideScroll(page);
+  expect(bad).toEqual([]);
+});
+
+test("replay is labelled as recorded", async ({ page }) => {
+  await page.goto("/app/replay");
+  await expect(page.getByText(/^RECORDED \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await noSideScroll(page);
+});
+
+test("dry run on a public wallet is labelled simulated and shows the checks", async ({ page }) => {
+  const bad = watchConsole(page);
+  await page.goto("/app/dry-run");
+  await page.getByRole("button", { name: /A wallet holding PYTH/ }).click();
+  await expect(page.getByText(/SIMULATED, NOTHING SENT/).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("Checks on the simulation")).toBeVisible();
+  await expect(page.getByText("Pass", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Data by").first()).toBeVisible();
+  await noSideScroll(page);
+  expect(bad).toEqual([]);
+});
+
+test("dry run rejects something that is not an address", async ({ page }) => {
+  await page.goto("/app/dry-run");
+  await page.getByLabel("Wallet address").fill("not-an-address");
+  await page.getByRole("button", { name: "Simulate a harvest" }).click();
+  await expect(page.getByText("That is not a Solana address.")).toBeVisible();
+});
+
+test("setup asks for a wallet and explains what is signed", async ({ page }) => {
+  const bad = watchConsole(page);
+  await page.goto("/app/setup");
+  await expect(page.getByRole("button", { name: "Connect wallet" })).toBeVisible();
+  await noSideScroll(page);
+  expect(bad).toEqual([]);
+});
+
+test("setup preview from a read-only address shows the cap before signing", async ({ page }) => {
+  await page.goto("/app/setup?wallet=EccxYg7rViwYfn9EMoNu7sUaV82QGyFt6ewiQaH1GYjv");
+  await expect(page.getByText("1. Choose coins to watch")).toBeVisible({ timeout: 60_000 });
+  const box = page.getByRole("checkbox").first();
+  await box.check();
+  await expect(page.getByText("You sign one permission. It lets the agent move at most:")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign the permission" })).toBeDisabled();
+  await noSideScroll(page);
+});
+
+test("verify page checks the real record in the browser", async ({ page }) => {
+  await page.goto("/app/verify");
+  await page.getByRole("button", { name: "Check every run" }).click();
+  await expect(page.getByText("Everything checks out.")).toBeVisible({ timeout: 90_000 });
+});

@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { Page } from "@/components/Shell";
+import { RunCard } from "@/components/RunCard";
+import { Attribution } from "@/components/Attribution";
+import { loadAllRuns } from "@/lib/server/data";
+import { usd } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+const filters = [
+  ["all", "All"],
+  ["harvested", "Harvested"],
+  ["skipped", "Skipped"],
+  ["failed", "Failed"],
+  ["missed", "Missed"],
+] as const;
+
+export default async function Runs({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+  const { f = "all" } = await searchParams;
+  const runs = (await loadAllRuns(300)).reverse();
+  const coins = runs.flatMap((r) => r.owners.flatMap((o) => o.coins));
+  const harvests = coins.filter((c) => c.code === "HARVESTED");
+  const missed = runs.filter((r) => r.alerts?.includes("MISSED")).length;
+  const loss = harvests.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
+
+  const keep = (r: (typeof runs)[number]) => {
+    const cs = r.owners.flatMap((o) => o.coins);
+    if (f === "harvested") return cs.some((c) => c.code === "HARVESTED");
+    if (f === "missed") return r.alerts?.includes("MISSED");
+    if (f === "failed") return cs.some((c) => c.code === "FAILED_RPC" || c.code === "DROPPED" || c.code.startsWith("SIM_FAILED"));
+    if (f === "skipped") return !r.alerts?.includes("MISSED") && cs.length > 0 && !cs.some((c) => c.code === "HARVESTED");
+    return true;
+  };
+  const shown = runs.filter(keep);
+
+  return (
+    <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
+      <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {[
+          ["Slots run", runs.length - missed],
+          ["Harvests", harvests.length],
+          ["Missed", missed],
+          ["Loss booked", usd(loss)],
+        ].map(([k, v]) => (
+          <div key={String(k)} className="card">
+            <dt className="text-sm text-muted">{k}</dt>
+            <dd className="text-3xl font-extrabold text-green-ink">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <nav aria-label="Filter runs" className="mt-6 flex flex-wrap gap-2">
+        {filters.map(([k, label]) => (
+          <Link key={k} href={k === "all" ? "/app/runs" : `/app/runs?f=${k}`} className={`btn ${f === k ? "" : "btn-quiet"}`} aria-current={f === k ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+        <a className="btn btn-quiet" href="/api/export">Export losses (CSV)</a>
+      </nav>
+      <p className="mt-2 text-sm text-muted">The CSV is for your records. It is not a tax form.</p>
+      <div className="mt-6 space-y-4">
+        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : shown.map((r) => <RunCard key={r.n} run={r} />)}
+      </div>
+      <div className="mt-8"><Attribution /></div>
+    </Page>
+  );
+}

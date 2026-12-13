@@ -1,0 +1,40 @@
+"use client";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { VersionedTransaction } from "@solana/web3.js";
+import { useState } from "react";
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error ?? "Request failed.");
+  return j as T;
+}
+
+/** Ask the server for an unsigned transaction, have the wallet sign it, relay it, and return the signature. */
+export function useSigner() {
+  const { signTransaction, publicKey } = useWallet();
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function signAndSend(transactionB64: string): Promise<string> {
+    if (!signTransaction || !publicKey) throw new Error("Connect a wallet that can sign first.");
+    const tx = VersionedTransaction.deserialize(Buffer.from(transactionB64, "base64"));
+    setStatus("Waiting for your wallet…");
+    const signed = await signTransaction(tx);
+    setStatus("Sending…");
+    const { signature } = await post<{ signature: string }>("/api/send", { transaction: Buffer.from(signed.serialize()).toString("base64") });
+    return signature;
+  }
+
+  async function run<T>(fn: () => Promise<T>): Promise<T | null> {
+    setError(null);
+    try {
+      return await fn();
+    } catch (e) {
+      setError((e as Error).message || "Something went wrong.");
+      setStatus(null);
+      return null;
+    }
+  }
+  return { signAndSend, run, status, setStatus, error, canSign: Boolean(signTransaction && publicKey), post };
+}
