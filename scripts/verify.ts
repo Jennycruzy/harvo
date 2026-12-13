@@ -30,7 +30,7 @@ async function download(): Promise<string> {
 }
 
 const root = flag("dir") ?? (await download());
-const rpc = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+const rpc = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 const chain = verifyChain(root);
 console.log(chain.length ? `hash chain: ${chain.length} problem(s)` : "hash chain: every run links to the one before it and every hash matches");
 for (const p of chain) console.log(`  run ${p.n}: ${p.problem}`);
