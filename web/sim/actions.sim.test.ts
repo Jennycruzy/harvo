@@ -1,8 +1,8 @@
 import { Connection, VersionedTransaction } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import * as grant from "../../web/app/api/actions/grant/route";
-import * as revoke from "../../web/app/api/actions/revoke/route";
-import * as dry from "../../web/app/api/actions/dry-run/route";
+import * as grant from "@/app/api/actions/grant/route";
+import * as revoke from "@/app/api/actions/revoke/route";
+import * as dry from "@/app/api/actions/dry-run/route";
 
 const enabled = Boolean(process.env.CG_API_KEY && (process.env.SOLANA_RPC_URL || process.env.HELIUS_API_KEY));
 const OWNER = "BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK";

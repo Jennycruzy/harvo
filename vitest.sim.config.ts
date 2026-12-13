@@ -7,10 +7,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
-      { find: "server-only", replacement: here("./tests/sim/server-only-stub.ts") },
+      { find: "server-only", replacement: here("./web/sim/server-only-stub.ts") },
       { find: /^@agent\//, replacement: here("./agent/") },
       { find: /^@\//, replacement: here("./web/") },
     ],
   },
-  test: { include: ["tests/sim/*.test.ts"], testTimeout: 90_000, hookTimeout: 90_000, fileParallelism: false },
+  test: { include: ["tests/sim/*.test.ts", "web/sim/*.test.ts"], testTimeout: 90_000, hookTimeout: 90_000, fileParallelism: false },
 });
