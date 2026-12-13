@@ -17,7 +17,9 @@
     "agent:watchdog": "tsx agent/cli.ts watchdog",
     "agent:health": "tsx agent/cli.ts health",
     "verify": "tsx scripts/verify.ts",
-    "stats": "tsx scripts/stats.ts"
+    "stats": "tsx scripts/stats.ts",
+    "dry-run": "tsx scripts/dry-run.ts",
+    "lint": "tsc --noEmit && tsc --noEmit -p web"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.15",

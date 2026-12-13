@@ -1,3 +1,183 @@
 # Harvo
 
 Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.
+
+It is the only Long Tail agent we found that moves a holder's own coins on Solana mainnet: you sign one capped permission, it does the rest in single transactions, and every run is public. (We looked for approve or delegate patterns in the other agent entries on 13 Dec 2026.)
+
+**Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the record is the `data` branch of this repository · try any wallet with `npm run dry-run`.
+
+![Landing page with the latest real run](docs/landing.png)
+
+## The latest real harvest
+
+The landing page and the runs page show the newest harvest straight from the published run files. A harvest looks like this: the agent sold a coin that was below your cost and bought it back in the same Solana transaction. Both legs sit in one transaction on Solscan, and your wallet still holds the coin afterwards. You signed once. The agent did the rest.
+
+The first live harvest on the demo wallet was a test harvest, so its run file says so plainly: "test harvest, no loss booked". Its transaction is linked from the run.
+
+![One run, with the numbers behind it](docs/run-detail.png)
+
+## Who it is for
+
+A self-custody Solana holder who pays US tax and holds long-tail coins that fell this year, in the last weeks of December. Their job: book losses before 31 December without giving up the position, and without an evening of selling and rebuying coin by coin.
+
+How many people is that? In two samples of wallets that swapped through Jupiter in one week (253 and 240 wallets, taken 13 Dec 2026 for our own research and not reproduced in this repository), about 1 in 16 to 1 in 27 had a loss of $100 or more. We call it about 1 in 20 active wallets: a narrow group, but a real one, and it needs this every year-end.
+
+## Try it in 3 minutes, no money, no keys
+
+1. Open the app, go to **Try it on any wallet**, and press one of the three public sample wallets. Harvo reads the wallet from CoinGecko, picks its biggest harvestable loss and simulates the real transaction on mainnet. The page says **SIMULATED, NOTHING SENT** and lists every check.
+2. Open **Every run**, click a run, and open its transaction and its on-chain receipt on Solscan.
+3. In a terminal:
+
+```bash
+git clone https://github.com/Jennycruzy/harvo.git && cd harvo
+npm ci
+npm test            # unit tests, no keys needed
+DATA_REPO=Jennycruzy/harvo npm run verify   # recomputes every run hash and reads each receipt on chain
+```
+
+4. `npm run dry-run -- <wallet address>` prints the same simulation in your terminal. With `CG_API_KEY` and `SOLANA_RPC_URL` set it calls CoinGecko and Solana directly. Otherwise set `HARVO_URL` to a running copy of the app and it asks that. (Wallet profit and loss is an Analyst-plan endpoint, so a free CoinGecko key will not work for the direct mode.)
+
+Expected output of `npm run verify`:
+
+```
+hash chain: every run links to the one before it and every hash matches
+on-chain receipts: every run's memo carries its hash
+```
+
+![A dry run on a public wallet](docs/dry-run.png)
+
+## How it works
+
+1. **Connect and choose.** The app reads your coins and your average cost from CoinGecko and lists the ones below cost.
+2. **Sign once.** One transaction holds a capped permission (an SPL token delegate) for each chosen coin, plus a memo with the hash of your settings. The permission is your harvest budget.
+3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees.
+4. **Every run is public.** Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained on-chain receipt.
+
+The one transaction, in order:
+
+```
+compute budget
+create the agent's wSOL account and coin account (if missing)
+transfer the coin from your account to the agent's account   <- uses your permission, nothing else does
+Jupiter token ledger
+leg 1: coin -> SOL (agent's accounts)
+leg 2: SOL -> the same coin (or a similar coin), delivered straight to your account
+close the agent's coin account
+memo
+```
+
+Before it is sent, the transaction is simulated on mainnet and seven checks must pass: no error; at least 99% comes back; your SOL is unchanged; the agent keeps nothing; the only thing leaving your accounts is the one transfer; nothing else is debited and only expected programs run; the agent pays no more than 0.002 SOL. Each leg has at most 0.5% slippage, so two legs still return at least 99%.
+
+## How CoinGecko API is used
+
+CoinGecko data drives every decision. Each response is hashed and the hash is stored in the run file next to the fields the agent used.
+
+| Need | Endpoint | Where |
+|---|---|---|
+| Holdings | `/onchain/wallets/{w}/balances?networks=solana` | portfolio, dry run |
+| Average cost | `/onchain/wallets/{w}/pnl?networks=solana` | setup, every run |
+| Average cost when PnL is empty | `/onchain/networks/solana/wallets/{w}/trades` | every run (fresh wallets) |
+| Price, and the price check against the swap quote | `/onchain/simple/networks/solana/token_price/{addresses}` | every run |
+| Live pool price | WebSocket `OnchainSimpleTokenPrice` | before each harvest |
+| Safety fields (mint and freeze authority, score, honeypot flag) | `/onchain/networks/solana/tokens/{a}/info` | setup, every run |
+| Pool depth and the size cap | `/onchain/networks/solana/tokens/{a}/pools` | every run |
+| Similar coins | `/onchain/categories/{c}/pools` and token info categories | setup |
+| Candidate coins for the demo wallet | `/onchain/pools/megafilter` | demo setup script |
+| SOL price | `/simple/price?ids=solana` | every run |
+
+The average cost uses the average-cost method, and the app says so. When wallet PnL has nothing for a coin, Harvo rebuilds the cost from the wallet's trades and its own harvest records, and the run file says which source it used. If neither explains what the wallet holds, the coin is skipped with `COST_UNKNOWN`. The agent never guesses a cost.
+
+Run files keep only the fields that were used plus the response hashes. Data by CoinGecko appears on every screen that shows their data.
+
+## How Solana is used
+
+- A capped **SPL token permission** (`ApproveChecked`, one per coin) that you sign in your own wallet. Revoke removes it.
+- One **atomic transaction** through Jupiter: your coin goes to the agent's account under your permission, is sold and bought back, and the result lands in your account. The agent pays the fee.
+- **Account housekeeping** inside the same transaction: the agent's temporary accounts are created and closed.
+- **Memo receipts** for the grant, every run (a hash chain), every harvest and every revoke. `npm run verify` and the app's verify page read them back from the chain.
+- **Solana Actions (Blinks)** for grant, top up, revoke and a read-only dry run: `/actions.json` and `/api/actions/*`.
+- **On-chain reads** every run: the delegate and allowance on each watched token account. If another app replaced the permission, the agent stops for that coin and records `DELEGATE_REPLACED`.
+- **Mainnet simulation** with `simulateTransaction` for the dry run, the tests and every pre-send check.
+
+## The agent on its own
+
+- **Schedule.** A systemd timer runs one slot every 30 minutes. A watchdog runs every 10 minutes: if the last run is older than 40 minutes it publishes a `MISSED` record and restarts the runner.
+- **Every slot is published.** Harvest, skip, failure or missed slot. Each run file is chained: its hash covers the hash of the run before it, and a memo on chain carries the hash.
+- **Outcome codes.** Each coin in each run has one: `HARVESTED`, `NOTHING_TO_DO`, `BELOW_MIN_LOSS`, `COST_ABOVE_LIMIT`, `PRICE_GAP`, `SIZE_CAP`, `SAFETY_CHECK`, `COST_UNKNOWN`, `BUDGET_SPENT`, `DELEGATE_REPLACED`, `REVOKED`, `ALREADY_TODAY`, `TOKEN2022_UNSUPPORTED`, `FAILED_RPC`, `DROPPED`, `MISSED`, `PENDING`, `REBUY_SCHEDULED`, `REBOUGHT`, `REBUY_BLOCKED`, `SIM_FAILED:<check>` and, for runs without a key, `WOULD_HARVEST`. Each has a plain sentence on the run page.
+- **Rules decide.** Plain code makes every trade decision. A language model, if configured, only turns numbered facts into the daily note, and a checker rejects any number it was not given. The note falls back to a template. Only free models are allowed.
+- **What it can never do.** Send a transaction that fails a check, spend more than the grant, act on an account whose permission it does not hold, touch your SOL, send anything but a harvest, a buy back, a memo or its own account housekeeping, harvest the same coin twice in a UTC day, or act on a coin that fails the safety check.
+
+## Rule packs and country choice
+
+Your own settings, never advice. The country picker only sets the default.
+
+- **Same coin back.** Sell, buy the same coin back, one transaction. Default for the United States.
+- **Similar coin.** Buy back a different coin from the same CoinGecko category (deep pool, passes the safety check). It carries a different risk.
+- **Sell now, buy back after 31 days.** Sells into USDC now. The agent buys the coin back 31 days later with a separate USDC permission that you sign in the same step. Default for the UK, Canada, Australia and other countries.
+
+## Record so far
+
+From `npm run stats`, on 13 Dec 2026, read from the published run files:
+
+| | |
+|---|---|
+| Slots run | 5 |
+| Harvests | 1 (a test harvest, no loss booked) |
+| Missed slots | 0 |
+| Loss booked | $0.00 |
+
+The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch>` for the current ones.
+
+## Run it yourself
+
+Requirements: Node 22.
+
+```bash
+npm ci
+cp .env.example .env     # then fill in the keys; .env is never committed
+npm test                 # unit tests (no keys)
+npm run test:sim         # mainnet simulation tests (read only, needs CG_API_KEY and SOLANA_RPC_URL)
+npm run lint             # type checks for the agent and the app
+```
+
+The agent (on the machine that holds its key):
+
+```bash
+HARVO_ENV=.env DATA_DIR=<clone of the data branch> npm run agent:run          # simulates only
+HARVO_LIVE=1 HARVO_ENV=.env DATA_DIR=<clone> npm run agent:run                # live: needs AGENT_KEYPAIR_PATH
+sudo deploy/install.sh <app dir> <env file> <user> --start                    # timers: run, watchdog, health
+```
+
+`HARVO_LIVE=1` is the only switch that lets the agent send anything. Without it every run is a simulation and says so.
+
+The app:
+
+```bash
+cd web
+npx next build
+DATA_DIR=<clone of the data branch> CG_API_KEY=... SOLANA_RPC_URL=... npx next start -p 3100
+npx playwright test      # uses Chrome; needs the app running on port 3100
+```
+
+Environment variables are listed in `.env.example`. Keys stay on the server: the front end only calls this app's own API routes.
+
+Scripts for the demo wallet are in `scripts/live/`. Each one simulates by default and sends only with `--send`.
+
+## Limits and safety
+
+- You give the agent a capped permission on chosen coins. It can move at most that cap. It uses it only through a one-step sell and buy back that it simulates and checks before sending. If the agent's key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.
+- A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.
+- Same-coin buy back books the loss under current US rules. A proposed US bill would change that. In the UK, Canada and Australia it does not, so choose the 31-day pack there. This is not tax advice.
+- The round trip resets your cost basis with near-zero net volume. The two legs go through different pools where possible, and each trade is capped at 0.5% of pool liquidity.
+- Selling uses up the budget and buying back does not restore it, so you may need to top up.
+- The agent's own guard program is not built. Today the limit is the cap, the pre-send checks and the public record.
+- Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.
+- The live agent runs for wallets that granted it. The public record is our own demo wallet.
+- Solana only. Token-2022 coins with transfer fees or hooks are skipped.
+- Not tax advice. Rules differ by country and may change.
+
+## Tech stack and layout
+
+TypeScript on Node 22. `agent/` is the agent (decide, checks, build, CoinGecko client, record, hash chain, runner, watchdog). `web/` is Next.js (App Router) with Tailwind. `scripts/` holds verify, stats, dry run and the demo wallet steps. `deploy/` holds the systemd units. `tests/` holds the unit tests and `tests/sim/` the mainnet simulations. Solana: `@solana/web3.js`, `@solana/spl-token`, Jupiter swap API. Tests: vitest and Playwright. Licence: MIT. All code was written 13 to 15 Dec 2026.
+
+Data by [CoinGecko](https://www.coingecko.com).
