@@ -94,6 +94,15 @@ const skip = (code: OutcomeCode, numbers: Numbers = {}): Screen => ({
   numbers,
 });
 
+/** Which of the three parts of the mint authority rule a token misses, in plain words. Empty when it meets all three. */
+export function mintAuthorityGaps(info: TokenInfo, reserveUsd: number | null): string[] {
+  const gaps: string[] = [];
+  if (info.coingeckoCoinId === null) gaps.push("CoinGecko does not list it as a coin");
+  if ((info.gtScore ?? 0) < 70) gaps.push(`its CoinGecko trust score is ${info.gtScore === null ? "unknown" : Math.round(info.gtScore)}, below 70`);
+  if ((reserveUsd ?? 0) < 1_000_000) gaps.push(`its pool holds ${reserveUsd === null ? "an unknown amount" : usd(reserveUsd)}, below $1M`);
+  return gaps;
+}
+
 /** A live mint authority is normal for bridged and staked tokens when CoinGecko lists the coin, trusts it and the pool is deep. */
 export function mintAuthorityAccepted(info: TokenInfo, reserveUsd: number | null): boolean {
   return info.mintAuthority === "yes" && info.coingeckoCoinId !== null && (info.gtScore ?? 0) >= 70 && (reserveUsd ?? 0) >= 1_000_000;
@@ -110,7 +119,7 @@ export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null,
   if (!info) return "no token info";
   if (info.mintAuthority === "unknown") return "mint authority could not be read";
   if (info.mintAuthority === "yes" && !mintAuthorityAccepted(info, reserveUsd)) {
-    return "the issuer can still create more of this token, and it is not a CoinGecko-listed coin with a trust score of 70 or more and a pool of $1M or more";
+    return `the issuer can still create more of this token. That is accepted only for a CoinGecko-listed coin with a trust score of 70 or more and a pool of $1M or more, and here ${mintAuthorityGaps(info, reserveUsd).join(" and ")}`;
   }
   if (info.freezeAuthority !== "no") return info.freezeAuthority === "yes" ? "the issuer can freeze accounts (freeze authority is live)" : "freeze authority could not be read";
   if (info.isHoneypot === "yes") return "flagged as honeypot";
@@ -127,7 +136,7 @@ export function safetyFailure(info: TokenInfo | null, reserveUsd: number | null,
 /** A sentence to show when the check passes only because the mint authority rule applied. */
 export function safetyNote(info: TokenInfo | null, reserveUsd: number | null): string | null {
   return info && mintAuthorityAccepted(info, reserveUsd) && safetyFailure(info, reserveUsd) === null
-    ? `Mint authority is held by the issuer, which is normal for bridged and staked tokens. CoinGecko trust score ${Math.round(info.gtScore ?? 0)}.`
+    ? `The issuer holds the mint authority. That is accepted here because CoinGecko lists it as a coin (${info.coingeckoCoinId}), its trust score is ${Math.round(info.gtScore ?? 0)} (70 or more) and its pool holds ${usd(reserveUsd ?? 0)} ($1M or more).`
     : null;
 }
 

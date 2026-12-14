@@ -43,7 +43,7 @@ export function CoinCard({ r }: { r: P["rows"][number] }) {
           <h3 className="text-xl font-extrabold tracking-tight">{r.symbol}</h3>
           <p className="text-sm text-muted">{r.name}</p>
         </div>
-        <span className={`chip ${r.eligible ? "chip-green" : "chip-grey"}`} title="CoinGecko's token check: no way for the issuer to freeze accounts or mint more, a trust score of 40 or more, and a deep enough pool.">{r.eligible ? "Passes the token check" : "Fails the token check"}</span>
+        <span className={`chip ${r.eligible ? "chip-green" : "chip-grey"}`} title="CoinGecko's token check: no way for the issuer to freeze accounts, a trust score of 40 or more, and a deep enough pool. The issuer may keep the right to mint more only when CoinGecko lists the coin, its trust score is 70 or more and its pool holds $1M or more.">{r.eligible ? "Passes the token check" : "Fails the token check"}</span>
       </div>
       <p className="num nowrap mt-4 text-[34px] font-black leading-none tracking-tight text-[var(--red)]">-{usd(r.lossUsd)}</p>
       <p className="num mt-1 text-muted">{r.lossPct}% below your average cost</p>

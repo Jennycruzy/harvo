@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { judgeQuote, safetyFailure, safetyNote, screen, sentenceFor, slippageBps, type ScreenInput } from "../agent/decide.js";
+import { judgeQuote, mintAuthorityAccepted, mintAuthorityGaps, safetyFailure, safetyNote, screen, sentenceFor, slippageBps, type ScreenInput } from "../agent/decide.js";
 import { AGENT_ADDRESS } from "../agent/constants.js";
 import type { TokenInfo } from "../agent/types.js";
 
@@ -122,12 +122,24 @@ describe("mint authority rule", () => {
   const listed = { ...goodInfo, mintAuthority: "yes" as const, gtScore: 75, coingeckoCoinId: "jito-staked-sol" };
   it("accepts a live mint authority for a listed, trusted coin with a deep pool, and says why", () => {
     expect(safetyFailure(listed, 2_000_000)).toBeNull();
-    expect(safetyNote(listed, 2_000_000)).toMatch(/normal for bridged and staked tokens.*75/);
+    const note = safetyNote(listed, 2_000_000)!;
+    expect(note).toMatch(/accepted here because CoinGecko lists it as a coin \(jito-staked-sol\), its trust score is 75 \(70 or more\) and its pool holds \$2,000,000 \(\$1M or more\)/);
   });
   it("still fails when any condition is missing", () => {
     expect(safetyFailure({ ...listed, coingeckoCoinId: null }, 2_000_000)).toMatch(/create more/);
     expect(safetyFailure({ ...listed, gtScore: 69 }, 2_000_000)).toMatch(/create more/);
     expect(safetyFailure(listed, 900_000)).toMatch(/create more/);
+  });
+  it("says which part of the rule failed, and only that part", () => {
+    expect(safetyFailure({ ...listed, coingeckoCoinId: null }, 2_000_000)).toMatch(/here CoinGecko does not list it as a coin$/);
+    expect(safetyFailure({ ...listed, gtScore: 40.9 }, 2_000_000)).toMatch(/here its CoinGecko trust score is 41, below 70$/);
+    expect(safetyFailure(listed, 941_842)).toMatch(/here its pool holds \$941,842, below \$1M$/);
+    expect(safetyFailure({ ...listed, gtScore: 32.6 }, 941_842)).toMatch(/trust score is 33, below 70 and its pool holds/);
+  });
+  it("the rule and the gaps agree: no gaps exactly when the mint authority is accepted", () => {
+    for (const [i, r] of [[listed, 2_000_000], [{ ...listed, gtScore: 69 }, 2_000_000], [listed, 999_999], [{ ...listed, coingeckoCoinId: null }, 5_000_000]] as const) {
+      expect(mintAuthorityGaps(i, r).length === 0).toBe(mintAuthorityAccepted(i, r));
+    }
   });
   it("a live freeze authority always fails", () => {
     expect(safetyFailure({ ...listed, freezeAuthority: "yes" }, 2_000_000)).toMatch(/freeze/);
