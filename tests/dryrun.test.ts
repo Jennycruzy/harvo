@@ -53,3 +53,17 @@ describe("dry run walk", () => {
     expect(words).not.toMatch(/passes the checks/);
   });
 });
+
+describe("no similar coin", () => {
+  it("says CoinGecko lists no category when the coin has none", async () => {
+    const { noSimilarText } = await import("../agent/similartext.js");
+    expect(noSimilarText("WETH", [], [])).toEqual({ line: "CoinGecko lists no category for WETH, so there is no group of similar coins to search.", items: [] });
+  });
+  it("names the check that stopped each of the top three candidates", async () => {
+    const { noSimilarText } = await import("../agent/similartext.js");
+    const r = (symbol: string, why: string) => ({ mint: symbol, symbol, category: "donald-trump", reserveUsd: 1, why });
+    const out = noSimilarText("TRUMP", ["donald-trump", "us-presidential-election-2024"], [r("TA", "its pool holds $33,085, below the $250,000 minimum"), r("DJT", "CoinGecko trust score is below the floor"), r("X", "a"), r("Y", "b")]);
+    expect(out.line).toContain("categories (donald trump and us presidential election 2024)");
+    expect(out.items).toEqual(["TA: its pool holds $33,085, below the $250,000 minimum", "DJT: CoinGecko trust score is below the floor", "X: a"]);
+  });
+});

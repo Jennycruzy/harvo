@@ -1,3 +1,4 @@
+import { noSimilarText } from "@agent/similartext";
 import type { CgRef } from "@agent/types";
 import type { DryRunSteps as Steps } from "@agent/dryrun";
 import { pct2, short, usd, utcStamp } from "@/lib/format";
@@ -40,7 +41,16 @@ export function DryRunSteps({ steps, symbol }: { steps: Steps; symbol: string })
         <h3 className="text-xl font-bold">Step: a similar coin</h3>
         {similar?.pick ? (
           <p className="mt-1">If this wallet were set up for a similar-coin buy back, the pick for {symbol} would be <strong>{similar.pick.symbol}</strong>: category {nice(similar.pick.category)}, CoinGecko safety score {similar.pick.gtScore != null ? Math.round(similar.pick.gtScore) : "not given"} out of 100, pool depth {usd(similar.pick.reserveUsd, 0)}. This dry run still sells and buys back {symbol} itself.</p>
-        ) : <p className="mt-1 text-muted">{similar?.error ?? `No similar coin in ${symbol}'s CoinGecko categories passed the token check with a pool of $250,000 or more.`}</p>}
+        ) : similar?.error ? <p className="mt-1 text-muted">{similar.error}</p> : (
+          <div className="mt-1 text-muted">
+            <p>{noSimilarText(symbol, similar?.categories, similar?.rejected).line}</p>
+            {noSimilarText(symbol, similar?.categories, similar?.rejected).items.length ? (
+              <ul className="mt-1 list-disc pl-6" data-similar-rejected>
+                {noSimilarText(symbol, similar?.categories, similar?.rejected).items.map((t) => <li key={t}>{t}</li>)}
+              </ul>
+            ) : null}
+          </div>
+        )}
         <Sources refs={similar?.refs ?? []} />
       </section>
     </div>

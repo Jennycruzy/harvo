@@ -348,3 +348,13 @@ test("a coin whose budget is used up says so and offers the Blink and the setup 
   await expect(hint.getByRole("link", { name: /Top up with a Blink on dial\.to/ })).toHaveAttribute("href", /^https:\/\/dial\.to\/\?action=solana-action%3A.*topup%3Fcoins%3DMint1111/);
   await expect(hint.getByRole("link", { name: "Top up on the setup page" })).toHaveAttribute("href", "/app/setup");
 });
+
+test("the similar coin step says why when there is none", async ({ page }) => {
+  await page.goto("/app/dry-run");
+  await page.getByRole("button", { name: "Sample wallet 1" }).click();
+  const step = page.locator("section.card-line", { has: page.getByRole("heading", { name: "Step: a similar coin" }) });
+  await expect(step).toBeVisible({ timeout: 90_000 });
+  const text = await step.innerText();
+  expect(text).not.toMatch(/passed the token check with a pool of \$250,000 or more\./);
+  expect(text).toMatch(/would be|lists no category|passed\. The deepest|No other coin was found/);
+});
