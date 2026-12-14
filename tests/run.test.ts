@@ -347,6 +347,12 @@ describe("daily note", () => {
 });
 
 describe("grant scan", () => {
+  it("says 1 wallet and 2 wallets, never wallet(s)", async () => {
+    const one = await runSlot(opts({ scan: async () => ({ found: ["a"] }), now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
+    expect(one.alerts).toContain("new permission read from the chain for 1 wallet");
+    const two = await runSlot(opts({ scan: async () => ({ found: ["a", "b"] }), now: new Date("2026-12-14T10:30:00Z") }, fakeFetch(0.95, 1)));
+    expect(two.alerts).toContain("new permission read from the chain for 2 wallets");
+  });
   it("a failing scan is reported in the run and does not stop it", async () => {
     const f = await runSlot(opts({ scan: async () => { throw new Error("rpc down"); } }, fakeFetch(0.95, 1)));
     expect(f.alerts?.[0]).toMatch(/grant scan failed/);

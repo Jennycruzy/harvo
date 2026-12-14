@@ -1,3 +1,4 @@
+import { count } from "./plural.js";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { AGENT_ADDRESS, USDC_MINT } from "./constants.js";
@@ -100,7 +101,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   if (o.scan) {
     try {
       const r = await o.scan();
-      if (r.found.length) alerts.push(`new permission read from the chain for ${r.found.length} wallet(s)`);
+      if (r.found.length) alerts.push(`new permission read from the chain for ${count(r.found.length, "wallet")}`);
     } catch (e) {
       alerts.push(`grant scan failed: ${(e as Error).message.slice(0, 120)}`);
     }
