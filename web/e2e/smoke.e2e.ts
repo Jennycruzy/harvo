@@ -127,3 +127,20 @@ test("landing is its own page and leads into the app for the simulation", async 
   await expect(page.getByText(/whose simulation passes every check|None of these coins can be harvested right now/).first()).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
+
+for (const width of [375, 390, 768, 1440]) {
+  test(`every app link is reachable and nothing overflows at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/app", "/app/runs", "/app/verify"]) {
+      await page.goto(path);
+      for (const name of ["Portfolio", "Every run", "Try a wallet", "Replay", "Verify", "Set up"]) {
+        const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true });
+        await expect(link).toBeVisible();
+        const box = await link.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      }
+      await noSideScroll(page);
+    }
+  });
+}

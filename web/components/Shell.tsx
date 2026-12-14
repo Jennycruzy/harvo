@@ -20,7 +20,7 @@ export function Header({ onField = false }: { onField?: boolean }) {
           <Logo ink={onField ? "#fff" : "#1636E8"} fg={onField ? "#1636E8" : "#fff"} />
           Harvo
         </Link>
-        <nav aria-label="Main" className="-mx-5 flex items-center gap-x-5 overflow-x-auto px-5 text-[15px] font-medium whitespace-nowrap [scrollbar-width:none] max-sm:w-[calc(100%+2.5rem)] sm:mx-0 sm:flex-wrap sm:px-0">
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-medium whitespace-nowrap max-sm:w-full">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className={`py-2 no-underline opacity-80 transition-opacity hover:opacity-100 ${ink}`}>
               {n.label}
