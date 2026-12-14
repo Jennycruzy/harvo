@@ -136,3 +136,18 @@ describe("the daily note wording and scope", () => {
     }
   });
 });
+
+describe("older notes", () => {
+  it("marks a note without a version as written before the counting fix, and a new one as current", async () => {
+    const { isOlderNote, NOTE_VERSION, OLDER_NOTE_LABEL } = await import("../agent/note.js");
+    expect(isOlderNote({ text: "I harvested 1 times", source: "template" } as never)).toBe(true);
+    expect(isOlderNote(templateNote(buildFacts([run(1, [harvested])])))).toBe(false);
+    expect(templateNote([]).v).toBe(NOTE_VERSION);
+    expect(isOlderNote(undefined)).toBe(false);
+    expect(OLDER_NOTE_LABEL).toBe("Older note, written before a counting fix; see the runs for that day.");
+  });
+  it("a note written by a model carries the version too", async () => {
+    const n = await dailyNote(buildFacts([run(1, [harvested])]), { apiKey: "k", model: "a/b:free", doFetch: (async () => new Response(JSON.stringify({ choices: [{ message: { content: "I checked 1 time today." } }] }))) as never });
+    expect(n.v).toBe(2);
+  });
+});

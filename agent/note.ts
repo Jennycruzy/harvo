@@ -10,7 +10,17 @@ export interface Note {
   text: string;
   source: "template" | "model";
   model?: string;
+  /** Wording and counting version of the note. Notes without it were written before the counting fix. */
+  v?: number;
 }
+
+/** Version written into every new daily note. */
+export const NOTE_VERSION = 2;
+
+/** True for a note written before the counting fix (it can say "1 times" or count a day wrongly). */
+export const isOlderNote = (n: { v?: number } | null | undefined): boolean => Boolean(n) && (n!.v ?? 1) < NOTE_VERSION;
+
+export const OLDER_NOTE_LABEL = "Older note, written before a counting fix; see the runs for that day.";
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 const times = (n: number): string => `${n} ${n === 1 ? "time" : "times"}`;
@@ -48,7 +58,7 @@ export function buildFacts(runs: RunFile[]): Fact[] {
 }
 
 export function templateNote(facts: Fact[]): Note {
-  return { text: facts.map((f) => f.text).join(" "), source: "template" };
+  return { text: facts.map((f) => f.text).join(" "), source: "template", v: NOTE_VERSION };
 }
 
 const NUM = /\d+(?:[.,]\d+)*/g;
@@ -103,7 +113,7 @@ export async function dailyNote(facts: Fact[], opts?: Omit<ModelOptions, "model"
     for (const model of opts.models ?? (opts.model ? [opts.model] : [])) {
       try {
         const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", { apiKey: opts.apiKey, model, doFetch: opts.doFetch, timeoutMs: opts.timeoutMs });
-        if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
+        if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model, v: NOTE_VERSION };
       } catch {
         /* a slow or failing model falls through to the next one, then the template */
       }

@@ -408,3 +408,18 @@ test("setup reads the budget from the chain: a used-up permission is not shown a
     await expect(grant.getByText(/budget left|could not be read|Another app/).first()).toBeVisible();
   }
 });
+
+test("a daily note written before the counting fix is labelled, and never shown on the landing page", async ({ page }) => {
+  const idx = (await (await page.request.get("/api/runs")).json()) as { runs: Array<{ n: number }> };
+  let withNote: number | null = null;
+  for (const r of idx.runs) {
+    const f = (await (await page.request.get(`/api/runs?n=${r.n}`)).json()) as { note?: { v?: number } };
+    if (f.note && (f.note.v ?? 1) < 2) { withNote = r.n; break; }
+  }
+  test.skip(withNote === null, "the record has no older note");
+  await page.goto(`/app/runs/${withNote}`);
+  await expect(page.getByText("Older note, written before a counting fix; see the runs for that day.").first()).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("Older note, written before a counting fix")).toHaveCount(0);
+  await expect(page.locator("section[aria-labelledby=latest]").getByText("Daily note.")).toHaveCount(0);
+});

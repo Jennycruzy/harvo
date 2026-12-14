@@ -4,6 +4,7 @@ import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { runKind } from "@agent/runkind";
 import { landingSentence, type HarvestState } from "@agent/landed";
+import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
 import { Chip } from "./Chip";
 import { ReasonSet } from "./ReasonBlock";
 import { TopUpHint } from "./TopUp";
@@ -54,7 +55,12 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
       ) : null}
       {!missed ? run.owners.filter((o) => o.coins.some((c) => c.code === "BUDGET_SPENT")).map((o) => <TopUpHint key={o.owner} className="mt-3" watched={o.coins.map((c) => c.mint)} />) : null}
       {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} /> : null}
-      {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
+      {run.note && !(harvestOnly && isOlderNote(run.note)) ? (
+        <p className="mt-3 rounded-2xl bg-white p-3 text-sm">
+          <strong>Daily note.</strong> {run.note.text}
+          {isOlderNote(run.note) ? <span className="mt-1 block text-xs text-muted" data-older-note>{OLDER_NOTE_LABEL}</span> : null}
+        </p>
+      ) : null}
       <p className="mt-3 text-sm">
         <Link href={`/app/runs/${run.n}`}>See the numbers behind this run</Link>
       </p>
