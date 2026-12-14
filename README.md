@@ -31,7 +31,7 @@ Also in the record, shown as they happened:
 - Run 1 (13 Dec) was a hand-started test harvest of 4.43 WIF on our demo wallet, labelled "test harvest, no loss booked": [transaction](https://solscan.io/tx/51zbaQyHhvRdfYNXy7XUeLLdQ44C4NpYsejyQvV7NiyZsWFX5F1KF7c5TSPJJL9cDLAzmS6FKBLjBd5rBF9Wvtz).
 - Run 58 (19:00) sent the same harvest, but the network never included it ([signature](https://solscan.io/tx/4auovhyA1mrXQkJZ3T6D81XGfnHfRpZEmzi5BRFZ8WAqg4QAQQga9xvdEfCYx1PEU5UVMR8exX3hwoWcurtBJESX) not found). Nothing moved. The agent now re-sends a signed harvest every two seconds until it lands, and run 59 landed.
 
-![One run, with the numbers behind it](docs/run-detail.png)
+![Run 59: the real harvest, with the AI's reason, the checks and every CoinGecko number behind it](docs/run-detail.png)
 
 ## Who it is for
 
@@ -145,6 +145,8 @@ From `npm run stats`, on 14 Dec 2026 (19:30 UTC), read from the published run fi
 | Harvests | 2 (run 1: a test harvest, no loss booked; run 59: a real $5.53 loss on a holder's wallet) |
 | Missed slots | 0 |
 | Loss booked | $5.53 |
+
+![Every run, with the last day of checks and the harvest in orange](docs/runs.png)
 
 The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch of Jennycruzy/harvo-record>` for the current ones.
 
