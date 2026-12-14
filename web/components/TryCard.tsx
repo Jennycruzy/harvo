@@ -49,8 +49,8 @@ export function TryCard({ wallet }: { wallet: string }) {
               )}
               <dl className="num mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-3xl font-black tracking-tight">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
-                <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-3xl font-black tracking-tight">{before === null ? "n/a" : exact(before)}</dd></div>
-                <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-3xl font-black tracking-tight">{after === null ? "n/a" : exact(after)}</dd></div>
+                <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-3xl font-black tracking-tight">{before === null ? "not simulated" : exact(before)}</dd></div>
+                <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-3xl font-black tracking-tight">{after === null ? "not simulated" : exact(after)}</dd></div>
                 <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-3xl font-black tracking-tight">{pct2(h.quote.costPct)}</dd></div>
               </dl>
               <p className="mt-3"><span className={`chip ${passed === total ? "chip-green" : "chip-red"}`}>{passed} of {total} checks passed</span></p>

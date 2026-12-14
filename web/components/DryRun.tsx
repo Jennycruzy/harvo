@@ -85,8 +85,8 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                   <dl className="num grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
                     <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-2xl font-extrabold">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
                     <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-2xl font-extrabold">{pct2(h.quote.costPct)}</dd></div>
-                    <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-2xl font-extrabold">{before === null ? "n/a" : units(before)}</dd></div>
-                    <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-2xl font-extrabold">{after === null ? "n/a" : units(after)}</dd></div>
+                    <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-2xl font-extrabold">{before === null ? "not simulated" : units(before)}</dd></div>
+                    <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-2xl font-extrabold">{after === null ? "not simulated" : units(after)}</dd></div>
                   </dl>
                   <p className="mt-3 text-sm text-muted">Swap price vs CoinGecko price gap: {pct2(h.quote.gapPct)}. Route: {h.quote.leg1.venues.join(" + ")} then {h.quote.leg2?.venues.join(" + ") ?? "n/a"}. {h.sim ? `${h.sim.bytes} bytes, ${h.sim.unitsConsumed.toLocaleString("en-US")} compute units.` : ""}</p>
                 </div>
