@@ -362,3 +362,30 @@ describe("average cost from the chain", () => {
     expect(f.owners[0]!.coins[0]!.code).toBe("COST_UNKNOWN");
   });
 });
+
+describe("reason in the record", () => {
+  it("every coin gets a reason that is part of the hashed record, and the outcome does not depend on it", async () => {
+    const plain = await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.5, 1)));
+    const withModel = await runSlot(opts({ now: new Date("2026-12-14T10:30:00Z"), explain: async (c: { code: string }) => ({ text: `The coin ended as ${c.code}.`, source: "model" as const, model: "x/y:free" }) }, fakeFetch(0.5, 1)));
+    const a = plain.owners[0]!.coins[0]!;
+    const b = withModel.owners[0]!.coins[0]!;
+    expect(a.reason?.source).toBe("template");
+    expect(b.reason?.source).toBe("model");
+    expect({ code: b.code, sentence: b.sentence, numbers: b.numbers }).toEqual({ code: a.code, sentence: a.sentence, numbers: a.numbers });
+    expect(withModel.hash).not.toBe(plain.hash);
+    expect(verifyChain(root)).toEqual([]);
+  });
+  it("changing the reason afterwards breaks the chain", async () => {
+    const f = await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.5, 1)));
+    const file = join(root, readIndex(root).runs[0]!.file);
+    const j = JSON.parse(readFileSync(file, "utf8"));
+    j.owners[0].coins[0].reason.text = "edited";
+    writeFileSync(file, JSON.stringify(j));
+    expect(f.owners[0]!.coins[0]!.reason).toBeDefined();
+    expect(verifyChain(root).length).toBeGreaterThan(0);
+  });
+  it("a failing explainer falls back to the template and the run still records", async () => {
+    const f = await runSlot(opts({ explain: async () => { throw new Error("down"); } }, fakeFetch(0.5, 1)));
+    expect(f.owners[0]!.coins[0]!.reason?.source).toBe("template");
+  });
+});

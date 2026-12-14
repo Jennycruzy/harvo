@@ -14,6 +14,7 @@ import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRu
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
+import { templateReason, type Reason } from "./reason.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
 
 export interface RunOptions {
@@ -33,6 +34,8 @@ export interface RunOptions {
   /** Turns the numbered facts of the last 24 hours into the daily note. */
   /** Reads new grants from the chain into owners/. */
   scan?: () => Promise<ScanResult>;
+  /** Writes the plain-English reason for a coin's outcome. Defaults to the template. It never changes the outcome. */
+  explain?: (c: CoinRecord) => Promise<Reason>;
   writeNote?: (facts: ReturnType<typeof buildFacts>) => Promise<Note>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
@@ -146,11 +149,19 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
 
     for (const coin of of.settings.coins) {
       const refs = [pnlRef, priceRef, solRef].filter((x): x is NonNullable<typeof x> => x !== null);
+      let record: CoinRecord;
       try {
-        rec.coins.push(await oneCoin({ coin, of, pnl, prices, solUsd, refs }));
+        record = await oneCoin({ coin, of, pnl, prices, solUsd, refs });
       } catch (e) {
-        rec.coins.push(failed("FAILED_RPC", coin, { cg: refs, numbers: { error: (e as Error).message.slice(0, 160) } }));
+        record = failed("FAILED_RPC", coin, { cg: refs, numbers: { error: (e as Error).message.slice(0, 160) } });
       }
+      // The outcome is final here. The reason only describes it.
+      try {
+        record = { ...record, reason: await (o.explain ?? (async (c) => templateReason(c)))(record) };
+      } catch {
+        record = { ...record, reason: templateReason(record) };
+      }
+      rec.coins.push(record);
     }
   }
 

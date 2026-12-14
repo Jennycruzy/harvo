@@ -53,6 +53,8 @@ export interface ModelOptions {
   apiKey: string;
   model: string;
   doFetch?: typeof fetch;
+  /** Give up on the request after this many milliseconds. */
+  timeoutMs?: number;
 }
 
 /** Ask a free OpenRouter model to turn the facts into a short note. Returns null on any problem. */
@@ -64,6 +66,7 @@ export async function modelText(facts: Fact[], instruction: string, o: ModelOpti
     const res = await f("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${o.apiKey}`, "content-type": "application/json" },
+      signal: o.timeoutMs ? AbortSignal.timeout(o.timeoutMs) : undefined,
       body: JSON.stringify({ model: o.model, messages: [{ role: "user", content: prompt }], max_tokens: 300, temperature: 0.2 }),
     });
     if (!res.ok) return null;

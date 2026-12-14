@@ -1,0 +1,65 @@
+import { displaySentence } from "./decide.js";
+import { modelText, numbersAllowed, type Fact } from "./note.js";
+import type { CoinRecord } from "./record.js";
+
+/** A short plain-English reason for one coin's outcome. It explains a decision that rules already made. */
+export interface Reason {
+  text: string;
+  /** "model" when a free model wrote it, "template" when it was written from the facts by a fixed rule. */
+  source: "model" | "template";
+  model?: string;
+}
+
+export interface ReasonOptions {
+  apiKey: string;
+  models: string[];
+  doFetch?: typeof fetch;
+  timeoutMs?: number;
+}
+
+const usd = (n: number) => (Math.abs(n) >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))));
+
+/** The numbered facts a reason may use, all taken from the coin's own record. */
+type Explained = Pick<CoinRecord, "symbol" | "code" | "sentence" | "numbers" | "quote" | "checks">;
+
+export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
+  const out: string[] = [`The decision was ${c.code.replace(/^SIM_FAILED:.*/, "SIM_FAILED")}: ${displaySentence(c)}`];
+  const n = c.numbers;
+  if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was $${usd(Number(n.priceUsd))} and the average cost was $${usd(Number(n.avgCostUsd))}.`);
+  if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct).toFixed(1)}% below its average cost.`);
+  if (n.lossUsd != null) out.push(`The loss on the amount to sell was $${usd(Number(n.lossUsd))}.`);
+  if (n.poolReserveUsd != null) out.push(`The pool held $${Math.round(Number(n.poolReserveUsd)).toLocaleString("en-US")}.`);
+  if (c.quote) out.push(`The swap price was ${c.quote.gapPct.toFixed(2)}% away from the CoinGecko price and the round trip cost ${c.quote.costPct.toFixed(2)}%.`);
+  const failing = c.checks?.filter((k) => !k.pass) ?? [];
+  if (failing.length) out.push(`These checks failed: ${failing.map((k) => k.name.replaceAll("_", " ")).join(", ")}.`);
+  else if (c.checks?.length) out.push(`All ${c.checks.length} checks on the simulation passed.`);
+  out.push(...extra);
+  return out.map((text, i) => ({ id: i + 1, text }));
+}
+
+/** The same facts as plain sentences. Used whenever no model text is available. */
+export function templateReason(c: Explained, extra: string[] = []): Reason {
+  const facts = reasonFacts(c, extra);
+  return { text: `${c.symbol}: ${facts.map((f) => f.text).join(" ")}`, source: "template" };
+}
+
+/**
+ * Ask free models, in order, to explain the outcome in a few plain sentences. The text is kept only if every
+ * number in it is one of the facts. The decision is never an input that can change: this runs after it.
+ */
+export async function writeReason(c: Explained, o?: ReasonOptions, extra: string[] = []): Promise<Reason> {
+  if (o) {
+    const facts = reasonFacts(c, extra);
+    for (const model of o.models) {
+      try {
+        const t = await modelText(facts, `Explain in two or three plain sentences why the agent did this with ${c.symbol}: what it looked at and why it acted or skipped. Do not give advice and do not change the decision.`, { apiKey: o.apiKey, model, doFetch: o.doFetch, timeoutMs: o.timeoutMs });
+        if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
+      } catch {
+        /* try the next model, then the template */
+      }
+    }
+  }
+  return templateReason(c, extra);
+}
+
+export const REASON_LABEL = (r: Reason): string => (r.source === "model" ? `Written by ${r.model ?? "a free model"} from the recorded numbers` : "Written from template");

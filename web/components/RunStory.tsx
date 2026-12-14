@@ -1,6 +1,7 @@
 import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
 import { Chip } from "./Chip";
+import { ReasonBlock } from "./ReasonBlock";
 import { exact, humanizeDetail, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
 
 const labelFor = (endpoint: string): string => {
@@ -39,6 +40,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
         <Chip code={c.code} />
       </div>
       <p>{sentence}</p>
+      <ReasonBlock reason={c.reason} />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
         {bought !== null && harvested ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : null}

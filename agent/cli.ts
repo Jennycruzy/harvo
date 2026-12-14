@@ -8,6 +8,7 @@ import { health } from "./health.js";
 import { publishRuns } from "./publish.js";
 import { connection, loadKeypair } from "./rpc.js";
 import { dailyNote, parseModels } from "./note.js";
+import { writeReason } from "./reason.js";
 import { runSlot } from "./run.js";
 import { watchdog } from "./watchdog.js";
 
@@ -50,6 +51,7 @@ async function main() {
       scan: () => scanGrants(c, dataDir),
       version: version(),
       priorityMicroLamports: Number(process.env.PRIORITY_FEE_CAP ?? 50_000),
+      explain: (coin) => writeReason(coin, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 20_000 } : undefined),
       writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL) } : undefined),
     });
     const pushed = publishRuns(dataDir, branch, `Add run ${f.n}`, IDENTITY);

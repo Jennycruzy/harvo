@@ -6,6 +6,7 @@ import { prepareHarvest } from "./harvest.js";
 import { readTokenAccount } from "./onchain.js";
 import type { CoinRecord } from "./record.js";
 import type { CgRef, Settings } from "./types.js";
+import { writeReason, type Reason, type ReasonOptions } from "./reason.js";
 import { portfolio, type Portfolio, type PortfolioRow } from "./portfolio.js";
 
 export interface DryRunTry {
@@ -26,6 +27,8 @@ export interface DryRunResult {
   /** Every coin that was simulated, in loss order. */
   tried: DryRunTry[];
   outcome: { code: string; sentence: string; numbers: Numbers } | null;
+  /** Plain-English reason for the result, written after it was decided. */
+  reason: Reason | null;
   harvest: Pick<CoinRecord, "quote" | "checks" | "sim" | "before" | "after"> | null;
   refs: CgRef[];
   at: string;
@@ -68,7 +71,20 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
  * Read any wallet, walk its eligible coins from the biggest loss down and simulate the real transaction
  * for each, stopping at the first that passes every check. Nothing is sent.
  */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<DryRunResult> {
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions): Promise<DryRunResult> {
+  const r = await walk(c, cg, wallet, onlyMint);
+  return { ...r, reason: await reasonFor(r, explain) };
+}
+
+async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOptions): Promise<Reason | null> {
+  if (!r.picked || !r.outcome) return null;
+  const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `${t.symbol} was tried first and stopped: ${t.sentence}`);
+  const extra = [...others, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];
+  const numbers = { ...r.outcome.numbers, lossPct: r.picked.lossPct, poolReserveUsd: r.picked.poolReserveUsd ?? undefined };
+  return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
+}
+
+async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<Omit<DryRunResult, "reason">> {
   const pf = await portfolio(c, cg, wallet);
   const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
   const queue = pf.rows.filter((r) => r.eligible && (!onlyMint || r.mint === onlyMint)).slice(0, MAX_DRY_RUN_COINS);

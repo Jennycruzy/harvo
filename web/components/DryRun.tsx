@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Attribution } from "./Attribution";
 import { CoinCard } from "./Portfolio";
 import { Chip } from "./Chip";
+import { ReasonBlock } from "./ReasonBlock";
 import { humanizeDetail, pct2, units, usd } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
@@ -77,6 +78,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                   <p className="text-muted">The biggest loss, {res.picked.symbol}, is shown below with the check that stopped it.</p>
                 </>
               )}
+              <ReasonBlock reason={res.reason} />
               {res.outcome ? (
                 <p className="flex flex-wrap items-center gap-2"><Chip code={res.outcome.code} /> <span>{res.outcome.sentence}</span></p>
               ) : null}

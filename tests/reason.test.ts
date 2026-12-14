@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+import { reasonFacts, templateReason, writeReason, REASON_LABEL } from "../agent/reason.js";
+
+const coin = {
+  symbol: "REAL", code: "PRICE_GAP" as const, sentence: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.",
+  numbers: { priceUsd: 0.07, avgCostUsd: 5.6, lossPct: 98.8, poolReserveUsd: 15958 },
+  quote: { gapPct: 18.06, costPct: 0.5 } as never,
+  checks: [{ name: "return", pass: false, detail: "x" }, { name: "simulation", pass: true, detail: "ok" }],
+};
+const reply = (content: string) => vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] })));
+const opts = (f: unknown) => ({ apiKey: "k", models: ["a/b:free"], doFetch: f as typeof fetch });
+
+describe("reason", () => {
+  it("is built from the record's own numbers", () => {
+    const t = reasonFacts(coin).map((f) => f.text).join(" ");
+    expect(t).toMatch(/PRICE_GAP/);
+    expect(t).toMatch(/98\.8% below/);
+    expect(t).toMatch(/\$15,958/);
+    expect(t).toMatch(/return/);
+  });
+  it("uses the model text when every number in it is a known fact, and says which model", async () => {
+    const r = await writeReason(coin, opts(reply("REAL fell 98.8% below cost, but the swap price was 18.06% off CoinGecko, so the agent skipped it.")));
+    expect(r.source).toBe("model");
+    expect(r.model).toBe("a/b:free");
+    expect(REASON_LABEL(r)).toMatch(/Written by a\/b:free/);
+  });
+  it("falls back to the template, labelled, when the model invents a number", async () => {
+    const r = await writeReason(coin, opts(reply("REAL fell 77% so the agent skipped it.")));
+    expect(r.source).toBe("template");
+    expect(REASON_LABEL(r)).toBe("Written from template");
+  });
+  it("falls back to the template when the model fails or throws", async () => {
+    expect((await writeReason(coin, opts(vi.fn(async () => new Response("no", { status: 500 }))))).source).toBe("template");
+    expect((await writeReason(coin, opts(vi.fn(async () => { throw new Error("down"); })))).source).toBe("template");
+  });
+  it("writes the template when no model is configured", async () => {
+    expect(await writeReason(coin)).toEqual(templateReason(coin));
+  });
+  it("refuses a model that is not free", async () => {
+    const r = await writeReason(coin, { apiKey: "k", models: ["paid/model"], doFetch: reply("x") as never });
+    expect(r.source).toBe("template");
+  });
+});

@@ -5,6 +5,7 @@ import type { CheckResult } from "./checks.js";
 import type { Numbers } from "./decide.js";
 import type { HarvestEvent } from "./cost.js";
 import type { Note } from "./note.js";
+import type { Reason } from "./reason.js";
 import type { CgRef, OutcomeCode } from "./types.js";
 
 export interface CoinRecord {
@@ -30,6 +31,8 @@ export interface CoinRecord {
   tx?: { signature: string; status: "CONFIRMED" | "PENDING" | "DROPPED" };
   before?: Record<string, string>;
   after?: Record<string, string>;
+  /** Why the agent did this, in plain words, written after the decision and part of the hashed record. */
+  reason?: Reason;
 }
 
 export interface OwnerRecord {

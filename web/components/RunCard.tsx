@@ -3,6 +3,7 @@ import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { Chip } from "./Chip";
+import { ReasonBlock } from "./ReasonBlock";
 
 /** One recorded run, in plain words. Every figure comes from the run file. */
 export function RunCard({ run }: { run: RunFile }) {
@@ -47,6 +48,7 @@ export function RunCard({ run }: { run: RunFile }) {
           ))}
         </ul>
       ) : null}
+      {!missed ? coins.filter((c) => c.reason).slice(0, 2).map((c) => <ReasonBlock key={c.mint} reason={c.reason} />) : null}
       {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
       <p className="mt-3 text-sm">
         <Link href={`/app/runs/${run.n}`}>See the numbers behind this run</Link>
