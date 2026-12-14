@@ -111,6 +111,13 @@ export class CgClient {
     }));
   }
 
+  /** Hourly candles for one pool, newest first. Each candle is [unix seconds, open, high, low, close, volume]. */
+  async poolHourly(pool: string, limit = 168) {
+    return this.get<OhlcvResponse>(`/onchain/networks/solana/pools/${pool}/ohlcv/hour?aggregate=1&limit=${limit}&currency=usd`, (j) => ({
+      candles: j.data?.attributes?.ohlcv_list?.length ?? 0,
+    }));
+  }
+
   /** SOL price history in USD between two unix times (seconds). */
   async solPriceRange(from: number, to: number) {
     return this.get<{ prices: Array<[number, number]> }>(`/coins/solana/market_chart/range?vs_currency=usd&from=${from}&to=${to}`, (j) => ({ points: j.prices.length, from, to }));
@@ -171,6 +178,10 @@ export interface InfoResponse {
       coingecko_coin_id?: string | null;
     };
   };
+}
+
+export interface OhlcvResponse {
+  data?: { attributes?: { ohlcv_list?: Array<[number, number, number, number, number, number]> } };
 }
 
 export interface PoolsResponse {

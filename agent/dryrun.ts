@@ -6,8 +6,18 @@ import { prepareHarvest } from "./harvest.js";
 import { readTokenAccount } from "./onchain.js";
 import type { CoinRecord } from "./record.js";
 import type { CgRef, Settings } from "./types.js";
+import { dipWindow, type DipWindow } from "./dip.js";
+import { findSimilar, type Similar } from "./similar.js";
+import { topPool } from "./cg.js";
 import { writeReason, type Reason, type ReasonOptions } from "./reason.js";
 import { portfolio, type Portfolio, type PortfolioRow } from "./portfolio.js";
+
+export interface DryRunSteps {
+  /** Best similar coin (same CoinGecko category, passing the token check, deepest pool). Null when none was found or it could not be read. */
+  similar: { pick: Similar | null; refs: CgRef[]; error?: string } | null;
+  /** The dip in the last 24 hours and the typical daily range, from CoinGecko hourly candles. */
+  dip: { window: DipWindow; pool: string; refs: CgRef[]; error?: string } | null;
+}
 
 export interface DryRunTry {
   symbol: string;
@@ -27,6 +37,8 @@ export interface DryRunResult {
   /** Every coin that was simulated, in loss order. */
   tried: DryRunTry[];
   outcome: { code: string; sentence: string; numbers: Numbers } | null;
+  /** Two read-only steps shown for the picked coin: the similar coin it could be swapped for, and the recent dip. */
+  steps: DryRunSteps;
   /** Plain-English reason for the result, written after it was decided. */
   reason: Reason | null;
   harvest: Pick<CoinRecord, "quote" | "checks" | "sim" | "before" | "after"> | null;
@@ -72,19 +84,46 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
  * for each, stopping at the first that passes every check. Nothing is sent.
  */
 export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions): Promise<DryRunResult> {
-  const r = await walk(c, cg, wallet, onlyMint);
+  const w = await walk(c, cg, wallet, onlyMint);
+  const steps = await stepsFor(cg, w.picked);
+  const r = { ...w, steps, refs: cg.refs };
   return { ...r, reason: await reasonFor(r, explain) };
+}
+
+/** Similar coin and dip window for the picked coin. A failure is reported in place and never stops the dry run. */
+async function stepsFor(cg: CgClient, picked: PortfolioRow | null): Promise<DryRunSteps> {
+  if (!picked) return { similar: null, dip: null };
+  const [similar, dip] = await Promise.all([
+    findSimilar(cg, picked.mint, { max: 3, categories: 2 })
+      .then((r) => ({ pick: [...r.twins].sort((a, b) => b.reserveUsd - a.reserveUsd)[0] ?? null, refs: r.refs }))
+      .catch(() => ({ pick: null, refs: [] as CgRef[], error: "CoinGecko did not answer for the similar-coin search." })),
+    (async () => {
+      const pools = await cg.tokenPools(picked.mint);
+      const pool = topPool(pools.json)?.address;
+      if (!pool) throw new Error("no pool");
+      const candles = await cg.poolHourly(pool);
+      return { window: dipWindow(candles.json.data?.attributes?.ohlcv_list ?? []), pool, refs: [pools.ref, candles.ref] };
+    })().catch(() => null),
+  ]);
+  return { similar, dip: dip ?? { window: { hours: 0, drop: null, medianDailyRangePct: null, days: 0 }, pool: "", refs: [], error: "CoinGecko did not return hourly candles for this coin." } };
 }
 
 async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOptions): Promise<Reason | null> {
   if (!r.picked || !r.outcome) return null;
   const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `${t.symbol} was tried first and stopped: ${t.sentence}`);
-  const extra = [...others, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];
+  const d = r.steps.dip?.window;
+  const sim = r.steps.similar?.pick;
+  const stepFacts = [
+    ...(d?.drop ? [`In the last 24 hours the price fell ${d.drop.pct.toFixed(1)}% from a high to a later low.`] : []),
+    ...(d?.medianDailyRangePct != null ? [`The median daily high to low gap was ${d.medianDailyRangePct.toFixed(1)}%.`] : []),
+    ...(sim ? [`The deepest similar coin is ${sim.symbol} with a pool of $${sim.reserveUsd.toLocaleString("en-US")}.`] : []),
+  ];
+  const extra = [...others, ...stepFacts, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];
   const numbers = { ...r.outcome.numbers, lossPct: r.picked.lossPct, poolReserveUsd: r.picked.poolReserveUsd ?? undefined };
   return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
 }
 
-async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<Omit<DryRunResult, "reason">> {
+async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<Omit<DryRunResult, "reason" | "steps">> {
   const pf = await portfolio(c, cg, wallet);
   const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
   const queue = pf.rows.filter((r) => r.eligible && (!onlyMint || r.mint === onlyMint)).slice(0, MAX_DRY_RUN_COINS);

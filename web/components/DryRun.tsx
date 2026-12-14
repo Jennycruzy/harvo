@@ -5,6 +5,7 @@ import { Attribution } from "./Attribution";
 import { CoinCard } from "./Portfolio";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
+import { DryRunSteps } from "./DryRunSteps";
 import { humanizeDetail, pct2, units, usd } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
@@ -93,6 +94,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                   <p className="mt-3 text-sm text-muted">Swap price vs CoinGecko price gap: {pct2(h.quote.gapPct)}. Route: {h.quote.leg1.venues.join(" + ")} then {h.quote.leg2?.venues.join(" + ") ?? "n/a"}. {h.sim ? `${h.sim.bytes} bytes, ${h.sim.unitsConsumed.toLocaleString("en-US")} compute units.` : ""}</p>
                 </div>
               ) : null}
+              {res.steps ? <DryRunSteps steps={res.steps} symbol={res.picked.symbol} /> : null}
               {h?.checks ? (
                 <div>
                   <h3 className="text-xl font-bold">Checks on the simulation</h3>
