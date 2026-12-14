@@ -20,6 +20,12 @@ export function Permissions() {
     setPerms(r.ok ? j.permissions : []);
   }, [owner]);
   useEffect(() => { void load(); }, [load]);
+  // After a permission is signed on this page, read the chain again while the transaction confirms.
+  useEffect(() => {
+    const again = () => [3000, 8000, 15000].forEach((ms) => setTimeout(() => void load(), ms));
+    window.addEventListener("harvo:signed", again);
+    return () => window.removeEventListener("harvo:signed", again);
+  }, [load]);
 
   if (!owner) return null;
   return (

@@ -7,6 +7,7 @@ import { Attribution } from "./Attribution";
 import { usePortfolio } from "./Portfolio";
 import { useSigner } from "./SignFlow";
 import { WalletButton } from "./WalletButton";
+import { AGENT_ADDRESS as AGENT } from "@agent/constants";
 import { short, units, usd } from "@/lib/format";
 import type { Built } from "@/lib/server/grant";
 
@@ -61,7 +62,7 @@ function Inner({ live }: { live?: ReactNode }) {
       const stored = true;
       return { signature, stored };
     });
-    if (res) { setDone(res); setStatus(null); }
+    if (res) { setDone(res); setStatus(null); window.dispatchEvent(new Event("harvo:signed")); }
   }
 
   if (!address) {
@@ -154,6 +155,7 @@ function Inner({ live }: { live?: ReactNode }) {
                 <ul className="num mt-2 text-xl font-bold">{chosen.map((r) => <li key={r.mint}>{units(r.units * multiple)} {r.symbol}</li>)}</ul>
                 {country !== "US" && nonUsPack === "wait31" ? <p className="mt-2 text-muted">Plus a permission on your USDC, about the value of what is sold with a small margin. The agent uses it only for the buy back 31 days after each sale.</p> : null}
                 <p className="mt-3 text-muted">The agent can use it only to sell and buy back in one transaction that it simulates and checks first. It pays the fees. You can revoke it in one tap at any time. Selling uses up the budget, and buying back does not restore it, so you may need to top up.</p>
+                <p className="mt-3 rounded-2xl bg-panel p-3 text-sm"><strong>Your wallet may warn you.</strong> Phantom shows any permission to move a coin later as a red warning, because that is what this is. This one covers only the coin and amount above, goes only to the Harvo agent <span className="num">{short(AGENT)}</span>, and you can revoke it below at any time.</p>
               </>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3">
