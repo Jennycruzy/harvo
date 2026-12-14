@@ -23,7 +23,7 @@ const usd = (n: number) => (Math.abs(n) >= 1 ? n.toFixed(2) : String(Number(n.to
 type Explained = Pick<CoinRecord, "symbol" | "code" | "sentence" | "numbers" | "quote" | "checks">;
 
 export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
-  const out: string[] = [`The decision was ${c.code.replace(/^SIM_FAILED:.*/, "SIM_FAILED")}: ${displaySentence(c)}`];
+  const out: string[] = [displaySentence(c)];
   const n = c.numbers;
   if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was $${usd(Number(n.priceUsd))} and the average cost was $${usd(Number(n.avgCostUsd))}.`);
   if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct).toFixed(1)}% below its average cost.`);

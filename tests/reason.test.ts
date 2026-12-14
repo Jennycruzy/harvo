@@ -13,7 +13,7 @@ const opts = (f: unknown) => ({ apiKey: "k", models: ["a/b:free"], doFetch: f as
 describe("reason", () => {
   it("is built from the record's own numbers", () => {
     const t = reasonFacts(coin).map((f) => f.text).join(" ");
-    expect(t).toMatch(/PRICE_GAP/);
+    expect(t).toMatch(/differ by more than 1%/);
     expect(t).toMatch(/98\.8% below/);
     expect(t).toMatch(/\$15,958/);
     expect(t).toMatch(/return/);
