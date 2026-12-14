@@ -4,7 +4,7 @@ import { RunCard } from "@/components/RunCard";
 import { Attribution } from "@/components/Attribution";
 import { DayStrip } from "@/components/DayStrip";
 import { loadAllRuns, loadIndex } from "@/lib/server/data";
-import { usd } from "@/lib/format";
+import { lossTotalText } from "@agent/nextcheck";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
     return true;
   };
   const shown = runs.filter(keep);
+  const lossText = lossTotalText(loss);
 
   return (
     <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
@@ -42,11 +43,12 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
           ["Slots run", runs.length - missed],
           [harvests.length === 1 ? "Harvest" : "Harvests", harvests.length],
           ["Missed", missed],
-          ["Loss booked", usd(loss)],
+          ["Loss booked", lossText.value],
         ].map(([k, v]) => (
           <div key={String(k)} className="card">
             <dt className="text-sm text-muted">{k}</dt>
             <dd className="text-4xl font-black tracking-tight">{v}</dd>
+            {k === "Loss booked" && lossText.note ? <p className="mt-1 text-sm text-muted">{lossText.note}</p> : null}
           </div>
         ))}
       </dl>
