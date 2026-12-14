@@ -311,3 +311,18 @@ test("the counters count loss-booking harvests apart from the setup-day test, an
   expect(m![1]).toBe(m![2]);
   await expect(page.locator("div.card", { hasText: /^Harvests?/ }).getByText("plus 1 setup-day test")).toBeVisible();
 });
+
+for (const [width, slots] of [[1440, 48], [390, 24]] as const) {
+  test(`the day strip shows ${slots} bars with no gap at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.waitForTimeout(5000);
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll(".strip .slot")].filter((e) => getComputedStyle(e).display !== "none").map((e) => { const b = e.getBoundingClientRect(); return { left: b.left, width: b.width, height: b.height }; }),
+    );
+    expect(boxes).toHaveLength(slots);
+    expect(boxes.every((b) => b.height >= 8 && b.width >= 4)).toBe(true);
+    const step = boxes[1]!.left - boxes[0]!.left;
+    for (let i = 1; i < boxes.length; i++) expect(Math.abs(boxes[i]!.left - boxes[i - 1]!.left - step)).toBeLessThan(1.5);
+  });
+}

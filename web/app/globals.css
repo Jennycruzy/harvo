@@ -127,11 +127,11 @@ input[type="text"]:focus, input[type="number"]:focus, select:focus { border-colo
 .slot.rcpt::after { content: ""; position: absolute; left: 50%; top: -9px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #fff; transform: scaleY(1); }
 a.slot:focus-visible { outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
-  .slot { animation: rise 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 18ms); }
-  .slot.cur { animation: rise 700ms var(--ease-out) both, pulse 1.6s ease-in-out 1s infinite alternate; }
+  /* The whole strip fades in together. Bars never start from nothing one after another, so no part of the strip is ever empty while it loads. */
+  .strip { animation: fade 400ms var(--ease-out) both; }
+  .slot.cur { animation: pulse 1.6s ease-in-out 1s infinite alternate; }
   @media (hover: hover) { a.slot { transition: filter 150ms; } a.slot:hover { filter: brightness(1.25); } }
 }
-@keyframes rise { from { transform: scaleY(0); } }
 @keyframes pulse { to { box-shadow: 0 0 0 4px rgba(255,255,255,.35); } }
 @media (max-width: 640px) {
   .strip { grid-template-columns: repeat(24, minmax(0, 1fr)); height: 72px; gap: 3px; }
