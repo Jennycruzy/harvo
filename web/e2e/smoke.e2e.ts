@@ -200,6 +200,15 @@ test("ask why answers from the run file only", async ({ page }) => {
   await expect(page.getByText("Taken straight from the run file.")).toBeVisible();
 });
 
+test("ask why answers the question that was asked, with formatted numbers and the field it came from", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  await page.getByLabel("Your question").fill("how much was it worth?");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByText(/were worth \$0\.0693, at the CoinGecko price of \$0\.0000180 each/)).toBeVisible();
+  await expect(page.getByText(/From the run field: numbers\.valueUsd/)).toBeVisible();
+  expect(await page.locator("#ask").locator("..").innerText()).not.toMatch(/\d\.\d{9,}/);
+});
+
 test("blink links are shown on setup and in the footer, and point at dial.to", async ({ page }) => {
   await page.goto("/app/setup");
   await expect(page.getByRole("heading", { name: "Use it from a link" })).toBeVisible();

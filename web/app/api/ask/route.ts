@@ -1,4 +1,5 @@
-import { answerFromRun, parseModels } from "@agent/note";
+import { answerQuestion } from "@agent/ask";
+import { parseModels } from "@agent/note";
 import { loadRun } from "@/lib/server/data";
 import { env } from "@/lib/server/env";
 import { fail, json, limited } from "@/lib/server/http";
@@ -14,8 +15,8 @@ export async function POST(req: Request) {
     if (!run) return json({ error: "No such run." }, 404);
     const key = env("OPENROUTER_API_KEY");
     const model = env("NOTE_MODEL") ? parseModels(env("NOTE_MODEL"))[0] : undefined;
-    const a = await answerFromRun(run, q, key && model ? { apiKey: key, model } : undefined);
-    return json({ answer: a.text, source: a.source === "model" ? "A free language model wrote this from the run file and every number was checked against it." : "Taken straight from the run file." });
+    const a = await answerQuestion(run, q, key && model ? { apiKey: key, model, timeoutMs: 12_000 } : undefined);
+    return json({ answer: a.text, field: a.field, source: a.source === "model" ? "A free language model phrased this from the run file and every number was checked against it." : "Taken straight from the run file." });
   } catch (e) {
     return fail(e);
   }
