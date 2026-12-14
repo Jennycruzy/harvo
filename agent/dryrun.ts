@@ -8,24 +8,35 @@ import type { CoinRecord } from "./record.js";
 import type { CgRef, Settings } from "./types.js";
 import { portfolio, type Portfolio, type PortfolioRow } from "./portfolio.js";
 
+export interface DryRunTry {
+  symbol: string;
+  mint: string;
+  code: string;
+  sentence: string;
+}
+
 export interface DryRunResult {
   simulated: true;
   wallet: string;
   portfolio: Portfolio;
+  /** The first coin whose simulation passes every check; when none does, the biggest loss that was tried. */
   picked: PortfolioRow | null;
+  /** True only when the picked coin passed every check. */
+  canHarvest: boolean;
+  /** Every coin that was simulated, in loss order. */
+  tried: DryRunTry[];
   outcome: { code: string; sentence: string; numbers: Numbers } | null;
   harvest: Pick<CoinRecord, "quote" | "checks" | "sim" | "before" | "after"> | null;
   refs: CgRef[];
   at: string;
 }
 
-/** Read any wallet, pick its biggest harvestable loss and simulate the real transaction. Nothing is sent. */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<DryRunResult> {
-  const pf = await portfolio(c, cg, wallet);
-  const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
-  const picked = pf.rows.find((r) => r.eligible && (!onlyMint || r.mint === onlyMint)) ?? null;
-  if (!picked) return { ...base, picked: null, outcome: null, harvest: null, refs: cg.refs };
+/** How many coins are simulated before the walk stops, to keep the page fast. */
+export const MAX_DRY_RUN_COINS = 4;
 
+type CoinResult = Pick<DryRunResult, "outcome" | "harvest">;
+
+async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: PortfolioRow): Promise<CoinResult> {
   const settings: Settings = { owner: pf.wallet, coins: [], thresholdPct: 5, minLossUsd: 0.5, maxCostPct: 1, country: "US" };
   const coin = { mint: picked.mint, symbol: picked.symbol, decimals: picked.decimals, ata: picked.ata, budget: picked.balanceRaw, pack: "same" as const };
   settings.coins.push(coin);
@@ -42,7 +53,7 @@ export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMi
     harvestedToday: false,
     spentRaw: 0n,
   });
-  if (!s.proceed) return { ...base, picked, outcome: { code: s.code, sentence: s.sentence, numbers: s.numbers }, harvest: null, refs: cg.refs };
+  if (!s.proceed) return { outcome: { code: s.code, sentence: s.sentence, numbers: s.numbers }, harvest: null };
 
   const attempt = await prepareHarvest({
     connection: c, owner: pf.wallet, coin, settings, amountRaw: s.amountRaw, priceUsd: picked.priceUsd, twinPriceUsd: null,
@@ -50,10 +61,40 @@ export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMi
   });
   const harvest = { quote: attempt.partial.quote, checks: attempt.partial.checks, sim: attempt.partial.sim, before: attempt.partial.before, after: attempt.partial.after };
   const code = attempt.ok ? "WOULD_HARVEST" : attempt.code;
-  return { ...base, picked, outcome: { code, sentence: sentenceFor(code), numbers: s.numbers }, harvest, refs: cg.refs };
+  return { outcome: { code, sentence: sentenceFor(code), numbers: s.numbers }, harvest };
+}
+
+/**
+ * Read any wallet, walk its eligible coins from the biggest loss down and simulate the real transaction
+ * for each, stopping at the first that passes every check. Nothing is sent.
+ */
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<DryRunResult> {
+  const pf = await portfolio(c, cg, wallet);
+  const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
+  const queue = pf.rows.filter((r) => r.eligible && (!onlyMint || r.mint === onlyMint)).slice(0, MAX_DRY_RUN_COINS);
+  const tried: DryRunTry[] = [];
+  let first: { row: PortfolioRow; res: CoinResult } | null = null;
+  for (const row of queue) {
+    let res: CoinResult;
+    try {
+      res = await simulateCoin(c, cg, pf, row);
+    } catch {
+      res = { outcome: { code: "FAILED_RPC", sentence: sentenceFor("FAILED_RPC"), numbers: {} }, harvest: null };
+    }
+    tried.push({ symbol: row.symbol, mint: row.mint, code: res.outcome!.code, sentence: res.outcome!.sentence });
+    if (res.outcome!.code === "WOULD_HARVEST") return { ...base, picked: row, canHarvest: true, tried, ...res, refs: cg.refs };
+    first ??= { row, res };
+  }
+  if (!first) return { ...base, picked: null, canHarvest: false, tried, outcome: null, harvest: null, refs: cg.refs };
+  return { ...base, picked: first.row, canHarvest: false, tried, ...first.res, refs: cg.refs };
 }
 
 import { parseTokenInfo } from "./cg.js";
 function parseInfo(r: Awaited<ReturnType<CgClient["tokenInfo"]>>) {
   return parseTokenInfo(r.json);
+}
+
+/** Plain words for the dry run result when no tried coin can be harvested. */
+export function noneCanHarvest(tried: DryRunTry[]): string {
+  return `None of these coins can be harvested right now. ${tried.map((t) => `${t.symbol}: ${t.sentence}`).join(" ")}`;
 }

@@ -1,7 +1,7 @@
 import { dryRunAskActions, dryRunInline } from "@agent/actions";
 import { actionError, actionJson, actionOptions, icon, origin } from "@/lib/server/actions";
 import { cgClient, rpc } from "@/lib/server/clients";
-import { dryRun } from "@/lib/server/dryrun";
+import { dryRun, noneCanHarvest } from "@/lib/server/dryrun";
 import { allow, clientIp } from "@/lib/server/ratelimit";
 
 export const OPTIONS = actionOptions;
@@ -10,7 +10,9 @@ export const maxDuration = 60;
 async function summary(req: Request, wallet: string) {
   const r = await dryRun(rpc(), cgClient(), wallet);
   const q = r.harvest?.quote;
-  const description = r.picked && r.outcome
+  const description = r.picked && r.outcome && !r.canHarvest
+    ? `SIMULATED, NOTHING SENT. ${noneCanHarvest(r.tried)} Data by CoinGecko.`
+    : r.picked && r.outcome
     ? `SIMULATED, NOTHING SENT. ${r.picked.symbol} is down ${r.picked.lossPct}% against average cost. ${r.outcome.sentence}${q ? ` Round trip cost ${q.costPct.toFixed(2)}%.` : ""} Data by CoinGecko.`
     : "SIMULATED, NOTHING SENT. No coin in this wallet is both below its average cost and eligible. Data by CoinGecko.";
   return { description, page: `${origin(req)}/app/dry-run?wallet=${r.wallet}` };

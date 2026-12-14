@@ -42,7 +42,11 @@ export function TryCard({ wallet }: { wallet: string }) {
           <p className="banner banner-sim">SIMULATED, NOTHING SENT</p>
           {res.picked && h?.quote ? (
             <>
-              <p className="mt-3">It picked <strong>{res.picked.symbol}</strong>, the biggest loss in this wallet that passes the checks.</p>
+              {res.canHarvest ? (
+                <p className="mt-3">It picked <strong>{res.picked.symbol}</strong>, the biggest loss in this wallet whose simulation passes every check.</p>
+              ) : (
+                <p className="mt-3"><strong>None of these coins can be harvested right now.</strong> {res.tried.map((t) => `${t.symbol}: ${t.sentence}`).join(" ")}</p>
+              )}
               <dl className="num mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-3xl font-black tracking-tight">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
                 <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-3xl font-black tracking-tight">{before === null ? "n/a" : exact(before)}</dd></div>

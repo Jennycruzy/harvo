@@ -122,5 +122,5 @@ test("landing leads with a one-click simulation that shows the result in place",
   await page.getByRole("button", { name: "Simulate a harvest" }).click();
   await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/\d of \d checks passed/)).toBeVisible();
-  await expect(page.getByText(/the biggest loss in this wallet that passes the checks/)).toBeVisible();
+  await expect(page.getByText(/whose simulation passes every check|None of these coins can be harvested right now/).first()).toBeVisible();
 });

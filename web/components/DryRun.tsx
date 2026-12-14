@@ -63,8 +63,20 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
             <p className="card">No coin in this wallet is both below its average cost and eligible for the agent. {res.portfolio.rows.length ? "The coins that were checked are listed below with the reason." : "Either nothing is below cost or CoinGecko has no cost for it."}</p>
           ) : (
             <>
-              <h2 className="text-2xl font-bold">It picked {res.picked.symbol}</h2>
-              <p className="text-muted">{res.picked.symbol} is the biggest loss in this wallet that passes the checks.</p>
+              {res.canHarvest ? (
+                <>
+                  <h2 className="text-2xl font-bold">It picked {res.picked.symbol}</h2>
+                  <p className="text-muted">{res.picked.symbol} is the biggest loss in this wallet whose simulation passes every check.{res.tried.length > 1 ? ` It tried ${res.tried.length} coins, biggest loss first.` : ""}</p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-2xl font-bold">None of these coins can be harvested right now</h2>
+                  <ul className="space-y-1">
+                    {res.tried.map((t) => <li key={t.mint}><strong>{t.symbol}</strong>: {t.sentence}</li>)}
+                  </ul>
+                  <p className="text-muted">The biggest loss, {res.picked.symbol}, is shown below with the check that stopped it.</p>
+                </>
+              )}
               {res.outcome ? (
                 <p className="flex flex-wrap items-center gap-2"><Chip code={res.outcome.code} /> <span>{res.outcome.sentence}</span></p>
               ) : null}
