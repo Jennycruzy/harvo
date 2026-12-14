@@ -50,6 +50,17 @@ test("replay is labelled as recorded", async ({ page }) => {
   await noSideScroll(page);
 });
 
+test("replay opens on the latest real harvest and keeps the setup-day test reachable", async ({ page }) => {
+  await page.goto("/app/replay");
+  await expect(page.getByText(/^RECORDED \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await expect(page.getByText(/the latest harvest that landed on chain/)).toBeVisible();
+  await expect(page.getByText(/setup-day test: it was started by hand/)).toHaveCount(0);
+  await page.getByRole("link", { name: "Replay the setup-day test" }).click();
+  await expect(page).toHaveURL(/run=setup/);
+  await expect(page.getByText(/Run 1 is the setup-day test/)).toBeVisible();
+  await noSideScroll(page);
+});
+
 test("dry run on a public wallet is labelled simulated and shows the checks", async ({ page }) => {
   const bad = watchConsole(page);
   await page.goto("/app/dry-run");

@@ -81,3 +81,11 @@ export function checkHarvests(runs: RunFile[], seen: Record<string, ChainSeen>):
       }
   return out;
 }
+
+/**
+ * The run the replay opens on: the newest run with a confirmed harvest that booked a loss. The
+ * setup-day test harvest books none, so it is never picked while a real one exists.
+ */
+export function latestLandedHarvest<T extends { harvested: number; lossUsd: number }>(runs: T[]): T | null {
+  return [...runs].reverse().find((r) => r.harvested > 0 && r.lossUsd > 0) ?? null;
+}

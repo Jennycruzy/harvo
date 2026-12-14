@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkHarvests, DID_NOT_LAND, harvestState, harvestStates, landingSentence, sigsToCheck } from "../agent/landed.js";
+import { checkHarvests, DID_NOT_LAND, harvestState, latestLandedHarvest, harvestStates, landingSentence, sigsToCheck } from "../agent/landed.js";
 import { exportRows } from "../agent/export.js";
 import { summarize, type RunFile } from "../agent/record.js";
 
@@ -73,5 +73,15 @@ describe("checkHarvests", () => {
   });
   it("an unanswered question is a problem, not a pass", () => {
     expect(checkHarvests(runs, {}).every((h) => !h.ok)).toBe(true);
+  });
+});
+
+describe("latestLandedHarvest", () => {
+  const e = (n: number, harvested: number, lossUsd: number) => ({ n, harvested, lossUsd });
+  it("skips the test harvest and the run that did not land", () => {
+    expect(latestLandedHarvest([e(1, 1, 0), e(58, 0, 0), e(59, 1, 5.5), e(60, 0, 0)])?.n).toBe(59);
+  });
+  it("is null when only the test harvest exists", () => {
+    expect(latestLandedHarvest([e(1, 1, 0), e(2, 0, 0)])).toBeNull();
   });
 });
