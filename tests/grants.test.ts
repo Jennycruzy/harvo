@@ -71,7 +71,7 @@ describe("scanGrants", () => {
     const parsedTx = (memo: string, approvals: ApprovalInfo[], signer = owner) => ({
       meta: { err: null },
       transaction: { message: { accountKeys: [{ pubkey: new PublicKey(signer) }], instructions: [
-        ...approvals.map((a) => ({ programId: new PublicKey(TOKEN_PROGRAM), parsed: { type: "approveChecked", info: { source: a.source, mint: a.mint, delegate: a.delegate, authority: a.authority, tokenAmount: { amount: a.amount, decimals: a.decimals } } } })),
+        ...approvals.map((a) => ({ programId: new PublicKey(TOKEN_PROGRAM), parsed: { type: "approveChecked", info: { source: a.source, mint: a.mint, delegate: a.delegate, owner: a.authority, tokenAmount: { amount: a.amount, decimals: a.decimals } } } })),
         { programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"), parsed: memo },
       ] } },
     });

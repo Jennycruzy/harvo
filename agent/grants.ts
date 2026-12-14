@@ -85,8 +85,9 @@ export function readGrantTx(tx: ParsedTransactionWithMeta): { owner: string; mem
   for (const ix of tx.transaction.message.instructions) {
     if (ix.programId.equals(MEMO_PROGRAM) && "parsed" in ix && typeof ix.parsed === "string") memo = ix.parsed;
     else if ("parsed" in ix && (ix.parsed as { type?: string }).type === "approveChecked") {
-      const p = (ix.parsed as { info: { source: string; mint: string; delegate: string; authority?: string; multisigAuthority?: string; tokenAmount: { amount: string; decimals: number } } }).info;
-      approvals.push({ source: p.source, mint: p.mint, delegate: p.delegate, authority: p.authority ?? p.multisigAuthority ?? "", amount: p.tokenAmount.amount, decimals: p.tokenAmount.decimals });
+      // The chain names the signer "owner" in a parsed approveChecked; "authority" is kept for older parsers.
+      const p = (ix.parsed as { info: { source: string; mint: string; delegate: string; owner?: string; authority?: string; multisigOwner?: string; multisigAuthority?: string; tokenAmount: { amount: string; decimals: number } } }).info;
+      approvals.push({ source: p.source, mint: p.mint, delegate: p.delegate, authority: p.owner ?? p.authority ?? p.multisigOwner ?? p.multisigAuthority ?? "", amount: p.tokenAmount.amount, decimals: p.tokenAmount.decimals });
     }
   }
   return memo ? { owner, memo, approvals } : null;
