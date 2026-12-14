@@ -100,3 +100,6 @@ export function budgetedReasons(o: ReasonOptions | undefined, budgetMs: number, 
     }
   };
 }
+
+/** True when the record holds a reason with words in it. An empty one shows no label and no toggle. */
+export const hasReason = (r?: Reason | null): r is Reason => Boolean(r && typeof r.text === "string" && r.text.trim());

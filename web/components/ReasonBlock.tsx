@@ -1,9 +1,9 @@
-import { reasonLabel, type Reason } from "@agent/reason";
+import { hasReason, reasonLabel, type Reason } from "@agent/reason";
 import type { CoinRecord } from "@agent/record";
 
-/** The plain-English reason for an outcome, with how it was written. Shown only when the record has one. */
+/** The plain-English reason for an outcome, with how it was written. Shown only when the record has one with words in it. */
 export function ReasonBlock({ reason, symbol, folded = false }: { reason?: Reason | null; symbol?: string; folded?: boolean }) {
-  if (!reason) return null;
+  if (!hasReason(reason)) return null;
   const label = reasonLabel(reason);
   if (folded)
     return (
@@ -29,7 +29,7 @@ export const mainCoin = (coins: CoinRecord[], harvested: CoinRecord[]): CoinReco
 export function ReasonSet({ coins, harvested, showOthers = true, states = {} }: { coins: CoinRecord[]; harvested: CoinRecord[]; showOthers?: boolean; states?: Record<string, string> }) {
   const folded = (c: CoinRecord) => Boolean(c.tx && states[c.tx.signature] === "did_not_land");
   const main = mainCoin(coins, harvested);
-  const others = coins.filter((c) => c !== main && c.reason);
+  const others = coins.filter((c) => c !== main && hasReason(c.reason));
   if (!main) return null;
   return (
     <>

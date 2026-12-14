@@ -93,3 +93,14 @@ describe("reasonLabel", () => {
     expect(reasonLabel({ text: "x", source: "model", model: "google/gemma-4-31b-it:free" }).text).toContain("(Gemma 4 31B, free model)");
   });
 });
+
+describe("hasReason", () => {
+  it("is false for a missing, empty or blank reason, so no label or toggle is shown", async () => {
+    const { hasReason } = await import("../agent/reason.js");
+    expect(hasReason(undefined)).toBe(false);
+    expect(hasReason(null)).toBe(false);
+    expect(hasReason({ text: "", source: "template" })).toBe(false);
+    expect(hasReason({ text: "   ", source: "template" })).toBe(false);
+    expect(hasReason({ text: "It was sold.", source: "template" })).toBe(true);
+  });
+});

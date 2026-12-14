@@ -3,6 +3,7 @@ import type { RunFile, CoinRecord } from "@agent/record";
 import { landingSentence, type HarvestState } from "@agent/landed";
 import type { Receipt } from "@agent/receipts";
 import { Chip } from "./Chip";
+import { hasReason } from "@agent/reason";
 import { ReasonBlock } from "./ReasonBlock";
 import { runKind, TIMER_NOTE } from "@agent/runkind";
 import { TopUpHint } from "./TopUp";
@@ -48,7 +49,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
       {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} noLine /> : null}
       {c.tx ? (
         <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
-      ) : c.reason ? (
+      ) : hasReason(c.reason) ? (
         <details className="text-sm">
           <summary className="cursor-pointer font-semibold">Why, in words</summary>
           <ReasonBlock reason={c.reason} />
