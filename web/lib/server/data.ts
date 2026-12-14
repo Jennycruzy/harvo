@@ -1,6 +1,8 @@
 import "server-only";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { settingsHash } from "@agent/hash";
+import type { OwnerFile } from "@agent/owners";
 import type { RunFile, RunIndex } from "@agent/record";
 import { env } from "./env";
 
@@ -42,4 +44,18 @@ export async function loadAllRuns(limit = 200): Promise<RunFile[]> {
     if (t) out.push(JSON.parse(t) as RunFile);
   }
   return out;
+}
+
+/** The grant of the owner in the latest run, read from owners/ in the record. Null when there is none or it does not match its hash. */
+export async function loadLiveGrant(): Promise<OwnerFile | null> {
+  const idx = (await loadIndex()).runs;
+  const last = idx[idx.length - 1];
+  if (!last) return null;
+  const run = await loadRun(last.n);
+  const owner = run?.owners[0]?.owner;
+  if (!owner) return null;
+  const t = await readText(`owners/${owner}.json`);
+  if (!t) return null;
+  const f = JSON.parse(t) as OwnerFile;
+  return settingsHash(f.settings) === f.hash ? f : null;
 }

@@ -1,12 +1,17 @@
 import { Page } from "@/components/Shell";
 import { SetupView } from "@/components/Setup";
 import { BlinkLinks } from "@/components/BlinkLinks";
+import { LiveGrant } from "@/components/LiveGrant";
+import { loadLiveGrant } from "@/lib/server/data";
 import { Permissions } from "@/components/Permissions";
 
-export default function SetupPage() {
+export const revalidate = 60;
+
+export default async function SetupPage() {
+  const grant = await loadLiveGrant().catch(() => null);
   return (
     <Page title="Set up the agent" lead="Pick the coins, set your rules, and sign one capped permission in your own wallet.">
-      <SetupView />
+      <SetupView live={<LiveGrant file={grant} />} />
       <Permissions />
       <BlinkLinks />
     </Page>

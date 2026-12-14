@@ -2,7 +2,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Attribution } from "./Attribution";
 import { usePortfolio } from "./Portfolio";
 import { useSigner } from "./SignFlow";
@@ -13,7 +13,7 @@ import type { Built } from "@/lib/server/grant";
 interface Twin { mint: string; symbol: string; decimals: number; reserveUsd: number }
 type Country = "US" | "UK" | "CA" | "AU" | "OTHER";
 
-function Inner() {
+function Inner({ live }: { live?: ReactNode }) {
   const { publicKey } = useWallet();
   const params = useSearchParams();
   const address = publicKey?.toBase58() ?? params.get("wallet");
@@ -68,9 +68,10 @@ function Inner() {
     return (
       <div className="space-y-6">
         <div>
-          <p className="mb-4">Connect the wallet that holds the coins. You will sign one permission in your own wallet.</p>
+          <p className="mb-4">Connect wallet to make your own. Use the wallet that holds the coins. You will sign one permission in your own wallet.</p>
           <WalletButton />
         </div>
+        {live}
         <section className="card">
           <h2 className="text-xl font-bold">What you will sign</h2>
           <p className="mt-2">One transaction with a capped permission on each coin you choose. It lets the Harvo agent move at most that amount of that coin, and only through a sell and buy back that it simulates and checks first. The agent pays the fees. Nothing else in your wallet can be touched.</p>
@@ -173,6 +174,6 @@ function Inner() {
   );
 }
 
-export function SetupView() {
-  return <Suspense fallback={null}><Inner /></Suspense>;
+export function SetupView({ live }: { live?: ReactNode }) {
+  return <Suspense fallback={null}><Inner live={live} /></Suspense>;
 }
