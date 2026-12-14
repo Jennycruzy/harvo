@@ -303,10 +303,10 @@ export function pendingRebuy(root: string, owner: string, mint: string): Pending
   return null;
 }
 
-/** Runs from the 24 hours before `now`, oldest first. */
-export function recentRuns(root: string, now: Date, hours = 24): RunFile[] {
-  const from = now.getTime() - hours * 3_600_000;
-  return readIndex(root).runs.filter((e) => Date.parse(e.slot) > from).map((e) => readRun(root, e.file));
+/** Runs from the UTC day of `now`, oldest first. The daily note covers only these. */
+export function runsOfDay(root: string, now: Date): RunFile[] {
+  const day = now.toISOString().slice(0, 10);
+  return readIndex(root).runs.filter((e) => e.slot.slice(0, 10) === day).map((e) => readRun(root, e.file));
 }
 
 /** The note is due in the first slot at or after 09:00 UTC that has no note yet today. */

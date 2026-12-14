@@ -10,13 +10,13 @@ const skipped = { mint: "b", symbol: "BONK", code: "PRICE_GAP", sentence: "The s
 describe("facts and template", () => {
   const facts = buildFacts([run(1, [harvested, skipped]), run(2, [skipped]), run(3, [], ["MISSED"])]);
   it("counts only what the run files hold", () => {
-    expect(facts[0]!.text).toBe("I checked 2 times.");
+    expect(facts[0]!.text).toBe("I checked 2 times today.");
     expect(facts.map((f) => f.text).join(" ")).toContain("1 slot was missed.");
     expect(facts.map((f) => f.text).join(" ")).toContain("$212.40");
     expect(facts.map((f) => f.text).join(" ")).toContain("BONK was skipped 2 times.");
   });
   it("the template note is the facts", () => {
-    expect(templateNote(facts).text).toContain("I checked 2 times.");
+    expect(templateNote(facts).text).toContain("I checked 2 times today.");
   });
 });
 
@@ -100,5 +100,39 @@ describe("daily note when the model fails", () => {
     const boom = vi.fn(async () => { throw new Error("timed out"); });
     const n = await dailyNote([{ id: 1, text: "Run 3 found nothing to sell." }], { apiKey: "k", models: ["a/b:free"], doFetch: boom as unknown as typeof fetch, timeoutMs: 10 });
     expect(n.source).toBe("template");
+  });
+});
+
+describe("the daily note wording and scope", () => {
+  const gap = { ...skipped, code: "PRICE_GAP" };
+  const small = { ...skipped, code: "BELOW_MIN_LOSS", sentence: "The loss is smaller than the minimum you set, so nothing was done." };
+  it("uses the singular for one", () => {
+    const text = buildFacts([run(1, [harvested, gap])]).map((f) => f.text);
+    expect(text).toContain("I checked 1 time today.");
+    expect(text).toContain("I harvested 1 time and booked $212.40 of losses.");
+    expect(text).toContain("BONK was skipped 1 time. " + gap.sentence);
+    expect(text.join(" ")).not.toMatch(/\b1 times\b/);
+  });
+  it("writes one line per coin, however many reasons it was skipped for", () => {
+    const facts = buildFacts([run(1, [gap]), run(2, [gap]), run(3, [small])]).map((f) => f.text).filter((t) => t.startsWith("BONK"));
+    expect(facts).toEqual(["BONK was skipped 3 times. " + gap.sentence]);
+  });
+  it("covers only the runs of the UTC day it is given", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { recordRun, runsOfDay } = await import("../agent/record.js");
+    const root = mkdtempSync(join(tmpdir(), "harvo-note-"));
+    try {
+      const body = (slot: string, coins: unknown[]) => ({ slot, version: "t", mode: "live" as const, durationMs: 1, owners: [{ owner: "o", settingsHash: "h", coins: coins as never }] });
+      await recordRun(root, body("2026-12-13T16:53:57Z", [{ ...harvested, numbers: { note: "test harvest, no loss booked", lossUsd: 0 } }]));
+      await recordRun(root, body("2026-12-14T09:00:00Z", [gap]));
+      const today = runsOfDay(root, new Date("2026-12-14T10:00:00Z"));
+      expect(today.map((r) => r.n)).toEqual([2]);
+      const text = buildFacts(today).map((f) => f.text).join(" ");
+      expect(text).not.toMatch(/test harvest/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

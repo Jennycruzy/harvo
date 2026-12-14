@@ -12,7 +12,7 @@ import { chainTrades } from "./chaincost.js";
 import { resetLookup, resetText, type ResetLookup } from "./costreset.js";
 import { sigsToCheck } from "./landed.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, readAllRuns, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { harvestedOn, harvestEvents, readAllRuns, noteDue, pendingRebuy, runsOfDay, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
@@ -328,7 +328,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   let note: Note | undefined;
   if (o.writeNote && noteDue(o.root, now)) {
     try {
-      note = await o.writeNote(buildFacts(recentRuns(o.root, now)));
+      note = await o.writeNote(buildFacts(runsOfDay(o.root, now)));
     } catch {
       alerts.push("daily note could not be written");
     }

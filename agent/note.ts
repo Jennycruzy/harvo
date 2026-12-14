@@ -13,6 +13,7 @@ export interface Note {
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;
+const times = (n: number): string => `${n} ${n === 1 ? "time" : "times"}`;
 
 /** Numbered facts for the last stretch of runs. Every figure comes from the run files. */
 export function buildFacts(runs: RunFile[]): Fact[] {
@@ -22,17 +23,27 @@ export function buildFacts(runs: RunFile[]): Fact[] {
   const tests = coins.filter(isTestHarvest);
   const harvested = coins.filter((c) => c.code === "HARVESTED" && !isTestHarvest(c));
   const loss = harvested.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
-  const facts: string[] = [`I checked ${live.length} times.`];
+  const facts: string[] = [`I checked ${times(live.length)} today.`];
   if (missed) facts.push(`${missed} ${missed === 1 ? "slot was" : "slots were"} missed.`);
-  facts.push(harvested.length ? `I harvested ${harvested.length} times and booked ${money(loss)} of losses.` : "I harvested 0 times.");
+  facts.push(harvested.length ? `I harvested ${times(harvested.length)} and booked ${money(loss)} of losses.` : "I harvested 0 times.");
   if (tests.length) facts.push(`I ran ${tests.length} test ${tests.length === 1 ? "harvest" : "harvests"} to prove the flow; no loss booked.`);
   for (const c of harvested) {
     const cost = c.quote ? ` at a round trip cost of ${c.quote.costPct.toFixed(2)}%` : "";
     facts.push(`I sold and bought back ${c.symbol}${cost}.`);
   }
-  const skips = new Map<string, number>();
-  for (const c of coins) if (c.code !== "HARVESTED") skips.set(`${c.symbol} ${c.sentence}`, (skips.get(`${c.symbol} ${c.sentence}`) ?? 0) + 1);
-  for (const [k, n] of [...skips].slice(0, 4)) facts.push(`${k.split(" ")[0]} was skipped ${n} times. ${k.split(" ").slice(1).join(" ")}`);
+  // One line per coin: how often it was skipped and the reason that came up most.
+  const byCoin = new Map<string, Map<string, number>>();
+  for (const c of coins) {
+    if (c.code === "HARVESTED") continue;
+    const why = byCoin.get(c.symbol) ?? new Map<string, number>();
+    why.set(c.sentence, (why.get(c.sentence) ?? 0) + 1);
+    byCoin.set(c.symbol, why);
+  }
+  for (const [symbol, why] of [...byCoin].slice(0, 4)) {
+    const total = [...why.values()].reduce((x, y) => x + y, 0);
+    const top = [...why].sort((x, y) => y[1] - x[1])[0]![0];
+    facts.push(`${symbol} was skipped ${times(total)}. ${top}`);
+  }
   return facts.map((text, i) => ({ id: i + 1, text }));
 }
 
