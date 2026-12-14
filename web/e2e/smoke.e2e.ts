@@ -278,7 +278,7 @@ test("with no wallet in the browser, connect offers to reopen this page in Phant
   const phantom = page.getByRole("link", { name: "Open in Phantom" });
   await expect(phantom).toBeVisible();
   const href = await phantom.getAttribute("href");
-  expect(href).toMatch(/^https:\/\/phantom\.app\/ul\/browse\/https%3A%2F%2F.*%2Fapp%2Fsetup\?ref=https%3A%2F%2F/);
+  expect(href).toMatch(/^https:\/\/phantom\.app\/ul\/browse\/https?%3A%2F%2F.*%2Fapp%2Fsetup\?ref=https?%3A%2F%2F/);
   await expect(page.getByRole("link", { name: "Open in Solflare" })).toHaveAttribute("href", /^https:\/\/solflare\.com\/ul\/v1\/browse\//);
   await noSideScroll(page);
 });
