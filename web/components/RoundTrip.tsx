@@ -6,23 +6,25 @@ const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 
 const usd = (n: number) => "$" + n.toFixed(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The landing picture: one real wallet's fallen coins, harvested one by one as a labelled simulation. */
+const ratio = (c: (typeof HERO_COINS)[number]) => Math.max(0.015, c.nowUsd / c.paidUsd);
+
+/**
+ * The landing picture: one real wallet's fallen coins, harvested one by one as a labelled simulation.
+ * It paints its finished state first (no $0.00), and the movement only walks through the coins when motion is allowed.
+ */
 export function RoundTrip() {
+  const first = HERO_COINS[0]!;
+  const finalTotal = HERO_COINS.reduce((s, c) => s + c.lossUsd, 0);
   const [i, setI] = useState(0);
   const [look, setLook] = useState<"in" | "out">("in");
-  const [nowScale, setNowScale] = useState(1);
-  const [loss, setLoss] = useState(0);
-  const [total, setTotal] = useState(0);
+  const [nowScale, setNowScale] = useState(ratio(first));
+  const [loss, setLoss] = useState(first.lossUsd);
+  const [total, setTotal] = useState(finalTotal);
   const tok = useRef<HTMLSpanElement>(null);
-  const finalTotal = HERO_COINS.reduce((s, c) => s + c.lossUsd, 0);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let alive = true;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      setI(0); setNowScale(Math.max(0.015, HERO_COINS[0]!.nowUsd / HERO_COINS[0]!.paidUsd)); setLoss(HERO_COINS[0]!.lossUsd); setTotal(finalTotal);
-      return;
-    }
     const count = (from: number, to: number, ms: number, set: (n: number) => void) =>
       new Promise<void>((done) => {
         const t0 = performance.now();
@@ -35,25 +37,26 @@ export function RoundTrip() {
         requestAnimationFrame(f);
       });
     (async () => {
+      await wait(3500);
       while (alive) {
         let run = 0;
-        setTotal(0);
         for (let k = 0; k < HERO_COINS.length && alive; k++) {
           const c = HERO_COINS[k]!;
+          const from = run || c.lossUsd;
+          run += c.lossUsd;
           setLook("out"); await wait(250); if (!alive) return;
-          setI(k); setNowScale(1); setLoss(0); setLook("in");
-          await wait(450); setNowScale(Math.max(0.015, c.nowUsd / c.paidUsd)); await wait(1100);
+          setI(k); setNowScale(1); setLoss(c.lossUsd); setTotal(from); setLook("in");
+          await wait(450); setNowScale(ratio(c)); await wait(1100);
           tok.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(44px)", offset: 0.45 }, { transform: "translateX(44px)", offset: 0.55 }, { transform: "translateX(0)" }], { duration: 1200, easing: "cubic-bezier(0.77,0,0.175,1)" });
           await wait(1200);
-          const from = run; run += c.lossUsd;
-          await Promise.all([count(0, c.lossUsd, 900, setLoss), count(from, run, 900, setTotal)]);
+          await count(from, run, 900, setTotal);
           await wait(1800);
         }
         await wait(2500);
       }
     })();
     return () => { alive = false; };
-  }, [finalTotal]);
+  }, []);
 
   const c = HERO_COINS[i]!;
   const swap = `transition-[opacity,transform,filter] duration-300 ease-[var(--ease-out)] ${look === "out" ? "opacity-0 translate-y-2 blur-[3px]" : ""}`;

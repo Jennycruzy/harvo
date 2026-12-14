@@ -74,6 +74,35 @@ test("the runs page folds quiet checks and stays short on a phone", async ({ pag
   await noSideScroll(page);
 });
 
+test("the landing counter paints its final value and never shows $0.00", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __seen: string[] }).__seen = [];
+    const look = () => {
+      const hero = document.querySelector("[role=img][aria-label^='Simulation']");
+      if (hero) (window as unknown as { __seen: string[] }).__seen.push(hero.textContent ?? "");
+    };
+    new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
+    setInterval(look, 50);
+  });
+  await page.goto("/");
+  const total = page.locator("[role=img][aria-label^='Simulation'] strong").last();
+  await expect(total).toHaveText(/^\$[1-9][\d,]*\.\d\d$/);
+  await page.waitForTimeout(9000);
+  const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  expect(seen.length).toBeGreaterThan(10);
+  expect(seen.filter((t) => t.includes("$0.00"))).toEqual([]);
+});
+
+test("the landing counter holds still when motion is reduced", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const total = page.locator("[role=img][aria-label^='Simulation'] strong").last();
+  const before = await total.textContent();
+  await page.waitForTimeout(6000);
+  expect(await total.textContent()).toBe(before);
+  expect(before).not.toBe("$0.00");
+});
+
 test("a run card explains the harvested coin once and folds the other coins behind a toggle", async ({ page }) => {
   await page.goto("/app/runs");
   const card = page.locator("article", { hasText: /Sold [\d,.]+ \w+ at a/ }).first();
