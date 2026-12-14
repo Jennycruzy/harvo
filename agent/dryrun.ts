@@ -11,6 +11,7 @@ import { findSimilar, type Similar } from "./similar.js";
 import { topPool } from "./cg.js";
 import { writeReason, type Reason, type ReasonOptions } from "./reason.js";
 import { portfolio, type Portfolio, type PortfolioRow } from "./portfolio.js";
+import type { ResetLookup } from "./costreset.js";
 
 export interface DryRunSteps {
   /** Best similar coin (same CoinGecko category, passing the token check, deepest pool). Null when none was found or it could not be read. */
@@ -83,8 +84,8 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
  * Read any wallet, walk its eligible coins from the biggest loss down and simulate the real transaction
  * for each, stopping at the first that passes every check. Nothing is sent.
  */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions): Promise<DryRunResult> {
-  const w = await walk(c, cg, wallet, onlyMint);
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions, resets?: ResetLookup): Promise<DryRunResult> {
+  const w = await walk(c, cg, wallet, onlyMint, resets);
   const steps = await stepsFor(cg, w.picked);
   const r = { ...w, steps, refs: cg.refs };
   return { ...r, reason: await reasonFor(r, explain) };
@@ -123,8 +124,8 @@ async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOption
   return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
 }
 
-async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string): Promise<Omit<DryRunResult, "reason" | "steps">> {
-  const pf = await portfolio(c, cg, wallet);
+async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, resets?: ResetLookup): Promise<Omit<DryRunResult, "reason" | "steps">> {
+  const pf = await portfolio(c, cg, wallet, 8, resets);
   const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
   const queue = pf.rows.filter((r) => r.eligible && (!onlyMint || r.mint === onlyMint)).slice(0, MAX_DRY_RUN_COINS);
   const tried: DryRunTry[] = [];

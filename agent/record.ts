@@ -248,12 +248,12 @@ export const spentUnderGrant = (root: string, owner: string, mint: string, setti
     .reduce((sum, h) => sum + BigInt(String(h.coin.numbers.amountRaw ?? "0")), 0n);
 
 /** Harvests the agent made for this coin, as events for the average-cost walk. */
-export function harvestEvents(root: string, owner: string, mint: string, decimals: number): HarvestEvent[] {
+export function harvestEvents(root: string, owner: string, mint: string, decimals: number, landedPending: ReadonlySet<string> = new Set()): HarvestEvent[] {
   const scale = 10 ** decimals;
   const out: HarvestEvent[] = [];
   for (const h of coinHistory(root, owner, mint)) {
     const c = h.coin;
-    if (c.code !== "HARVESTED" && c.code !== "PENDING") continue;
+    if (c.code !== "HARVESTED" && !(c.code === "PENDING" && c.tx && landedPending.has(c.tx.signature))) continue;
     const soldRaw = BigInt(String(c.numbers.amountRaw ?? "0"));
     if (soldRaw === 0n) continue;
     let rebuyRaw: bigint | null = null;
@@ -264,6 +264,9 @@ export function harvestEvents(root: string, owner: string, mint: string, decimal
   }
   return out;
 }
+
+/** Every run file, oldest first. */
+export const readAllRuns = (root: string): RunFile[] => readIndex(root).runs.filter((e) => existsSync(join(root, e.file))).map((e) => readRun(root, e.file));
 
 export interface PendingRebuy {
   dueAt: string;

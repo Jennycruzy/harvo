@@ -7,6 +7,7 @@ import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 import { PlainCheckText } from "./PlainCheckText";
 import { DryRunSteps } from "./DryRunSteps";
+import { CostResetNotes } from "./CostResetNotes";
 import { pct2, units, usd } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
@@ -113,6 +114,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
           )}
           <div>
             <h3 className="text-xl font-bold">Coins below cost in this wallet</h3>
+            <CostResetNotes notes={res.portfolio.costResets} />
             <div className="mt-3 grid gap-4 sm:grid-cols-2">{res.portfolio.rows.map((r) => <CoinCard key={r.mint} r={r} />)}</div>
           </div>
           <Attribution />

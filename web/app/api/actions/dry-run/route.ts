@@ -3,12 +3,13 @@ import { actionError, actionJson, actionOptions, icon, origin } from "@/lib/serv
 import { cgClient, rpc } from "@/lib/server/clients";
 import { dryRun, noneCanHarvest } from "@/lib/server/dryrun";
 import { allow, clientIp } from "@/lib/server/ratelimit";
+import { resetsFor } from "@/lib/server/resets";
 
 export const OPTIONS = actionOptions;
 export const maxDuration = 60;
 
 async function summary(req: Request, wallet: string) {
-  const r = await dryRun(rpc(), cgClient(), wallet);
+  const r = await dryRun(rpc(), cgClient(), wallet, undefined, undefined, await resetsFor(wallet.trim()));
   const q = r.harvest?.quote;
   const description = r.picked && r.outcome && !r.canHarvest
     ? `SIMULATED, NOTHING SENT. ${noneCanHarvest(r.tried)} Data by CoinGecko.`

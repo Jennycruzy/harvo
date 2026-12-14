@@ -59,3 +59,14 @@ export async function loadLiveGrant(): Promise<OwnerFile | null> {
   const f = JSON.parse(t) as OwnerFile;
   return settingsHash(f.settings) === f.hash ? f : null;
 }
+
+/** Only the runs that sent a harvest, found from the index so the rest are never fetched. */
+export async function loadHarvestRuns(): Promise<RunFile[]> {
+  const out: RunFile[] = [];
+  for (const e of (await loadIndex()).runs) {
+    if (!e.codes.HARVESTED && !e.codes.PENDING) continue;
+    const t = await readText(e.file);
+    if (t) out.push(JSON.parse(t) as RunFile);
+  }
+  return out;
+}

@@ -9,8 +9,10 @@ import { readTokenAccount } from "./onchain.js";
 import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { chainTrades } from "./chaincost.js";
+import { resetLookup, resetText, type ResetLookup } from "./costreset.js";
+import { sigsToCheck } from "./landed.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
-import { harvestedOn, harvestEvents, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
+import { harvestedOn, harvestEvents, readAllRuns, noteDue, pendingRebuy, recentRuns, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
@@ -114,6 +116,23 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     if (lamports !== null && lamports < 10_000_000) alerts.push(`agent balance low: ${lamports} lamports`);
   }
 
+  // Harvests that landed on chain change the cost of the coins that are left. One that was only sent counts when the chain shows it.
+  const priorRuns = readAllRuns(o.root);
+  const landedPending = new Set<string>();
+  const pendingSigs = sigsToCheck(priorRuns);
+  if (pendingSigs.length) {
+    try {
+      const st = await o.connection.getSignatureStatuses(pendingSigs, { searchTransactionHistory: true });
+      pendingSigs.forEach((sig, i) => {
+        const v = st.value[i];
+        if (v && !v.err) landedPending.add(sig);
+      });
+    } catch {
+      /* unanswered: those harvests do not count this time */
+    }
+  }
+  const resetsFor = (owner: string): ResetLookup => resetLookup(priorRuns, owner, landedPending);
+
   let solUsd = 0;
   let solRef = null as CoinRecord["cg"][number] | null;
   try {
@@ -200,7 +219,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       // PnL has nothing for this coin (often a fresh wallet): rebuild the average cost from the wallet's trades and our own harvest records.
       try {
         const trades = await tradesFor(owner, costRefs);
-        const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals), Number(onchain.balance) / 10 ** coin.decimals);
+        const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals, landedPending), Number(onchain.balance) / 10 ** coin.decimals);
         if (result) {
           avg = result.avgCostUsd;
           costSource = "CoinGecko wallet trades + Harvo records";
@@ -212,7 +231,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
         // Third source: the wallet's own swaps of this coin read from the chain, priced by CoinGecko.
         try {
           const trades = await chainTrades(o.connection, o.cg, owner, coin.ata, coin.mint, costRefs);
-          const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals), Number(onchain.balance) / 10 ** coin.decimals);
+          const result = averageCost(coin.mint, trades, harvestEvents(o.root, owner, coin.mint, coin.decimals, landedPending), Number(onchain.balance) / 10 ** coin.decimals);
           if (result) {
             avg = result.avgCostUsd;
             costSource = "Solana transactions, priced by CoinGecko";
@@ -221,6 +240,12 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
           /* still unknown: COST_UNKNOWN below */
         }
       }
+    }
+    // CoinGecko's average does not know the agent's own sale and buy back. After one landed, the cost is the reset one.
+    const reset = resetsFor(owner)(coin.mint, coin.decimals, avg);
+    if (reset) {
+      if (costSource === "CoinGecko wallet PnL" || avg === null) avg = reset.avgCostUsd;
+      costSource = resetText(reset);
     }
     cgRefs.push(...costRefs);
     const priceRaw = a.prices[coin.mint];

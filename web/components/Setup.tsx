@@ -7,6 +7,7 @@ import { Attribution } from "./Attribution";
 import { usePortfolio } from "./Portfolio";
 import { useSigner } from "./SignFlow";
 import { WalletButton } from "./WalletButton";
+import { CostResetNotes } from "./CostResetNotes";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
 import { short, units, usd } from "@/lib/format";
 import type { Built } from "@/lib/server/grant";
@@ -97,6 +98,7 @@ function Inner({ live }: { live?: ReactNode }) {
           <section>
             <h2 className="text-2xl font-bold">1. Choose coins to watch</h2>
             {eligible.length === 0 ? <p className="mt-3 card">No coin in this wallet is below cost and eligible right now.</p> : null}
+            <CostResetNotes notes={data.costResets} />
             <ul className="mt-3 space-y-3">
               {eligible.map((r) => (
                 <li key={r.mint} className="card-line">

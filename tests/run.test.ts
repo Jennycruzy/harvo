@@ -100,6 +100,34 @@ describe("runSlot", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("after a harvest landed, the next run uses the reset cost and says where it came from", async () => {
+    const agent = Keypair.generate();
+    const partial = { checks: [] };
+    const prepare = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial }));
+    const send = vi.fn(async () => ({ signature: "SIG", status: "CONFIRMED" as const }));
+    const common = { agent, agentAddress: agent.publicKey.toBase58(), prepare, send, memo: vi.fn(async () => "M"), connection: { getBalance: async () => 50_000_000 } as never, readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }) };
+    await runSlot(opts({ ...common, now: new Date("2026-12-14T10:00:00Z") }));
+    const next = await runSlot(opts({ ...common, now: new Date("2026-12-15T10:00:00Z") }));
+    const c = next.owners[0]!.coins[0]!;
+    // the wallet held 800 and 500 were sold: 300 kept at the old $1.00 and 500 rebought at $0.50, over 800 coins
+    expect(Number(c.numbers.avgCostUsd)).toBeCloseTo((300 + 250) / 800, 6);
+    expect(c.numbers.costSource).toBe("Cost reset by the Harvo harvest in run 1 on 14 Dec 2026");
+  });
+
+  it("a harvest that was only sent and is not on chain does not reset the cost", async () => {
+    const agent = Keypair.generate();
+    const partial = { checks: [] };
+    const prepare = vi.fn(async () => ({ ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial }));
+    const send = vi.fn(async () => ({ signature: "SENTONLY", status: "PENDING" as const }));
+    const connection = { getBalance: async () => 50_000_000, getSignatureStatuses: async () => ({ value: [null] }) } as never;
+    const common = { agent, agentAddress: agent.publicKey.toBase58(), prepare, send, memo: vi.fn(async () => "M"), connection, readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }) };
+    await runSlot(opts({ ...common, now: new Date("2026-12-14T10:00:00Z") }));
+    const next = await runSlot(opts({ ...common, now: new Date("2026-12-15T10:00:00Z") }));
+    const c = next.owners[0]!.coins[0]!;
+    expect(Number(c.numbers.avgCostUsd)).toBe(1);
+    expect(c.numbers.costSource).toBe("CoinGecko wallet PnL");
+  });
+
   it("still publishes the run when the memo cannot be sent", async () => {
     const agent = Keypair.generate();
     const memo = vi.fn(async () => { throw new Error("rpc"); });

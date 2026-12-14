@@ -7,16 +7,19 @@ const num = (v: unknown): number | null => (v === undefined || v === null || v =
 const fmt = (n: number | null, dp = 6): string => (n === null ? "" : String(Number(n.toFixed(dp))));
 
 /**
- * One row per harvest. Units come from the run's own numbers, or from the raw amount and the token's
+ * One row per landed harvest, listed once however many runs mention it. Units come from the run's own numbers, or from the raw amount and the token's
  * decimals; proceeds are units at the CoinGecko price used in the run. A test harvest books no loss and says so.
  */
-export function exportRows(runs: RunFile[], owner: string, decimals: Record<string, number>): string[][] {
+export function exportRows(runs: RunFile[], owner: string, decimals: Record<string, number>, landedPending: ReadonlySet<string> = new Set()): string[][] {
   const rows: string[][] = [];
+  const listed = new Set<string>();
   for (const run of runs)
     for (const o of run.owners)
       if (!owner || o.owner === owner)
         for (const c of o.coins) {
-          if (c.code !== "HARVESTED" || !c.tx) continue;
+          if (!c.tx || listed.has(c.tx.signature)) continue;
+          if (c.code !== "HARVESTED" && !(c.code === "PENDING" && landedPending.has(c.tx.signature))) continue;
+          listed.add(c.tx.signature);
           const test = isTestHarvest(c);
           const dec = decimals[c.mint];
           const units = num(c.numbers.units) ?? (c.numbers.amountRaw !== undefined && dec !== undefined ? Number(c.numbers.amountRaw) / 10 ** dec : null);

@@ -6,6 +6,7 @@ import { NONE_BELOW_COST, NO_PERMISSION, agentDelegations, pickGrantCoins } from
 import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "@agent/constants";
 import { portfolio } from "./portfolio";
 import { cgClient, rpc } from "./clients";
+import { resetsFor } from "./resets";
 
 /** Grant request from Blink URL parameters: coins=MINT,MINT & multiple=1..3 and optional rules. */
 export async function grantFromQuery(q: URLSearchParams, owner: string): Promise<GrantRequest> {
@@ -15,7 +16,7 @@ export async function grantFromQuery(q: URLSearchParams, owner: string): Promise
   const multiple = Number(q.get("multiple") ?? "1");
   if (!mints.length) {
     // No coins named: take the account's own eligible coins below cost, the same way the app lists them.
-    const picked = pickGrantCoins((await portfolio(rpc(), cg, owner)).rows);
+    const picked = pickGrantCoins((await portfolio(rpc(), cg, owner, 8, await resetsFor(owner))).rows);
     if (!picked.length) throw new Error(NONE_BELOW_COST);
     for (const p of picked) coins.push({ mint: p.mint, symbol: p.symbol, multiple });
   }

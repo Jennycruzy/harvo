@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Attribution } from "./Attribution";
 import { WalletButton } from "./WalletButton";
 import { units, usd } from "@/lib/format";
+import { CostResetNotes } from "./CostResetNotes";
+import { resetText } from "@agent/costreset";
 import type { Portfolio as P } from "@/lib/server/portfolio";
 
 export function usePortfolio(address: string | null) {
@@ -51,7 +53,7 @@ export function CoinCard({ r }: { r: P["rows"][number] }) {
       <dl className="num mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">You hold</dt><dd className="text-right">{units(r.units)} {r.symbol}</dd>
         <dt className="text-muted">Value now</dt><dd className="text-right">{usd(r.valueUsd)}</dd>
-        <dt className="text-muted">Average cost</dt><dd className="text-right">{usd(r.avgCostUsd, 4)} <span className="text-muted">(CoinGecko wallet PnL)</span></dd>
+        <dt className="text-muted">Average cost</dt><dd className="text-right">{usd(r.avgCostUsd, 4)} <span className="text-muted">({r.costReset ? resetText(r.costReset) : "CoinGecko wallet PnL"})</span></dd>
         <dt className="text-muted">Price now</dt><dd className="text-right">{usd(r.priceUsd, 4)}</dd>
       </dl>
       {r.reason ? <p className="mt-3 text-sm text-muted">{r.reason}</p> : null}
@@ -90,6 +92,7 @@ export function PortfolioView() {
           <p className="num text-lg">
             {data.belowCostCount === 0 ? "None of the coins in this wallet are below your average cost." : <><strong>{data.belowCostCount}</strong> coin{data.belowCostCount === 1 ? "" : "s"} below cost, {usd(data.totalLossUsd)} down in total.</>}
           </p>
+          <CostResetNotes notes={data.costResets} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {data.rows.map((r) => <CoinCard key={r.mint} r={r} />)}
           </div>

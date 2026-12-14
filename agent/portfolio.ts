@@ -2,6 +2,7 @@ import { PublicKey, type Connection } from "@solana/web3.js";
 import { ata } from "./build.js";
 import { parseTokenInfo, topPool, type CgClient } from "./cg.js";
 import { LIMITS } from "./constants.js";
+import type { CostReset, ResetLookup } from "./costreset.js";
 import { safetyFailure, safetyNote, sellableValueUsd } from "./decide.js";
 import { readMintExtensions, readTokenAccount } from "./onchain.js";
 import type { CgRef } from "./types.js";
@@ -20,14 +21,27 @@ export interface PortfolioRow {
   avgCostUsd: number;
   lossUsd: number;
   lossPct: number;
+  /** Set when a landed harvest changed the cost: the cost above is the reset one, not CoinGecko's. */
+  costReset: Pick<CostReset, "run" | "slot" | "tx"> | null;
   eligible: boolean;
   reason: string | null;
   note: string | null;
   poolReserveUsd: number | null;
 }
 
+/** A coin whose cost a landed harvest reset, listed even when the coin is no longer below cost. */
+export interface CostResetNote {
+  symbol: string;
+  mint: string;
+  avgCostUsd: number;
+  run: number;
+  slot: string;
+}
+
 export interface Portfolio {
   wallet: string;
+  /** Coins in this wallet whose cost was reset by a harvest. */
+  costResets: CostResetNote[];
   rows: PortfolioRow[];
   belowCostCount: number;
   totalLossUsd: number;
@@ -47,18 +61,23 @@ export function parseWallet(addr: string): PublicKey {
 }
 
 /** Coins below cost in a wallet, with the loss from CoinGecko's average cost, and whether each could be harvested. */
-export async function portfolio(c: Connection, cg: CgClient, walletAddr: string, maxRows = 8): Promise<Portfolio> {
+export async function portfolio(c: Connection, cg: CgClient, walletAddr: string, maxRows = 8, resets?: ResetLookup): Promise<Portfolio> {
   const wallet = parseWallet(walletAddr);
   const [bal, pnl] = await Promise.all([cg.walletBalances(wallet.toBase58()), cg.walletPnl(wallet.toBase58())]);
   const avg = new Map(pnl.json.data.attributes.token_stats.map((t) => [t.address, t.average_buy_price_usd != null ? Number(t.average_buy_price_usd) : null]));
 
+  const costResets: CostResetNote[] = [];
   const candidates = bal.json.data.attributes.balances
     .filter((b) => b.token_type === "spl" && b.price_usd != null && b.value_usd != null)
     .map((b) => {
       const price = Number(b.price_usd);
-      const cost = avg.get(b.address) ?? null;
+      const cgCost = avg.get(b.address) ?? null;
+      // A harvest that landed set a new cost for these coins; CoinGecko's average does not know about it.
+      const reset = resets?.(b.address, b.decimals, cgCost) ?? null;
+      const cost = reset ? reset.avgCostUsd : cgCost;
+      if (reset) costResets.push({ symbol: b.symbol, mint: b.address, avgCostUsd: reset.avgCostUsd, run: reset.run, slot: reset.slot });
       const units = Number(b.balance_raw) / 10 ** b.decimals;
-      return { b, price, cost, units, lossUsd: cost != null && cost > price ? units * (cost - price) : 0 };
+      return { b, price, cost, reset, units, lossUsd: cost != null && cost > price ? units * (cost - price) : 0 };
     })
     .filter((x) => x.cost != null && x.lossUsd > 0 && x.lossUsd >= LIMITS.minListedLossUsd)
     .sort((a, b) => b.lossUsd - a.lossUsd);
@@ -98,6 +117,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       avgCostUsd: x.cost!,
       lossUsd: Number(x.lossUsd.toFixed(2)),
       lossPct: Number((((x.cost! - x.price) / x.cost!) * 100).toFixed(1)),
+      costReset: x.reset ? { run: x.reset.run, slot: x.reset.slot, tx: x.reset.tx } : null,
       eligible,
       reason,
       note,
@@ -107,6 +127,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
 
   return {
     wallet: wallet.toBase58(),
+    costResets,
     rows,
     belowCostCount: candidates.length,
     totalLossUsd: Number(candidates.reduce((s, x) => s + x.lossUsd, 0).toFixed(2)),

@@ -114,6 +114,18 @@ test("a run card explains the harvested coin once and folds the other coins behi
   await expect(card.locator("[title*=':free']").first()).toHaveAttribute("title", /:free$/);
 });
 
+test("after a landed harvest the dry run no longer offers that coin's old loss and says why", async ({ page, request }) => {
+  const runs = (await (await request.get("/api/runs")).json()) as { runs: Array<{ n: number; harvested: number; lossUsd: number }> };
+  const harvest = [...runs.runs].reverse().find((r) => r.harvested > 0 && r.lossUsd > 0)!;
+  const owner = ((await (await request.get(`/api/runs?n=${harvest.n}`)).json()) as { owners: Array<{ owner: string; coins: Array<{ symbol: string; code: string }> }> }).owners[0]!;
+  const harvested = owner.coins.find((c) => c.code === "HARVESTED")!.symbol;
+  const pf = (await (await request.get(`/api/portfolio?wallet=${owner.owner}`)).json()) as { rows: Array<{ symbol: string }>; costResets: Array<{ symbol: string; run: number }> };
+  expect(pf.costResets.map((r) => r.symbol)).toContain(harvested);
+  expect(pf.rows.map((r) => r.symbol)).not.toContain(harvested);
+  await page.goto(`/app/dry-run?wallet=${owner.owner}`);
+  await expect(page.getByText(new RegExp(`Cost reset by the Harvo harvest in run ${harvest.n} on`)).first()).toBeVisible({ timeout: 90_000 });
+});
+
 test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
   await page.goto("/");
   const card = page.locator("section[aria-labelledby=latest] article");
