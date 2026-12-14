@@ -70,13 +70,29 @@ describe.skipIf(!enabled)("mainnet simulation, nothing is sent", () => {
     return { build, sim, checks };
   }
 
+  // Live markets move. Either every check passes, or the only failing check is the market one (the
+  // round trip returned less than 99% today) and the result is "blocked, nothing sent". Any other
+  // failure is a real fault and fails the test.
+  const MARKET_CHECKS = ["return"];
+  function expectPassedOrBlockedByMarket(label: string, checks: ReturnType<typeof runChecks>) {
+    const failed = checks.filter((x) => !x.pass);
+    const other = failed.filter((x) => !MARKET_CHECKS.includes(x.name));
+    expect(other).toEqual([]);
+    if (failed.length === 0) {
+      expect(allPass(checks)).toBe(true);
+      console.log(`${label}: every check passed`);
+    } else {
+      expect(allPass(checks)).toBe(false); // the agent would send nothing
+      console.log(`${label}: blocked, nothing sent (market check failed: ${failed.map((x) => `${x.name}: ${x.detail}`).join("; ")})`);
+    }
+  }
+
   for (const coin of coins) {
-    it(`${coin.symbol}: sell and buy back in one transaction passes every check`, async () => {
+    it(`${coin.symbol}: sell and buy back in one transaction passes every check, or is blocked by the market check`, async () => {
       const r = await run(coin, "same");
       expect(r.sim.err).toBeNull();
       expect(r.build.bytes).toBeLessThanOrEqual(1232);
-      expect(r.checks.filter((x) => !x.pass)).toEqual([]);
-      expect(allPass(r.checks)).toBe(true);
+      expectPassedOrBlockedByMarket(coin.symbol, r.checks);
     });
 
     it(`${coin.symbol}: without the owner's permission the same transaction fails`, async () => {
@@ -96,12 +112,12 @@ describe.skipIf(!enabled)("mainnet simulation, nothing is sent", () => {
   it("twin pack: sells one coin and buys another into the owner's account", async () => {
     const r = await run(coins[0]!, "twin", { twin: coins[1]!.mint });
     expect(r.sim.err).toBeNull();
-    expect(r.checks.filter((x) => !x.pass)).toEqual([]);
+    expectPassedOrBlockedByMarket("twin pack", r.checks);
   });
 
   it("31-day pack: sells into USDC in the owner's account", async () => {
     const r = await run(coins[1]!, "wait31");
     expect(r.sim.err).toBeNull();
-    expect(r.checks.filter((x) => !x.pass)).toEqual([]);
+    expectPassedOrBlockedByMarket("31-day pack", r.checks);
   });
 });
