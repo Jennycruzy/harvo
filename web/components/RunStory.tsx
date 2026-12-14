@@ -42,7 +42,7 @@ export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decima
         <Chip code={c.code} state={state} />
       </div>
       <p>{sentence}</p>
-      <ReasonBlock reason={c.reason} />
+      <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
         {bought !== null && harvested ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : null}
@@ -71,7 +71,13 @@ export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decima
         </div>
       ) : null}
       {c.sim ? <p className="num text-sm text-muted">Simulation: {c.sim.err ? "error" : "no error"}, {c.sim.bytes} bytes, {c.sim.unitsConsumed.toLocaleString("en-US")} compute units.</p> : null}
-      {c.tx ? <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({state === "did_not_land" ? "did not land" : state === "landed" ? "landed" : c.tx.status.toLowerCase()})</p> : null}
+      {c.tx ? (
+        state === "did_not_land" ? (
+          <p>Transaction: <code className="break-all text-sm">{c.tx.signature}</code> (not found on chain)</p>
+        ) : (
+          <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({state === "landed" ? "landed" : c.tx.status.toLowerCase()})</p>
+        )
+      ) : null}
       <div>
         <h4 className="font-bold">Where the numbers came from</h4>
         <p className="mt-1 text-sm text-muted">Each CoinGecko response is shown with its endpoint, the values used, and a fingerprint (sha256) of the full response. The responses themselves are not republished.</p>

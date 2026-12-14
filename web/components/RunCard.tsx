@@ -51,7 +51,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
           ))}
         </ul>
       ) : null}
-      {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} /> : null}
+      {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} /> : null}
       {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
       <p className="mt-3 text-sm">
         <Link href={`/app/runs/${run.n}`}>See the numbers behind this run</Link>

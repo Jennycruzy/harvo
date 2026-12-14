@@ -282,3 +282,14 @@ test("with no wallet in the browser, connect offers to reopen this page in Phant
   await expect(page.getByRole("link", { name: "Open in Solflare" })).toHaveAttribute("href", /^https:\/\/solflare\.com\/ul\/v1\/browse\//);
   await noSideScroll(page);
 });
+
+test("a harvest that did not land shows the plain line first, its signature as text, and the old reason folded", async ({ page }) => {
+  const idx = (await (await page.request.get("/api/runs")).json()) as { runs: Array<{ n: number; codes: Record<string, number> }> };
+  const pending = idx.runs.find((r) => r.codes.PENDING);
+  test.skip(!pending, "no sent-only harvest in the record");
+  await page.goto(`/app/runs/${pending!.n}`);
+  await expect(page.getByText("Sent, did not land. Nothing was sold.").first()).toBeVisible();
+  await expect(page.getByText("(not found on chain)")).toBeVisible();
+  await expect(page.locator("a[href*='solscan.io/tx/4auovhyA']")).toHaveCount(0);
+  await expect(page.getByText("Reason written when it was sent")).toBeVisible();
+});
