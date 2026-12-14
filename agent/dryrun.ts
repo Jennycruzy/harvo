@@ -110,7 +110,7 @@ async function stepsFor(cg: CgClient, picked: PortfolioRow | null): Promise<DryR
 
 async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOptions): Promise<Reason | null> {
   if (!r.picked || !r.outcome) return null;
-  const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `Before ${r.picked!.symbol}, ${t.symbol} was tried and stopped. ${t.sentence}`);
+  const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `Another coin, ${t.symbol}, was checked earlier and skipped: ${t.sentence.replace(/this coin/g, t.symbol)}`);
   const d = r.steps.dip?.window;
   const sim = r.steps.similar?.pick;
   const stepFacts = [
@@ -118,7 +118,7 @@ async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOption
     ...(d?.medianDailyRangePct != null ? [`The median daily high to low gap was ${d.medianDailyRangePct.toFixed(1)}%.`] : []),
     ...(sim ? [`The deepest similar coin is ${sim.symbol} with a pool of $${sim.reserveUsd.toLocaleString("en-US")}.`] : []),
   ];
-  const extra = [...others, ...stepFacts, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];
+  const extra = ["This was a dry run: the whole sale and buy back was simulated on mainnet, and a dry run never sends anything.", ...others, ...stepFacts, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];
   const numbers = { ...r.outcome.numbers, lossPct: r.picked.lossPct, poolReserveUsd: r.picked.poolReserveUsd ?? undefined };
   return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
 }

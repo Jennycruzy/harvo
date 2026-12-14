@@ -54,7 +54,7 @@ export async function writeReason(c: Explained, o?: ReasonOptions, extra: string
     const facts = reasonFacts(c, extra);
     for (const model of o.models) {
       try {
-        const t = await modelText(facts, `Explain in two or three plain sentences why the agent did this with ${c.symbol}: what it looked at and why it acted or skipped. Do not give advice and do not change the decision.`, { apiKey: o.apiKey, model, doFetch: o.doFetch, timeoutMs: o.timeoutMs });
+        const t = await modelText(facts, `Explain in two or three plain sentences why the agent did this with the coin whose ticker is "${c.symbol}" (a name, not a word): what it looked at and why it acted or skipped. Write the ticker in quotes. Do not give advice and do not change the decision.`, { apiKey: o.apiKey, model, doFetch: o.doFetch, timeoutMs: o.timeoutMs });
         if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
       } catch {
         /* try the next model, then the template */
