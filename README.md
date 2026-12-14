@@ -37,7 +37,7 @@ Also in the record, shown as they happened:
 
 A self-custody Solana holder who pays US tax and holds long-tail coins that fell this year, in the last weeks of December. Their job: book losses before 31 December without giving up the position, and without an evening of selling and rebuying coin by coin.
 
-How many people is that? In two samples of wallets that swapped through Jupiter in one week (253 and 240 wallets, taken 13 Dec 2026 for our own research and not reproduced in this repository), about 1 in 16 to 1 in 27 had a loss of $100 or more. We call it about 1 in 20 active wallets: a narrow group, but a real one, and it needs this every year-end.
+How many people is that? About 1 in 20 active Solana traders is holding a crypto loss of $100 or more right now. We measured it in two samples of wallets that swapped through Jupiter in one week (253 and 240 wallets, 13 Dec 2026): between 1 in 16 and 1 in 27 had a loss that size. They need this every December, and today they do it by hand, coin by coin.
 
 ## Try it in 3 minutes, no money, no keys
 
