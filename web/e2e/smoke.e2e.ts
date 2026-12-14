@@ -38,6 +38,8 @@ test("runs page lists runs with counters, and a run opens with its CoinGecko has
   await expect(page.getByText(/^Harvests?$/)).toBeVisible();
   await page.getByRole("link", { name: "See the numbers behind this run" }).first().click();
   await expect(page.getByRole("heading", { name: /^Run \d+$/ })).toBeVisible();
+  await expect(page.getByText(/sha256/).first()).toBeHidden();
+  await page.getByText("Where the numbers came from").first().click();
   await expect(page.getByText(/sha256/).first()).toBeVisible();
   await expect(page.getByText("Receipt chain")).toBeVisible();
   await noSideScroll(page);
@@ -198,6 +200,22 @@ test("ask why answers from the run file only", async ({ page }) => {
   await page.getByRole("button", { name: "Ask" }).click();
   await expect(page.getByText(/POPCAT/).first()).toBeVisible();
   await expect(page.getByText("Taken straight from the run file.")).toBeVisible();
+});
+
+test("run 59 leads with one sentence, the outcome, the link and four numbers, and keeps the tables closed", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  const main = page.locator("main");
+  const text = await main.innerText();
+  expect(text.length).toBeLessThan(2500);
+  await expect(page.getByText("Sold", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Round trip cost", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /on Solscan/ }).first()).toBeVisible();
+  for (const name of ["Where the numbers came from", "Checks on the simulation", "The quote and the swap"]) {
+    const d = page.locator("details", { has: page.getByText(name, { exact: true }) }).first();
+    await expect(d).toBeVisible();
+    expect(await d.evaluate((e) => (e as HTMLDetailsElement).open)).toBe(false);
+  }
+  await noSideScroll(page);
 });
 
 test("ask why answers the question that was asked, with formatted numbers and the field it came from", async ({ page }) => {

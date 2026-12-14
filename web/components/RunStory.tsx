@@ -45,8 +45,30 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
       </div>
       <p>{sentence}</p>
       {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} noLine /> : null}
-      <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+      {c.tx ? (
+        <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
+      ) : c.reason ? (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold">Why, in words</summary>
+          <ReasonBlock reason={c.reason} />
+        </details>
+      ) : null}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+        {harvested && sold !== null ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
+        {harvested && bought !== null ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : n.avgCostUsd != null ? <Pair k="Average cost" v={usd(n.avgCostUsd, 4)} /> : null}
+        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
+        {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
+      </dl>
+      {c.tx ? (
+        state === "did_not_land" ? (
+          <p>Transaction: <code className="break-all text-sm">{c.tx.signature}</code> (not found on chain)</p>
+        ) : (
+          <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({state === "landed" ? "landed" : c.tx.status.toLowerCase()})</p>
+        )
+      ) : null}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">All the numbers for this coin</summary>
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
         {bought !== null && harvested ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : null}
         {before !== null ? <Pair k="You hold before" v={`${exact(before)} ${c.symbol}`} /> : null}
@@ -57,15 +79,24 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : null}
         {n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
+      </details>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">The quote and the swap</summary>
+        <div className="mt-3 space-y-3">
       {c.quote ? (
         <div>
           <h4 className="font-bold">The quote</h4>
           <p className="num text-sm text-muted">Swap price {usd(c.quote.impliedPriceUsd, 6)} vs CoinGecko {usd(c.quote.cgPriceUsd, 6)}, gap {pct2(c.quote.gapPct)}. Round trip cost {pct2(c.quote.costPct)}. Sell leg: {c.quote.leg1.venues.join(" + ")}. Buy leg: {c.quote.leg2?.venues.join(" + ") ?? "none"}.{c.quote.sameVenue ? " Both legs used the same venue." : ""}</p>
         </div>
       ) : null}
+        </div>
+      </details>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">Checks on the simulation</summary>
+        <div className="mt-3 space-y-3">
       {c.checks ? (
         <div>
-          <h4 className="font-bold">Checks on the simulation</h4>
+          
           <ul className="mt-1 space-y-1 text-sm">
             {c.checks.map((k) => (
               <li key={k.name}><span className={`chip ${k.pass ? "chip-green" : "chip-red"}`}>{k.pass ? "Pass" : "Fail"}</span> <PlainCheckText k={k} decimals={decimals} symbol={c.symbol} /></li>
@@ -73,16 +104,14 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
           </ul>
         </div>
       ) : null}
+        </div>
+      </details>
       {c.sim ? <p className="num text-sm text-muted">Simulation: {c.sim.err ? "error" : "no error"}, {c.sim.bytes} bytes, {c.sim.unitsConsumed.toLocaleString("en-US")} compute units.</p> : null}
-      {c.tx ? (
-        state === "did_not_land" ? (
-          <p>Transaction: <code className="break-all text-sm">{c.tx.signature}</code> (not found on chain)</p>
-        ) : (
-          <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({state === "landed" ? "landed" : c.tx.status.toLowerCase()})</p>
-        )
-      ) : null}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">Where the numbers came from</summary>
+        <div className="mt-3 space-y-3">
       <div>
-        <h4 className="font-bold">Where the numbers came from</h4>
+        
         <p className="mt-1 text-sm text-muted">Each CoinGecko response is shown with its endpoint, the values used, and a fingerprint (sha256) of the full response. The responses themselves are not republished.</p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -100,6 +129,8 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
           </table>
         </div>
       </div>
+        </div>
+      </details>
     </section>
   );
 }
