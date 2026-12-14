@@ -126,6 +126,16 @@ test("after a landed harvest the dry run no longer offers that coin's old loss a
   await expect(page.getByText(new RegExp(`Cost reset by the Harvo harvest in run ${harvest.n} on`)).first()).toBeVisible({ timeout: 90_000 });
 });
 
+test("verify explains how the hashes work with a worked example that matches", async ({ page }) => {
+  await page.goto("/app/verify");
+  await expect(page.getByRole("heading", { name: "How the hashes work" })).toBeVisible();
+  await expect(page.getByText(/sha256\(prevHash \+ canonicalJson\)/)).toBeVisible();
+  await expect(page.getByText(/Worked example: run \d+, the newest/)).toBeVisible();
+  await expect(page.getByText(/sha256sum prints:/)).toBeVisible();
+  await expect(page.getByText(/The two match\./)).toBeVisible();
+  await noSideScroll(page);
+});
+
 test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
   await page.goto("/");
   const card = page.locator("section[aria-labelledby=latest] article");

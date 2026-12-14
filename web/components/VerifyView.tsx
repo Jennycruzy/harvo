@@ -32,7 +32,7 @@ export function VerifyView() {
         Boolean((await (await fetch(`/api/receipt?sig=${sig}&n=${n}&hash=${hash}`)).json()).matches);
       let prev = GENESIS_HASH;
       for (const f of runs) {
-        const { hash, memoSig, ...body } = f;
+        const { hash, memoSig, memoError: _memoError, ...body } = f;
         const h = await sha256Hex(f.prevHash + canonical(body));
         if (f.prevHash !== prev) { ok = false; say(`Run ${f.n}: does not link to the run before it.`); }
         if (h !== hash) { ok = false; say(`Run ${f.n}: hash does not match its contents.`); }
