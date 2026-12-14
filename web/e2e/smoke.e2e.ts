@@ -67,11 +67,22 @@ test("the runs page folds quiet checks and stays short on a phone", async ({ pag
   await expect(page.getByRole("heading", { name: "Every run" })).toBeVisible();
   const groups = page.locator("[data-quiet-group]");
   expect(await groups.count()).toBeGreaterThan(0);
-  await expect(groups.first().getByText(/checked \d+ coins?, nothing to do/).first()).toBeVisible();
+  await expect(groups.first().getByText(/checked \d+ coins?, nothing (to do|sent)/).first()).toBeVisible();
   await expect(groups.first().getByRole("link", { name: /receipt/ }).first()).toBeVisible();
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(height).toBeLessThan(8000);
   await noSideScroll(page);
+});
+
+test("a run card explains the harvested coin once and folds the other coins behind a toggle", async ({ page }) => {
+  await page.goto("/app/runs");
+  const card = page.locator("article", { hasText: /Sold [\d,.]+ \w+ at a/ }).first();
+  await expect(card.getByText(/Explained by AI from the recorded numbers|Written from template/).filter({ visible: true })).toHaveCount(1);
+  const toggle = card.getByText("Why for the other coins");
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(card.locator("details p").first()).toBeVisible();
+  await expect(card.locator("[title*=':free']").first()).toHaveAttribute("title", /:free$/);
 });
 
 test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
@@ -197,7 +208,7 @@ test("dry run shows plain check sentences, the dip step and the similar-coin ste
   await expect(page.getByText("The agent kept nothing: no SOL or coins left in its accounts.").first()).toBeVisible();
   await expect(page.getByText(/Step: the dip, from live candles/)).toBeVisible();
   await expect(page.getByText(/Step: a similar coin/)).toBeVisible();
-  await expect(page.getByText(/Written (from template|by .* from the recorded numbers)/).first()).toBeVisible();
+  await expect(page.getByText(/Written from template|Explained by AI from the recorded numbers/).first()).toBeVisible();
   await expect(page.getByText(/agent wSOL \d|approves: \d/)).toHaveCount(0);
   await noSideScroll(page);
 });

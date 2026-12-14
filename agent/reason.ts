@@ -67,7 +67,20 @@ export async function writeReason(c: Explained, o?: ReasonOptions, extra: string
   return templateReason(c, extra);
 }
 
-export const REASON_LABEL = (r: Reason): string => (r.source === "model" ? `Written by ${r.model ?? "a free model"} from the recorded numbers` : "Written from template");
+const MODEL_NAMES: Array<[RegExp, string]> = [
+  [/nemotron-3-ultra/i, "Nemotron 3 Ultra"],
+  [/nemotron-3\.5-super/i, "Nemotron 3.5 Super"],
+  [/gemma-4-31b/i, "Gemma 4 31B"],
+];
+
+/** A readable name for a free model id; null when the id is not one we know how to name. */
+export const modelName = (id: string | undefined): string | null => MODEL_NAMES.find(([re]) => re.test(id ?? ""))?.[1] ?? null;
+
+/** How the reason was written. `title` is the raw model id, for a hover only. */
+export function reasonLabel(r: Reason): { text: string; title?: string } {
+  if (r.source !== "model") return { text: "Written from template" };
+  return { text: `Explained by AI from the recorded numbers (${modelName(r.model) ?? "a free model"}${modelName(r.model) ? ", free model" : ""})`, title: r.model };
+}
 
 /**
  * One run's explainer with a shared time budget for model calls. Each call gets at most the time left;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { budgetedReasons, reasonFacts, templateReason, writeReason, REASON_LABEL } from "../agent/reason.js";
+import { budgetedReasons, reasonFacts, templateReason, writeReason, reasonLabel } from "../agent/reason.js";
 
 const coin = {
   symbol: "REAL", code: "PRICE_GAP" as const, sentence: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.",
@@ -22,12 +22,13 @@ describe("reason", () => {
     const r = await writeReason(coin, opts(reply("REAL fell 98.8% below cost, but the swap price was 18.06% off CoinGecko, so the agent skipped it.")));
     expect(r.source).toBe("model");
     expect(r.model).toBe("a/b:free");
-    expect(REASON_LABEL(r)).toMatch(/Written by a\/b:free/);
+    expect(reasonLabel(r).text).toBe("Explained by AI from the recorded numbers (a free model)");
+    expect(reasonLabel(r).title).toBe("a/b:free");
   });
   it("falls back to the template, labelled, when the model invents a number", async () => {
     const r = await writeReason(coin, opts(reply("REAL fell 77% so the agent skipped it.")));
     expect(r.source).toBe("template");
-    expect(REASON_LABEL(r)).toBe("Written from template");
+    expect(reasonLabel(r)).toEqual({ text: "Written from template" });
   });
   it("falls back to the template when the model fails or throws", async () => {
     expect((await writeReason(coin, opts(vi.fn(async () => new Response("no", { status: 500 }))))).source).toBe("template");
@@ -78,5 +79,17 @@ describe("a coin above its cost", () => {
     const t = reasonFacts({ ...coin, numbers: { priceUsd: 0.114, avgCostUsd: 0.113, lossPct: -1.2 } }).map((f) => f.text).join(" ");
     expect(t).toMatch(/1\.2% above its average cost/);
     expect(t).not.toMatch(/-1\.2%/);
+  });
+});
+
+describe("reasonLabel", () => {
+  it("names the model in plain words and keeps the raw id for the hover only", () => {
+    const l = reasonLabel({ text: "x", source: "model", model: "nvidia/nemotron-3-ultra-550b-a55b:free" });
+    expect(l.text).toBe("Explained by AI from the recorded numbers (Nemotron 3 Ultra, free model)");
+    expect(l.text).not.toContain("550b");
+    expect(l.title).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+  });
+  it("names the other default models", () => {
+    expect(reasonLabel({ text: "x", source: "model", model: "google/gemma-4-31b-it:free" }).text).toContain("(Gemma 4 31B, free model)");
   });
 });
