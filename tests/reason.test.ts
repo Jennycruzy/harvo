@@ -72,3 +72,11 @@ describe("reason text and request", () => {
     expect(body.reasoning).toEqual({ effort: "low", exclude: true });
   });
 });
+
+describe("a coin above its cost", () => {
+  it("says above, never a negative 'below'", () => {
+    const t = reasonFacts({ ...coin, numbers: { priceUsd: 0.114, avgCostUsd: 0.113, lossPct: -1.2 } }).map((f) => f.text).join(" ");
+    expect(t).toMatch(/1\.2% above its average cost/);
+    expect(t).not.toMatch(/-1\.2%/);
+  });
+});

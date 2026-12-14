@@ -26,7 +26,10 @@ export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
   const out: string[] = [displaySentence(c)];
   const n = c.numbers;
   if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was $${usd(Number(n.priceUsd))} and the average cost was $${usd(Number(n.avgCostUsd))}.`);
-  if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct).toFixed(1)}% below its average cost.`);
+  if (n.lossPct != null) {
+    const pct = Number(n.lossPct);
+    out.push(pct >= 0 ? `${c.symbol} was ${pct.toFixed(1)}% below its average cost.` : `${c.symbol} was ${Math.abs(pct).toFixed(1)}% above its average cost, so there was no loss.`);
+  }
   if (n.lossUsd != null) out.push(`The loss on the amount to sell was $${usd(Number(n.lossUsd))}.`);
   if (n.poolReserveUsd != null) out.push(`The pool held $${Math.round(Number(n.poolReserveUsd)).toLocaleString("en-US")}.`);
   if (c.quote) out.push(`The swap price was ${c.quote.gapPct.toFixed(2)}% away from the CoinGecko price and the round trip cost ${c.quote.costPct.toFixed(2)}%.`);

@@ -49,7 +49,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
         {after !== null ? <Pair k="You hold after" v={`${exact(after)} ${c.symbol}`} /> : null}
         {n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {n.avgCostUsd != null ? <Pair k="Average cost" v={<>{usd(n.avgCostUsd, 4)}{n.costSource ? <span className="block text-xs font-normal text-muted">{String(n.costSource)}</span> : null}</>} /> : null}
-        {n.lossPct != null ? <Pair k="Down" v={`${n.lossPct}%`} /> : null}
+        {n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest ? 0 : n.lossUsd)} /> : null}
         {n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
