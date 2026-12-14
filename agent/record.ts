@@ -4,6 +4,8 @@ import { chainHash, GENESIS_HASH } from "./hash.js";
 import type { CheckResult } from "./checks.js";
 import type { Numbers } from "./decide.js";
 import type { HarvestEvent } from "./cost.js";
+import { isTestHarvest } from "./decide.js";
+import { harvestCounts } from "./receipts.js";
 import type { Note } from "./note.js";
 import type { Reason } from "./reason.js";
 import type { CgRef, OutcomeCode } from "./types.js";
@@ -81,6 +83,8 @@ export interface IndexEntry {
   lossUsd: number;
   missed: boolean;
   codes: Record<string, number>;
+  /** How many of the harvests were hand-started tests that book no loss. */
+  tests?: number;
 }
 
 export interface RunIndex {
@@ -115,6 +119,7 @@ export const hashBody = (f: RunFile): unknown => {
 export function summarize(f: RunFile, file: string): IndexEntry {
   const codes: Record<string, number> = {};
   let harvested = 0;
+  let tests = 0;
   let lossUsd = 0;
   for (const o of f.owners)
     for (const c of o.coins) {
@@ -122,10 +127,11 @@ export function summarize(f: RunFile, file: string): IndexEntry {
       codes[key] = (codes[key] ?? 0) + 1;
       if (c.code === "HARVESTED") {
         harvested++;
-        lossUsd += Number(c.numbers.lossUsd ?? 0);
+        if (isTestHarvest(c)) tests++;
+        else lossUsd += Number(c.numbers.lossUsd ?? 0);
       }
     }
-  return { n: f.n, file, slot: f.slot, hash: f.hash, memoSig: f.memoSig, harvested, lossUsd: Number(lossUsd.toFixed(6)), missed: f.alerts?.includes("MISSED") ?? false, codes };
+  return { n: f.n, file, slot: f.slot, hash: f.hash, memoSig: f.memoSig, harvested, lossUsd: Number(lossUsd.toFixed(6)), missed: f.alerts?.includes("MISSED") ?? false, codes, ...(tests ? { tests } : {}) };
 }
 
 /**
@@ -192,7 +198,13 @@ export function verifyChain(root: string): VerifyProblem[] {
 
 export interface Stats {
   slotsRun: number;
+  /** Harvests that booked a loss. */
   harvests: number;
+  /** Hand-started test harvests, counted apart. */
+  testHarvests: number;
+  /** Runs anchored by their own memo or by a repair memo from a later run. */
+  receipts: number;
+  runs: number;
   missed: number;
   lossBookedUsd: number;
   firstSlot: string | null;
@@ -201,13 +213,17 @@ export interface Stats {
 
 export function stats(root: string): Stats {
   const idx = readIndex(root).runs;
-  const s: Stats = { slotsRun: 0, harvests: 0, missed: 0, lossBookedUsd: 0, firstSlot: idx[0]?.slot ?? null, lastSlot: idx[idx.length - 1]?.slot ?? null };
+  const repaired = repairMemos(root);
+  const s: Stats = { slotsRun: 0, harvests: 0, testHarvests: 0, receipts: 0, runs: idx.length, missed: 0, lossBookedUsd: 0, firstSlot: idx[0]?.slot ?? null, lastSlot: idx[idx.length - 1]?.slot ?? null };
   for (const e of idx) {
     if (e.missed) s.missed++;
     else s.slotsRun++;
-    s.harvests += e.harvested;
+    if (e.memoSig || repaired.get(e.n)?.hash === e.hash) s.receipts++;
     s.lossBookedUsd += e.lossUsd;
   }
+  const c = harvestCounts(idx);
+  s.harvests = c.real;
+  s.testHarvests = c.tests;
   s.lossBookedUsd = Number(s.lossBookedUsd.toFixed(6));
   return s;
 }

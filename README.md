@@ -137,12 +137,13 @@ Your own settings, never advice. The country picker only sets the default.
 
 ## Record so far
 
-From `npm run stats`, on 14 Dec 2026 (19:30 UTC), read from the published run files:
+From `npm run stats`, on 14 Dec 2026 (21:00 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 59 |
-| Harvests | 2 (run 1: a test harvest, no loss booked; run 59: a real $5.53 loss on a holder's wallet) |
+| Slots run | 62 |
+| Harvests | 1 (run 59: a real $5.53 loss on a holder's wallet), plus 1 setup-day test (run 1, no loss booked) |
+| Receipts | 62 of 62 runs anchored on chain (runs 9 and 10 by a repair memo from run 11) |
 | Missed slots | 0 |
 | Loss booked | $5.53 |
 

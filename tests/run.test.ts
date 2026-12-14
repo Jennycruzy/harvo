@@ -417,3 +417,15 @@ describe("reason in the record", () => {
     expect(f.owners[0]!.coins[0]!.reason?.source).toBe("template");
   });
 });
+
+describe("stats", () => {
+  it("counts a run anchored by a repair, and keeps a test harvest apart from real ones", async () => {
+    const { recordRun } = await import("../agent/record.js");
+    const base = { version: "t", mode: "live" as const, durationMs: 1, owners: [{ owner: "O", settingsHash: "h", coins: [{ mint: "M", symbol: "X", code: "HARVESTED" as const, sentence: "", numbers: { note: "test harvest, no loss booked", lossUsd: 0 }, cg: [] }] }] };
+    await recordRun(root, { ...base, slot: "2026-12-14T10:00:00Z" });
+    await recordRun(root, { ...base, slot: "2026-12-14T10:30:00Z", owners: [{ owner: "O", settingsHash: "h", coins: [{ ...base.owners[0]!.coins[0]!, numbers: { lossUsd: 5.5 } }] }] }, async () => "SIG");
+    const first = readIndex(root).runs[0]!;
+    await recordRun(root, { ...base, slot: "2026-12-14T11:00:00Z", owners: [], memoRepairs: [{ n: 1, hash: first.hash, sig: "FIX" }] }, async () => "SIG3");
+    expect(stats(root)).toMatchObject({ harvests: 1, testHarvests: 1, runs: 3, receipts: 3 });
+  });
+});

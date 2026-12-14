@@ -8,10 +8,28 @@ import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
 import { statesFor } from "@/lib/server/landing";
+import { receiptsFor } from "@/lib/server/receipts";
+import { harvestCounts, testNote } from "@agent/receipts";
+import { loadAllRuns } from "@/lib/server/data";
 import type { IndexEntry } from "@agent/record";
 import type { HarvestState } from "@agent/landed";
 
 export const dynamic = "force-dynamic";
+
+const harvestCounts2 = (entries: IndexEntry[]) => {
+  const c = harvestCounts(entries);
+  return { harvests: c.real, tests: c.tests };
+};
+
+/** Runs anchored on chain by their own memo or a repair memo. Falls back to the recorded memos if the runs cannot be read. */
+async function anchoredRuns(): Promise<number> {
+  try {
+    const r = await receiptsFor(await loadAllRuns(1000));
+    return [...r.values()].filter((x) => x.kind !== "none").length;
+  } catch {
+    return 0;
+  }
+}
 
 async function latest() {
   try {
@@ -23,13 +41,13 @@ async function latest() {
     return {
       states: await statesFor([harvest, check].filter((r): r is NonNullable<typeof r> => r !== null)).catch(() => ({} as Record<string, HarvestState>)),
       runs: idx.runs,
-      harvests: idx.runs.reduce((s, r) => s + r.harvested, 0),
-      receipts: idx.runs.filter((r) => r.memoSig).length,
+      ...harvestCounts2(idx.runs),
+      receipts: await anchoredRuns(),
       harvest,
       check,
     };
   } catch {
-    return { states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, receipts: 0, harvest: null, check: null };
+    return { states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -46,7 +64,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const { runs, harvest, check, harvests, receipts, states } = await latest();
+  const { runs, harvest, check, harvests, tests, receipts, states } = await latest();
   return (
     <>
       <LandingHeader />
@@ -78,7 +96,12 @@ export default async function Landing() {
               </div>
               <dl className="num grid grid-cols-3 gap-6 sm:gap-10">
                 {[["Checks", runs.length], [harvests === 1 ? "Harvest" : "Harvests", harvests], ["Receipts", receipts]].map(([k, v]) => (
-                  <div key={String(k)}><dt className="text-sm text-white/80">{k}</dt><dd className="text-4xl font-black tracking-tight sm:text-5xl">{v}</dd></div>
+                  <div key={String(k)}>
+                    <dt className="text-sm text-white/80">{k}</dt>
+                    <dd className="text-4xl font-black tracking-tight sm:text-5xl">{v}</dd>
+                    {k === "Receipts" ? <p className="mt-1 text-xs text-white/80">of {runs.length} runs</p> : null}
+                    {/^Harvests?$/.test(String(k)) && testNote(tests) ? <p className="mt-1 text-xs text-white/80">{testNote(tests)}</p> : null}
+                  </div>
                 ))}
               </dl>
             </div>

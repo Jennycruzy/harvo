@@ -293,3 +293,21 @@ test("a harvest that did not land shows the plain line first, its signature as t
   await expect(page.locator("a[href*='solscan.io/tx/4auovhyA']")).toHaveCount(0);
   await expect(page.getByText("Reason written when it was sent")).toBeVisible();
 });
+
+test("a receipt that never landed links the repair memo and says which run posted it", async ({ page }) => {
+  const idx = (await (await page.request.get("/api/runs")).json()) as { runs: Array<{ n: number; memoSig: string | null }> };
+  test.skip(idx.runs.length < 11, "the record has no repaired runs");
+  await page.goto("/app/runs/9");
+  await expect(page.getByText(/Receipt posted again by run 11/)).toBeVisible();
+  await page.goto("/app/runs/10");
+  await expect(page.getByText(/Receipt posted again by run 11/)).toBeVisible();
+});
+
+test("the counters count loss-booking harvests apart from the setup-day test, and every anchored receipt", async ({ page }) => {
+  await page.goto("/app/runs");
+  const tile = page.locator("div.card", { hasText: "Receipts" }).first();
+  const m = (await tile.innerText()).match(/(\d+) of (\d+)/);
+  expect(m).not.toBeNull();
+  expect(m![1]).toBe(m![2]);
+  await expect(page.locator("div.card", { hasText: /^Harvests?/ }).getByText("plus 1 setup-day test")).toBeVisible();
+});
