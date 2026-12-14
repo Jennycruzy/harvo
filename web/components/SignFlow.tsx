@@ -23,7 +23,14 @@ export function useSigner() {
   async function signAndSend(transactionB64: string): Promise<string> {
     if (!publicKey) throw new Error("Connect a wallet that can sign first.");
     const tx = VersionedTransaction.deserialize(Buffer.from(transactionB64, "base64"));
-    setStatus("Waiting for your wallet…");
+    // A blockhash lasts about a minute. Stamp the transaction again right before the wallet opens.
+    try {
+      const fresh = await fetch("/api/blockhash", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+      if (fresh?.blockhash) tx.message.recentBlockhash = fresh.blockhash;
+    } catch {
+      /* keep the blockhash the server built with */
+    }
+    setStatus("Approve in your wallet within a minute…");
     // Sign in the wallet, then send through the relay. Phantom's own send step can fail with a bare
     // "Unexpected error" on phones, while its signing works; the relay accepts the safety steps it adds.
     if (!signTransaction) return await sendTransaction(tx, connection);

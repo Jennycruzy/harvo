@@ -15,6 +15,10 @@ export async function POST(req: Request) {
     const signature = await rpc().sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
     return json({ signature });
   } catch (e) {
+    if (/Blockhash not found|block height exceeded|expired/i.test((e as Error).message ?? "")) {
+      console.error("api error: send expired:", (e as Error).message.slice(0, 120));
+      return json({ error: "The wallet took longer than a minute, so the network no longer accepts this signature. Nothing was sent. Tap Sign again and approve straight away." }, 409);
+    }
     return fail(e);
   }
 }
