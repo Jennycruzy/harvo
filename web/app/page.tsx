@@ -10,6 +10,7 @@ import { loadIndex, loadRun } from "@/lib/server/data";
 import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
 import { harvestCounts, testNote } from "@agent/receipts";
+import { latestLandedHarvest } from "@agent/landed";
 import { loadAllRuns } from "@/lib/server/data";
 import type { IndexEntry } from "@agent/record";
 import type { HarvestState } from "@agent/landed";
@@ -42,12 +43,13 @@ async function latest() {
       states: await statesFor([harvest, check].filter((r): r is NonNullable<typeof r> => r !== null)).catch(() => ({} as Record<string, HarvestState>)),
       runs: idx.runs,
       ...harvestCounts2(idx.runs),
+      realRun: latestLandedHarvest(idx.runs)?.n ?? null,
       receipts: await anchoredRuns(),
       harvest,
       check,
     };
   } catch {
-    return { states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
+    return { realRun: null as number | null, states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -64,7 +66,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const { runs, harvest, check, harvests, tests, receipts, states } = await latest();
+  const { runs, harvest, check, harvests, tests, receipts, states, realRun } = await latest();
   return (
     <>
       <LandingHeader />
@@ -84,7 +86,7 @@ export default async function Landing() {
               <Link href="/app/setup">Set up the agent</Link>
             </p>
           </div>
-          <RoundTrip />
+          <RoundTrip realRun={realRun} />
         </section>
 
         <section aria-labelledby="record" className="field mx-3 sm:mx-6">

@@ -430,3 +430,16 @@ test("no page shows a minus in front of zero percent", async ({ page }) => {
     expect(await page.locator("body").innerText()).not.toMatch(/-0\.0+%/);
   }
 });
+
+test("the landing picture says in its own words that the loss is simulated, and links to the real harvest", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.locator("[role=img][aria-label^='Simulation']");
+  await expect(hero.getByText("Loss it would book (simulated)")).toBeVisible();
+  await expect(hero.getByText("Simulation", { exact: true })).toBeVisible();
+  await expect(hero.getByText(/^Loss booked$/)).toHaveCount(0);
+  const link = page.getByRole("link", { name: /^See the real harvest \(run \d+\)$/ });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/app\/runs\/\d+$/);
+  await noSideScroll(page);
+});

@@ -12,7 +12,7 @@ const ratio = (c: (typeof HERO_COINS)[number]) => Math.max(0.015, c.nowUsd / c.p
  * The landing picture: one real wallet's fallen coins, harvested one by one as a labelled simulation.
  * It paints its finished state first (no $0.00), and the movement only walks through the coins when motion is allowed.
  */
-export function RoundTrip() {
+export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
   const first = HERO_COINS[0]!;
   const finalTotal = HERO_COINS.reduce((s, c) => s + c.lossUsd, 0);
   const [i, setI] = useState(0);
@@ -61,6 +61,7 @@ export function RoundTrip() {
   const c = HERO_COINS[i]!;
   const swap = `transition-[opacity,transform,filter] duration-300 ease-[var(--ease-out)] ${look === "out" ? "opacity-0 translate-y-2 blur-[3px]" : ""}`;
   return (
+    <div>
     <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: six coins below cost, ${usd(finalTotal)} of losses booked, every coin kept.`}>
       <div className="flex items-start justify-between gap-3 text-[13px] font-medium">
         <span className="opacity-85">A real wallet, read 13 Dec. Simulated, nothing sent.</span>
@@ -87,7 +88,7 @@ export function RoundTrip() {
         </div>
         <p className="mt-2 text-xs text-muted">One Solana transaction. Both steps happen together, or neither does.</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="cell"><small className="block text-[13px] text-muted">Loss booked</small><strong className="nowrap block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[30px]">{usd(loss)}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Loss it would book (simulated)</small><strong className="nowrap block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[30px]">{usd(loss)}</strong></div>
           <div className="cell"><small className="block text-[13px] text-muted">Still in your wallet</small><strong className="nowrap block text-[20px] font-black tracking-tight text-cobalt sm:text-[30px]">{fmt(c.units)}</strong></div>
         </div>
       </div>
@@ -98,6 +99,8 @@ export function RoundTrip() {
       <div className="mt-2 flex gap-1.5" aria-hidden="true">
         {HERO_COINS.map((x, k) => <span key={x.symbol} className={`h-1.5 w-7 rounded-full transition-colors duration-300 ${k <= i ? "bg-white" : "bg-white/30"}`} />)}
       </div>
+    </div>
+    {realRun !== null ? <p className="mt-3 text-sm"><a className="font-semibold" href={`/app/runs/${realRun}`}>See the real harvest (run {realRun})</a></p> : null}
     </div>
   );
 }
