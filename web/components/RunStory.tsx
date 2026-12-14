@@ -2,7 +2,8 @@ import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
-import { exact, humanizeDetail, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
+import { PlainCheckText } from "./PlainCheckText";
+import { exact, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
 
 const labelFor = (endpoint: string): string => {
   if (endpoint.includes("/pnl")) return "Wallet profit and loss (average cost)";
@@ -63,7 +64,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
           <h4 className="font-bold">Checks on the simulation</h4>
           <ul className="mt-1 space-y-1 text-sm">
             {c.checks.map((k) => (
-              <li key={k.name}><span className={`chip ${k.pass ? "chip-green" : "chip-red"}`}>{k.pass ? "Pass" : "Fail"}</span> <strong>{k.name.replaceAll("_", " ")}</strong> <span className="text-muted">{humanizeDetail(k.detail, decimals, c.symbol)}</span></li>
+              <li key={k.name}><span className={`chip ${k.pass ? "chip-green" : "chip-red"}`}>{k.pass ? "Pass" : "Fail"}</span> <PlainCheckText k={k} decimals={decimals} symbol={c.symbol} /></li>
             ))}
           </ul>
         </div>

@@ -5,8 +5,9 @@ import { Attribution } from "./Attribution";
 import { CoinCard } from "./Portfolio";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
+import { PlainCheckText } from "./PlainCheckText";
 import { DryRunSteps } from "./DryRunSteps";
-import { humanizeDetail, pct2, units, usd } from "@/lib/format";
+import { pct2, units, usd } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
 function Inner({ samples }: { samples: Array<{ label: string; address: string }> }) {
@@ -102,8 +103,7 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                     {h.checks.map((c) => (
                       <li key={c.name} className="flex flex-wrap items-baseline gap-2">
                         <span className={`chip ${c.pass ? "chip-green" : "chip-red"}`}>{c.pass ? "Pass" : "Fail"}</span>
-                        <strong>{c.name.replaceAll("_", " ")}</strong>
-                        <span className="text-sm text-muted">{humanizeDetail(c.detail, dec, res.picked?.symbol ?? "")}</span>
+                        <PlainCheckText k={c} decimals={dec} symbol={res.picked?.symbol ?? ""} />
                       </li>
                     ))}
                   </ul>
