@@ -89,8 +89,12 @@ export const parseModels = (value: string | undefined): string[] => (value ? val
 export async function dailyNote(facts: Fact[], opts?: Omit<ModelOptions, "model"> & { model?: string; models?: string[] }): Promise<Note> {
   if (opts) {
     for (const model of opts.models ?? (opts.model ? [opts.model] : [])) {
-      const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", { apiKey: opts.apiKey, model, doFetch: opts.doFetch });
-      if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
+      try {
+        const t = await modelText(facts, "Write a short daily note in the first person about what the agent did.", { apiKey: opts.apiKey, model, doFetch: opts.doFetch, timeoutMs: opts.timeoutMs });
+        if (t && numbersAllowed(t, facts).ok) return { text: t, source: "model", model };
+      } catch {
+        /* a slow or failing model falls through to the next one, then the template */
+      }
     }
   }
   return templateNote(facts);

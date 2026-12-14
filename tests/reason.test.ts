@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { reasonFacts, templateReason, writeReason, REASON_LABEL } from "../agent/reason.js";
+import { budgetedReasons, reasonFacts, templateReason, writeReason, REASON_LABEL } from "../agent/reason.js";
 
 const coin = {
   symbol: "REAL", code: "PRICE_GAP" as const, sentence: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.",
@@ -39,5 +39,21 @@ describe("reason", () => {
   it("refuses a model that is not free", async () => {
     const r = await writeReason(coin, { apiKey: "k", models: ["paid/model"], doFetch: reply("x") as never });
     expect(r.source).toBe("template");
+  });
+});
+
+describe("reason time budget", () => {
+  it("stops asking models once the run's budget is spent and labels the rest as template", async () => {
+    let t = 0;
+    const slow = vi.fn(async () => { t += 40_000; return new Response(JSON.stringify({ choices: [{ message: { content: "REAL was 98.8% below its average cost, so the agent looked at it." } }] })); });
+    const explain = budgetedReasons(opts(slow), 60_000, () => t);
+    expect((await explain(coin)).source).toBe("model");
+    expect((await explain(coin)).source).toBe("model");
+    const third = await explain(coin);
+    expect(third.source).toBe("template");
+    expect(slow).toHaveBeenCalledTimes(2);
+  });
+  it("uses the template with no key and never calls a model", async () => {
+    expect((await budgetedReasons(undefined, 60_000)(coin)).source).toBe("template");
   });
 });

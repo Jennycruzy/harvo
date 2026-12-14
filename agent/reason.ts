@@ -63,3 +63,21 @@ export async function writeReason(c: Explained, o?: ReasonOptions, extra: string
 }
 
 export const REASON_LABEL = (r: Reason): string => (r.source === "model" ? `Written by ${r.model ?? "a free model"} from the recorded numbers` : "Written from template");
+
+/**
+ * One run's explainer with a shared time budget for model calls. Each call gets at most the time left;
+ * once the budget is spent every later coin gets the template, so a slow model can never hold a run open.
+ */
+export function budgetedReasons(o: ReasonOptions | undefined, budgetMs: number, now: () => number = Date.now): (c: Explained) => Promise<Reason> {
+  let spent = 0;
+  return async (c) => {
+    const left = budgetMs - spent;
+    if (!o || left < 1_000) return templateReason(c);
+    const start = now();
+    try {
+      return await writeReason(c, { ...o, timeoutMs: Math.min(o.timeoutMs ?? left, left) });
+    } finally {
+      spent += now() - start;
+    }
+  };
+}

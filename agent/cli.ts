@@ -8,7 +8,7 @@ import { health } from "./health.js";
 import { publishRuns } from "./publish.js";
 import { connection, loadKeypair } from "./rpc.js";
 import { dailyNote, parseModels } from "./note.js";
-import { writeReason } from "./reason.js";
+import { budgetedReasons } from "./reason.js";
 import { runSlot } from "./run.js";
 import { watchdog } from "./watchdog.js";
 
@@ -51,8 +51,9 @@ async function main() {
       scan: () => scanGrants(c, dataDir),
       version: version(),
       priorityMicroLamports: Number(process.env.PRIORITY_FEE_CAP ?? 50_000),
-      explain: (coin) => writeReason(coin, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 20_000 } : undefined),
-      writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL) } : undefined),
+      // Model reasons share 60 s per run; the run itself must finish well inside its 300 s limit.
+      explain: budgetedReasons(process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 15_000 } : undefined, 60_000),
+      writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 20_000 } : undefined),
     });
     const pushed = publishRuns(dataDir, branch, `Add run ${f.n}`, IDENTITY);
     console.log(`run ${f.n} ${f.mode} recorded${pushed ? " and published" : ""}; coins: ${f.owners.flatMap((o) => o.coins.map((x) => `${x.symbol}=${x.code}`)).join(" ") || "none"}`);

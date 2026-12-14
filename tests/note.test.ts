@@ -94,3 +94,11 @@ describe("several free models in order", () => {
     expect(n.source).toBe("template");
   });
 });
+
+describe("daily note when the model fails", () => {
+  it("falls back to the template instead of throwing", async () => {
+    const boom = vi.fn(async () => { throw new Error("timed out"); });
+    const n = await dailyNote([{ id: 1, text: "Run 3 found nothing to sell." }], { apiKey: "k", models: ["a/b:free"], doFetch: boom as unknown as typeof fetch, timeoutMs: 10 });
+    expect(n.source).toBe("template");
+  });
+});
