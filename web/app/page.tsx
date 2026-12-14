@@ -4,6 +4,7 @@ import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
 import { RoundTrip } from "@/components/RoundTrip";
+import { PackModes } from "@/components/PackModes";
 import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
@@ -173,6 +174,7 @@ export default async function Landing() {
         <section id="limits" aria-labelledby="lim" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
           <div className="card sm:p-10">
             <h2 id="lim" className="text-3xl font-black tracking-[-0.03em]">Limits and safety</h2>
+            <div className="mt-5"><PackModes /></div>
             <ul className="mt-5 grid gap-x-10 gap-y-4 text-muted md:grid-cols-2">
               <li>You give the agent a capped permission on chosen coins. It can move at most that cap, and only through a one-step sell and buy back that it simulates and checks before sending.</li>
               <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>

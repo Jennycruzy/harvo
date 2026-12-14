@@ -450,3 +450,14 @@ test("the landing page and the dry run describe the daily range in the same word
   expect(body).not.toMatch(/last 30 days/);
   expect(body).toMatch(/Over the last \d+ whole days? \(hourly CoinGecko candles\) the median gap between a day's high and low was \d+\.\d% for WIF, \d+\.\d% for BONK and \d+\.\d% for POPCAT/);
 });
+
+test("the 31-day mode is shown plainly for the UK, Canada and Australia on setup and on the landing page", async ({ page }) => {
+  for (const path of ["/app/setup", "/"]) {
+    await page.goto(path);
+    const modes = page.locator("[data-pack-modes]");
+    await expect(modes.getByText("UK, Canada and Australia: the 31-day mode")).toBeVisible();
+    await expect(modes.getByText(/buys the coin back after 31 days/)).toBeVisible();
+    await expect(modes.getByText("United States: same coin, at once")).toBeVisible();
+    await noSideScroll(page);
+  }
+});
