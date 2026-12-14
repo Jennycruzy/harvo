@@ -1,3 +1,4 @@
+import { pctText } from "@agent/pct";
 export const usd = (n: number | string | null | undefined, dp = 2): string => {
   const v = Number(n);
   if (!Number.isFinite(v)) return "unknown";
@@ -66,4 +67,4 @@ export const rawUnits = (raw: string | number | bigint | null | undefined, decim
 
 export const sol = (lamports: string | number): string => `${exact(Number(lamports) / 1e9)} SOL`;
 
-export const pct2 = (n: number | string | null | undefined): string => (Number.isFinite(Number(n)) ? Number(n).toFixed(2) + "%" : "unknown");
+export const pct2 = (n: number | string | null | undefined): string => (Number.isFinite(Number(n)) ? pctText(Number(n)) : "unknown");

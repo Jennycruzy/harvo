@@ -1,3 +1,4 @@
+import { pctText } from "./pct.js";
 import { displaySentence } from "./decide.js";
 import { modelText, numbersAllowed, type Fact } from "./note.js";
 import type { CoinRecord } from "./record.js";
@@ -28,11 +29,11 @@ export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
   if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was $${usd(Number(n.priceUsd))} and the average cost was $${usd(Number(n.avgCostUsd))}.`);
   if (n.lossPct != null) {
     const pct = Number(n.lossPct);
-    out.push(pct >= 0 ? `${c.symbol} was ${pct.toFixed(1)}% below its average cost.` : `${c.symbol} was ${Math.abs(pct).toFixed(1)}% above its average cost, so there was no loss.`);
+    out.push(pct >= 0 ? `${c.symbol} was ${pctText(pct, 1)} below its average cost.` : `${c.symbol} was ${pctText(Math.abs(pct), 1)} above its average cost, so there was no loss.`);
   }
   if (n.lossUsd != null) out.push(`The loss on the amount to sell was $${usd(Number(n.lossUsd))}.`);
   if (n.poolReserveUsd != null) out.push(`The pool held $${Math.round(Number(n.poolReserveUsd)).toLocaleString("en-US")}.`);
-  if (c.quote) out.push(`The swap price was ${c.quote.gapPct.toFixed(2)}% away from the CoinGecko price and the round trip cost ${c.quote.costPct.toFixed(2)}%.`);
+  if (c.quote) out.push(`The swap price was ${pctText(c.quote.gapPct)} away from the CoinGecko price and the round trip cost ${pctText(c.quote.costPct)}.`);
   const failing = c.checks?.filter((k) => !k.pass) ?? [];
   if (failing.length) out.push(`These checks failed: ${failing.map((k) => k.name.replaceAll("_", " ")).join(", ")}.`);
   else if (c.checks?.length) out.push(`All ${c.checks.length} checks on the simulation passed.`);

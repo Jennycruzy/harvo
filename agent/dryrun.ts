@@ -10,6 +10,7 @@ import { dipWindow, type DipWindow } from "./dip.js";
 import { findSimilar, type Rejected, type Similar } from "./similar.js";
 import { topPool } from "./cg.js";
 import { writeReason, type Reason, type ReasonOptions } from "./reason.js";
+import { pctText } from "./pct.js";
 import { portfolio, type Portfolio, type PortfolioRow } from "./portfolio.js";
 import type { ResetLookup } from "./costreset.js";
 
@@ -115,8 +116,8 @@ async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOption
   const d = r.steps.dip?.window;
   const sim = r.steps.similar?.pick;
   const stepFacts = [
-    ...(d?.drop ? [`In the last 24 hours the price fell ${d.drop.pct.toFixed(1)}% from a high to a later low.`] : []),
-    ...(d?.medianDailyRangePct != null ? [`The median daily high to low gap was ${d.medianDailyRangePct.toFixed(1)}%.`] : []),
+    ...(d?.drop ? [`In the last 24 hours the price fell ${pctText(d.drop.pct, 1)} from a high to a later low.`] : []),
+    ...(d?.medianDailyRangePct != null ? [`The median daily high to low gap was ${pctText(d.medianDailyRangePct, 1)}.`] : []),
     ...(sim ? [`The deepest similar coin is ${sim.symbol} with a pool of $${sim.reserveUsd.toLocaleString("en-US")}.`] : []),
   ];
   const extra = ["This was a dry run: the whole sale and buy back was simulated on mainnet, and a dry run never sends anything.", ...others, ...stepFacts, r.canHarvest ? "This is the biggest loss whose simulation passes every check." : "None of the coins that were tried can be harvested right now."];

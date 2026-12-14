@@ -1,3 +1,4 @@
+import { pctText } from "./pct.js";
 import { displaySentence, isTestHarvest } from "./decide.js";
 import type { RunFile } from "./record.js";
 
@@ -38,7 +39,7 @@ export function buildFacts(runs: RunFile[]): Fact[] {
   facts.push(harvested.length ? `I harvested ${times(harvested.length)} and booked ${money(loss)} of losses.` : "I harvested 0 times.");
   if (tests.length) facts.push(`I ran ${tests.length} test ${tests.length === 1 ? "harvest" : "harvests"} to prove the flow; no loss booked.`);
   for (const c of harvested) {
-    const cost = c.quote ? ` at a round trip cost of ${c.quote.costPct.toFixed(2)}%` : "";
+    const cost = c.quote ? ` at a round trip cost of ${pctText(c.quote.costPct)}` : "";
     facts.push(`I sold and bought back ${c.symbol}${cost}.`);
   }
   // One line per coin: how often it was skipped and the reason that came up most.

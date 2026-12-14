@@ -423,3 +423,10 @@ test("a daily note written before the counting fix is labelled, and never shown 
   await expect(page.getByText("Older note, written before a counting fix")).toHaveCount(0);
   await expect(page.locator("section[aria-labelledby=latest]").getByText("Daily note.")).toHaveCount(0);
 });
+
+test("no page shows a minus in front of zero percent", async ({ page }) => {
+  for (const path of ["/", "/app/runs", "/app/runs/59", "/app/replay"]) {
+    await page.goto(path);
+    expect(await page.locator("body").innerText()).not.toMatch(/-0\.0+%/);
+  }
+});

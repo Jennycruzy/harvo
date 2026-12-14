@@ -1,3 +1,4 @@
+import { pctText } from "@agent/pct";
 import { dryRunAskActions, dryRunInline } from "@agent/actions";
 import { actionError, actionJson, actionOptions, icon, origin } from "@/lib/server/actions";
 import { cgClient, rpc } from "@/lib/server/clients";
@@ -14,7 +15,7 @@ async function summary(req: Request, wallet: string) {
   const description = r.picked && r.outcome && !r.canHarvest
     ? `SIMULATED, NOTHING SENT. ${noneCanHarvest(r.tried)} Data by CoinGecko.`
     : r.picked && r.outcome
-    ? `SIMULATED, NOTHING SENT. ${r.picked.symbol} is down ${r.picked.lossPct}% against average cost. ${r.outcome.sentence}${q ? ` Round trip cost ${q.costPct.toFixed(2)}%.` : ""} Data by CoinGecko.`
+    ? `SIMULATED, NOTHING SENT. ${r.picked.symbol} is down ${r.picked.lossPct}% against average cost. ${r.outcome.sentence}${q ? ` Round trip cost ${pctText(q.costPct)}.` : ""} Data by CoinGecko.`
     : "SIMULATED, NOTHING SENT. No coin in this wallet is both below its average cost and eligible. Data by CoinGecko.";
   return { description, page: `${origin(req)}/app/dry-run?wallet=${r.wallet}` };
 }

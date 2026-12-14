@@ -1,3 +1,4 @@
+import { pctText } from "./pct.js";
 import { displaySentence } from "./decide.js";
 import { numbersAllowed, modelText, type Fact, type ModelOptions } from "./note.js";
 import type { CoinRecord, RunFile } from "./record.js";
@@ -27,10 +28,7 @@ export function money(n: number): string {
 /** Coin amounts: 3,860.02 and 0.000123. */
 export const amount = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 2 : 6 });
 
-const pct = (n: number): string => {
-  const s = n.toFixed(2);
-  return `${s === "-0.00" ? "0.00" : s}%`;
-};
+const pct = (n: number): string => pctText(n);
 
 const RULES: Array<[Topic, RegExp]> = [
   ["whynot", /why (not|didn'?t|did it not|was .* (skipped|not))|not (another|the other|harvest)|other coin|skipped|nothing to do/],

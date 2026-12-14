@@ -5,6 +5,7 @@ import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { runKind } from "@agent/runkind";
 import { landingSentence, type HarvestState } from "@agent/landed";
 import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
+import { pctText } from "@agent/pct";
 import { Chip } from "./Chip";
 import { ReasonSet } from "./ReasonBlock";
 import { TopUpHint } from "./TopUp";
@@ -29,7 +30,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
           {isTestHarvest(c) || c.numbers.units == null
             ? `Test harvest: sold ${c.symbol} and bought it back in one transaction to prove the flow; no loss booked.`
             : `Sold ${units(Number(c.numbers.units))} ${c.symbol} at a ${usd(c.numbers.lossUsd)} loss and bought it back in the same transaction`}
-          {c.quote ? ` · cost ${Number(c.quote.costPct).toFixed(2)}%` : ""}
+          {c.quote ? ` · cost ${pctText(Number(c.quote.costPct))}` : ""}
           {c.tx ? (
             <>
               {" · "}
