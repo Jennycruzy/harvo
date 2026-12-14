@@ -4,6 +4,9 @@ import { RunCard } from "@/components/RunCard";
 import { QuietRuns } from "@/components/QuietRuns";
 import { blocksOf } from "@agent/runlines";
 import { statesFor } from "@/lib/server/landing";
+import { receiptsFor } from "@/lib/server/receipts";
+import { isTestHarvest } from "@agent/decide";
+import { testNote } from "@agent/receipts";
 import { Attribution } from "@/components/Attribution";
 import { DayStrip } from "@/components/DayStrip";
 import { loadAllRuns, loadIndex } from "@/lib/server/data";
@@ -24,7 +27,11 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
   const runs = (await loadAllRuns(300)).reverse();
   const index = await loadIndex().catch(() => ({ runs: [] }));
   const coins = runs.flatMap((r) => r.owners.flatMap((o) => o.coins));
-  const harvests = coins.filter((c) => c.code === "HARVESTED");
+  const allHarvests = coins.filter((c) => c.code === "HARVESTED");
+  const harvests = allHarvests.filter((c) => !isTestHarvest(c));
+  const tests = allHarvests.length - harvests.length;
+  const receipts = await receiptsFor([...runs].reverse());
+  const anchored = [...receipts.values()].filter((r) => r.kind !== "none").length;
   const missed = runs.filter((r) => r.alerts?.includes("MISSED")).length;
   const loss = harvests.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
 
@@ -44,10 +51,11 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
 
   return (
     <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
-      <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
         {[
           ["Slots run", runs.length - missed],
           [harvests.length === 1 ? "Harvest" : "Harvests", harvests.length],
+          ["Receipts", `${anchored} of ${runs.length}`],
           ["Missed", missed],
           ["Loss booked", lossText.value],
         ].map(([k, v]) => (
@@ -55,6 +63,8 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
             <dt className="text-sm text-muted">{k}</dt>
             <dd className="text-4xl font-black tracking-tight">{v}</dd>
             {k === "Loss booked" && lossText.note ? <p className="mt-1 text-sm text-muted">{lossText.note}</p> : null}
+            {typeof k === "string" && /^Harvests?$/.test(k) && testNote(tests) ? <p className="mt-1 text-sm text-muted">{testNote(tests)}</p> : null}
+            {k === "Receipts" ? <p className="mt-1 text-sm text-muted">runs anchored on chain, by their own memo or a repair</p> : null}
           </div>
         ))}
       </dl>
@@ -73,7 +83,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
       <p className="mt-2 text-sm text-muted">Runs 1 to 8 are setup day: they were started by hand while the agent was being tested. From run 9 on, a timer runs the agent every 30 minutes on its own. A run whose receipt did not land the first time was posted again by a later run, and verify says so.</p>
       <p className="mt-2 text-sm text-muted">The CSV is for your records. It is not a tax form.</p>
       <div className="mt-6 space-y-4">
-        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} />))}
+        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} receipts={receipts} />))}
       </div>
       <div className="mt-8"><Attribution /></div>
     </Page>

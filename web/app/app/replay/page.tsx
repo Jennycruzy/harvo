@@ -6,7 +6,8 @@ import { latestLandedHarvest } from "@agent/landed";
 import { Page } from "@/components/Shell";
 import { RunStory } from "@/components/RunStory";
 import { Attribution } from "@/components/Attribution";
-import { loadIndex, loadRun } from "@/lib/server/data";
+import { loadAllRuns, loadIndex, loadRun } from "@/lib/server/data";
+import { receiptsFor } from "@/lib/server/receipts";
 import { statesFor } from "@/lib/server/landing";
 import { utcStamp } from "@/lib/format";
 import { decimalsFor } from "@/lib/server/decimals";
@@ -56,7 +57,7 @@ export default async function Replay({ searchParams }: { searchParams: Promise<{
             ))}
           </ol>
           <p className="mt-3 text-sm text-muted">A copy of this run file is bundled with the site, so it reads the same with no connection to the live record. To check it, <a href="/app/verify">verify the record</a>.</p>
-          <div className="mt-6"><RunStory run={run} recorded decimals={await decimalsFor(run)} states={await statesFor([run])} /></div>
+          <div className="mt-6"><RunStory run={run} recorded decimals={await decimalsFor(run)} states={await statesFor([run])} receipt={(await receiptsFor(await loadAllRuns(1000).catch(() => [run]))).get(run.n)} /></div>
         </>
       ) : (
         <p className="card">No run has been published yet, so there is nothing to replay.</p>

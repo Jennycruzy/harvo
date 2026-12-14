@@ -1,6 +1,7 @@
 import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
 import { landingSentence, type HarvestState } from "@agent/landed";
+import type { Receipt } from "@agent/receipts";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 import { PlainCheckText } from "./PlainCheckText";
@@ -101,7 +102,7 @@ export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decima
   );
 }
 
-export function RunStory({ run, decimals = {}, recorded = false, states = {} }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean; states?: Record<string, HarvestState> }) {
+export function RunStory({ run, decimals = {}, recorded = false, states = {}, receipt }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean; states?: Record<string, HarvestState>; receipt?: Receipt }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -114,7 +115,17 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {} }: 
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>
         <p className="num break-all text-sm text-muted">Earlier run hash <code>{run.prevHash}</code></p>
-        {run.memoSig ? <p className="mt-1 text-sm">On-chain memo: <a href={solscanTx(run.memoSig)} target="_blank" rel="noreferrer">{short(run.memoSig)} on Solscan ↗</a></p> : <p className="mt-1 text-sm text-muted">No on-chain memo was sent for this run.</p>}
+        {(() => {
+          const r: Receipt = receipt ?? (run.memoSig ? { kind: "own", sig: run.memoSig } : { kind: "none", sig: null });
+          if (r.kind === "none" || !r.sig) return <p className="mt-1 text-sm text-muted">No receipt for this run was found on chain.</p>;
+          return (
+            <p className="mt-1 text-sm">
+              {r.kind === "repair" ? `Receipt posted again by run ${r.by}: ` : "On-chain memo: "}
+              <a href={solscanTx(r.sig)} target="_blank" rel="noreferrer">{short(r.sig)} on Solscan ↗</a>
+              {r.kind === "repair" ? " (the memo this run first sent never landed)" : ""}
+            </p>
+          );
+        })()}
         <p className="mt-2 text-sm text-muted">{run.version === "manual" ? "First run, started by hand to prove the flow. Scheduled runs start at run 2." : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
       </section>
     </div>

@@ -5,7 +5,8 @@ import { RunStory } from "@/components/RunStory";
 import { AskWhy } from "@/components/AskWhy";
 import { Attribution } from "@/components/Attribution";
 import { runKind } from "@agent/runkind";
-import { loadRun } from "@/lib/server/data";
+import { loadAllRuns, loadRun } from "@/lib/server/data";
+import { receiptsFor } from "@/lib/server/receipts";
 import { decimalsFor } from "@/lib/server/decimals";
 import { statesFor } from "@/lib/server/landing";
 
@@ -18,7 +19,7 @@ export default async function RunDetail({ params }: { params: Promise<{ n: strin
   return (
     <Page title={`Run ${run.n}`} lead={`${runKind(run.n).label}. Each number comes from a CoinGecko response. Below are the endpoint, the values used and a fingerprint of the full response.`}>
       {run.note ? <section className="card mb-6"><h2 className="text-lg font-bold">Daily note</h2><p className="mt-1">{run.note.text}</p><p className="mt-1 text-sm text-muted">{run.note.source === "model" ? "Written by a free language model from numbered facts; every number was checked." : "Written from a template. Plain code decides every trade."}</p></section> : null}
-      <RunStory run={run} decimals={await decimalsFor(run)} states={await statesFor([run])} />
+      <RunStory run={run} decimals={await decimalsFor(run)} states={await statesFor([run])} receipt={(await receiptsFor(await loadAllRuns(1000).catch(() => [run]))).get(run.n)} />
       <AskWhy n={run.n} />
       <p className="mt-6"><Link href="/app/runs">All runs</Link></p>
       <div className="mt-6"><Attribution /></div>
