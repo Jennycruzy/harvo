@@ -7,6 +7,7 @@ import { WalletButton } from "./WalletButton";
 import { units, usd } from "@/lib/format";
 import { CostResetNotes } from "./CostResetNotes";
 import { resetText } from "@agent/costreset";
+import { belowCostSentence } from "@agent/belowcost";
 import type { Portfolio as P } from "@/lib/server/portfolio";
 
 export function usePortfolio(address: string | null) {
@@ -90,7 +91,7 @@ export function PortfolioView() {
       {data ? (
         <section className="mt-8" aria-live="polite">
           <p className="num text-lg">
-            {data.belowCostCount === 0 ? "None of the coins in this wallet are below your average cost." : <><strong>{data.belowCostCount}</strong> coin{data.belowCostCount === 1 ? "" : "s"} below cost, {usd(data.totalLossUsd)} down in total.</>}
+            {belowCostSentence(data, (n) => usd(n, Number.isInteger(n) ? 0 : 2))}
           </p>
           <CostResetNotes notes={data.costResets} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">

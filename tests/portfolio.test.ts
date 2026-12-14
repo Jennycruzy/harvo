@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Keypair } from "@solana/web3.js";
 import { portfolio } from "../agent/portfolio.js";
+import { belowCostSentence } from "../agent/belowcost.js";
 
 const OWNER = Keypair.generate().publicKey.toBase58();
 const mint = (_n: number) => Keypair.generate().publicKey.toBase58();
@@ -37,5 +38,23 @@ describe("portfolio list", () => {
       { addr: mint(5), symbol: "DUST", units: 0.001, price: 0.01, cost: 0.02 },
     ]), OWNER);
     expect(pf.rows).toEqual([]);
+  });
+});
+
+describe("the line above the list", () => {
+  const money = (n: number) => `$${n}`;
+  it("lists the count and the total when some coin is listed", () => {
+    expect(belowCostSentence({ belowCostCount: 2, belowCostAll: 3, totalLossUsd: 18.5 }, money)).toBe("2 coins below cost, $18.5 down in total.");
+  });
+  it("does not say nothing is below cost when coins are below it by less than the minimum", () => {
+    expect(belowCostSentence({ belowCostCount: 0, belowCostAll: 3, totalLossUsd: 0 }, money)).toBe("3 coins are below your average cost, but none is down by $1 or more, so they are not listed.");
+    expect(belowCostSentence({ belowCostCount: 0, belowCostAll: 1, totalLossUsd: 0 }, money)).toBe("1 coin is below your average cost, but it is not down by $1 or more, so it is not listed.");
+  });
+  it("says none are below cost only when none is", () => {
+    expect(belowCostSentence({ belowCostCount: 0, belowCostAll: 0, totalLossUsd: 0 }, money)).toBe("None of the coins in this wallet are below your average cost.");
+  });
+  it("counts a coin below cost by less than the minimum in belowCostAll but does not list it", async () => {
+    const pf = await portfolio({ getAccountInfo: async () => null } as never, fakes([{ addr: mint(9), symbol: "TINY", units: 1, price: 0.03, cost: 0.5 }]), OWNER);
+    expect([pf.rows.length, pf.belowCostCount, pf.belowCostAll]).toEqual([0, 0, 1]);
   });
 });

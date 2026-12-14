@@ -44,6 +44,8 @@ export interface Portfolio {
   costResets: CostResetNote[];
   rows: PortfolioRow[];
   belowCostCount: number;
+  /** Coins below cost by any amount, including those down by less than the minimum listed loss. */
+  belowCostAll: number;
   totalLossUsd: number;
   refs: CgRef[];
 }
@@ -67,7 +69,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
   const avg = new Map(pnl.json.data.attributes.token_stats.map((t) => [t.address, t.average_buy_price_usd != null ? Number(t.average_buy_price_usd) : null]));
 
   const costResets: CostResetNote[] = [];
-  const candidates = bal.json.data.attributes.balances
+  const priced = bal.json.data.attributes.balances
     .filter((b) => b.token_type === "spl" && b.price_usd != null && b.value_usd != null)
     .map((b) => {
       const price = Number(b.price_usd);
@@ -79,7 +81,9 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       const units = Number(b.balance_raw) / 10 ** b.decimals;
       return { b, price, cost, reset, units, lossUsd: cost != null && cost > price ? units * (cost - price) : 0 };
     })
-    .filter((x) => x.cost != null && x.lossUsd > 0 && x.lossUsd >= LIMITS.minListedLossUsd)
+    .filter((x) => x.cost != null && x.lossUsd > 0);
+  const candidates = priced
+    .filter((x) => x.lossUsd >= LIMITS.minListedLossUsd)
     .sort((a, b) => b.lossUsd - a.lossUsd);
 
   // Each coin's checks are independent, so run them side by side instead of one after the other.
@@ -130,6 +134,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
     costResets,
     rows,
     belowCostCount: candidates.length,
+    belowCostAll: priced.length,
     totalLossUsd: Number(candidates.reduce((s, x) => s + x.lossUsd, 0).toFixed(2)),
     refs: cg.refs.filter((r) => /pnl|balances/.test(r.endpoint)),
   };

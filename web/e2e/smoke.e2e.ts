@@ -326,3 +326,12 @@ for (const [width, slots] of [[1440, 48], [390, 24]] as const) {
     for (let i = 1; i < boxes.length; i++) expect(Math.abs(boxes[i]!.left - boxes[i - 1]!.left - step)).toBeLessThan(1.5);
   });
 }
+
+test("portfolio does not claim nothing is below cost when coins are below it by less than the minimum", async ({ page, request }) => {
+  const res = await request.get("/api/portfolio?wallet=" + (process.env.TINY_WALLET ?? ""));
+  test.skip(!process.env.TINY_WALLET || !res.ok(), "needs a wallet whose coins are all under the minimum loss");
+  await page.goto("/app");
+  await page.getByPlaceholder(/paste any address/i).fill(process.env.TINY_WALLET!);
+  await page.getByRole("button", { name: "Look" }).click();
+  await expect(page.getByText(/below your average cost, but none is down by \$1 or more/)).toBeVisible({ timeout: 60_000 });
+});
