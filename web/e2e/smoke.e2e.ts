@@ -335,3 +335,16 @@ test("portfolio does not claim nothing is below cost when coins are below it by 
   await page.getByRole("button", { name: "Look" }).click();
   await expect(page.getByText(/below your average cost, but none is down by \$1 or more/)).toBeVisible({ timeout: 60_000 });
 });
+
+test("a coin whose budget is used up says so and offers the Blink and the setup page", async ({ page }) => {
+  const row = { mint: "Mint1111111111111111111111111111111111111", symbol: "SPENT", name: "Spent", decimals: 6, units: 100, balanceRaw: "100000000", ata: "", tokenProgram: "", priceUsd: 0.5, valueUsd: 50, avgCostUsd: 1, lossUsd: 50, lossPct: 50, costReset: null, eligible: true, reason: null, note: null, poolReserveUsd: 2_000_000 };
+  await page.route("**/api/portfolio**", (r) => r.fulfill({ json: { wallet: "W", costResets: [], rows: [row], belowCostCount: 1, belowCostAll: 1, totalLossUsd: 50, refs: [] } }));
+  await page.route("**/api/budget**", (r) => r.fulfill({ json: { spent: [{ mint: row.mint, symbol: "SPENT" }], topUp: null, watched: [row.mint] } }));
+  await page.goto("/app");
+  await page.getByPlaceholder(/paste any address/i).fill("EccxYg7rViwYfn9EMoNu7sUaV82QGyFt6ewiQaH1GYjv");
+  await page.getByRole("button", { name: "Look" }).click();
+  const hint = page.locator("[data-topup]");
+  await expect(hint.getByText("Harvest budget used up. Top up to keep harvesting.")).toBeVisible();
+  await expect(hint.getByRole("link", { name: /Top up with a Blink on dial\.to/ })).toHaveAttribute("href", /^https:\/\/dial\.to\/\?action=solana-action%3A.*topup%3Fcoins%3DMint1111/);
+  await expect(hint.getByRole("link", { name: "Top up on the setup page" })).toHaveAttribute("href", "/app/setup");
+});

@@ -6,6 +6,7 @@ import { Attribution } from "./Attribution";
 import { WalletButton } from "./WalletButton";
 import { units, usd } from "@/lib/format";
 import { CostResetNotes } from "./CostResetNotes";
+import { TopUpHint, useBudget } from "./TopUp";
 import { resetText } from "@agent/costreset";
 import { belowCostSentence } from "@agent/belowcost";
 import type { Portfolio as P } from "@/lib/server/portfolio";
@@ -35,7 +36,7 @@ export function usePortfolio(address: string | null) {
   return { data, error, loading };
 }
 
-export function CoinCard({ r }: { r: P["rows"][number] }) {
+export function CoinCard({ r, budgetSpent = false, watched = [] }: { r: P["rows"][number]; budgetSpent?: boolean; watched?: string[] }) {
   return (
     <article className="card-line lift fade-in">
       <div className="flex items-start justify-between gap-3">
@@ -57,6 +58,7 @@ export function CoinCard({ r }: { r: P["rows"][number] }) {
         <dt className="text-muted">Average cost</dt><dd className="text-right">{usd(r.avgCostUsd, 4)} <span className="text-muted">({r.costReset ? resetText(r.costReset) : "CoinGecko wallet PnL"})</span></dd>
         <dt className="text-muted">Price now</dt><dd className="text-right">{usd(r.priceUsd, 4)}</dd>
       </dl>
+      {budgetSpent ? <TopUpHint className="mt-3" watched={watched} /> : null}
       {r.reason ? <p className="mt-3 text-sm text-muted">{r.reason}</p> : null}
       {r.note ? <p className="mt-3 text-sm text-muted">{r.note}</p> : null}
     </article>
@@ -69,6 +71,7 @@ export function PortfolioView() {
   const [submitted, setSubmitted] = useState<string | null>(null);
   const address = publicKey?.toBase58() ?? submitted;
   const { data, error, loading } = usePortfolio(address);
+  const budget = useBudget(address);
 
   return (
     <div>
@@ -95,7 +98,7 @@ export function PortfolioView() {
           </p>
           <CostResetNotes notes={data.costResets} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {data.rows.map((r) => <CoinCard key={r.mint} r={r} />)}
+            {data.rows.map((r) => <CoinCard key={r.mint} r={r} budgetSpent={Boolean(budget?.spent.some((s) => s.mint === r.mint))} watched={budget?.watched ?? []} />)}
           </div>
           {data.rows.length ? (
             <div className="mt-6 flex flex-wrap gap-3">

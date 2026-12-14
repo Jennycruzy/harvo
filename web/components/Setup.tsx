@@ -8,6 +8,8 @@ import { usePortfolio } from "./Portfolio";
 import { useSigner } from "./SignFlow";
 import { WalletButton } from "./WalletButton";
 import { CostResetNotes } from "./CostResetNotes";
+import { TopUpHint, useBudget } from "./TopUp";
+import { TOPUP_LINE } from "@agent/topup";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
 import { short, units, usd } from "@/lib/format";
 import type { Built } from "@/lib/server/grant";
@@ -21,6 +23,8 @@ function Inner({ live }: { live?: ReactNode }) {
   const address = publicKey?.toBase58() ?? params.get("wallet");
   const { data, error: loadErr, loading } = usePortfolio(address);
   const { signAndSend, run, status, setStatus, error, canSign, post } = useSigner();
+  const budget = useBudget(publicKey?.toBase58() ?? null);
+  const [renewed, setRenewed] = useState<string | null>(null);
 
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [threshold, setThreshold] = useState(10);
@@ -46,6 +50,15 @@ function Inner({ live }: { live?: ReactNode }) {
 
   const needsTwin = country !== "US" && nonUsPack === "twin";
   const ready = chosen.length > 0 && canSign && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
+
+  async function topUp() {
+    if (!budget?.topUp) return;
+    const res = await run(async () => {
+      const built = await post<Built>("/api/grant", budget.topUp);
+      return signAndSend(built.transaction);
+    });
+    if (res) { setRenewed(res); setStatus(null); window.dispatchEvent(new Event("harvo:signed")); }
+  }
 
   async function grant() {
     const res = await run(async () => {
@@ -95,6 +108,18 @@ function Inner({ live }: { live?: ReactNode }) {
 
       {data ? (
         <>
+          {budget?.spent.length ? (
+            <section className="card" aria-labelledby="topup">
+              <h2 id="topup" className="text-2xl font-bold">{TOPUP_LINE}</h2>
+              <p className="mt-2">{budget.spent.map((s) => s.symbol).join(", ")} {budget.spent.length === 1 ? "has" : "have"} no budget left. Topping up signs a fresh permission for every coin you already watch, with the same rules and a 1× budget, so none is dropped.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button className="btn" disabled={!canSign || !budget.topUp || !!status} onClick={topUp}>Top up</button>
+                {status ? <span role="status" className="text-muted">{status}</span> : null}
+              </div>
+              {renewed ? <p className="mt-3 text-sm" role="status">Budget renewed. <a href={`https://solscan.io/tx/${renewed}`} target="_blank" rel="noreferrer">See it on Solscan ↗</a> The agent picks it up at its next run.</p> : null}
+              <TopUpHint className="mt-3" inSetup watched={budget.watched} />
+            </section>
+          ) : null}
           <section>
             <h2 className="text-2xl font-bold">1. Choose coins to watch</h2>
             {eligible.length === 0 ? <p className="mt-3 card">No coin in this wallet is below cost and eligible right now.</p> : null}

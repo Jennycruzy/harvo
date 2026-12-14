@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { settingsHash } from "@agent/hash";
 import type { OwnerFile } from "@agent/owners";
+import { spentCoins } from "@agent/topup";
 import type { RunFile, RunIndex } from "@agent/record";
 import { env } from "./env";
 
@@ -69,4 +70,19 @@ export async function loadHarvestRuns(): Promise<RunFile[]> {
     if (t) out.push(JSON.parse(t) as RunFile);
   }
   return out;
+}
+
+/** One owner's grant from owners/ in the record, or null when there is none or it does not match its hash. */
+export async function loadOwnerGrant(owner: string): Promise<OwnerFile | null> {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(owner)) return null;
+  const t = await readText(`owners/${owner}.json`);
+  if (!t) return null;
+  const f = JSON.parse(t) as OwnerFile;
+  return settingsHash(f.settings) === f.hash ? f : null;
+}
+
+/** Coins of this owner whose budget was used up in the newest run. */
+export async function loadSpentCoins(owner: string): Promise<Array<{ mint: string; symbol: string }>> {
+  const last = (await loadIndex()).runs.at(-1);
+  return last ? spentCoins(await loadRun(last.n), owner) : [];
 }

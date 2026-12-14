@@ -11,7 +11,7 @@ export const SENTENCES: Record<string, string> = {
   SIZE_CAP: "The trade would be too large for the pool, so nothing was sent.",
   SAFETY_CHECK: "CoinGecko's token check did not pass, so the agent left the coin alone.",
   COST_UNKNOWN: "CoinGecko has no average cost for this coin in this wallet, so nothing was done.",
-  BUDGET_SPENT: "The harvest budget for this coin is used up. Top it up to continue.",
+  BUDGET_SPENT: "Harvest budget used up. Top up to keep harvesting.",
   DELEGATE_REPLACED: "Another app took over the permission on this coin, so the agent stopped for it.",
   REVOKED: "The permission was revoked, so the agent stopped for this coin.",
   ALREADY_TODAY: "This coin was already harvested today (UTC). One harvest per coin per day.",
@@ -36,7 +36,7 @@ export const isTestHarvest = (c: { code: string; numbers: Record<string, unknown
 
 /** The sentence to show for a coin record. Old test-harvest files carry a contradictory sentence, so they are corrected here, never in the file. */
 export const displaySentence = (c: { code: string; sentence: string; numbers: Record<string, unknown> }): string =>
-  isTestHarvest(c) ? TEST_HARVEST_SENTENCE : c.sentence;
+  isTestHarvest(c) ? TEST_HARVEST_SENTENCE : c.code === "BUDGET_SPENT" ? SENTENCES.BUDGET_SPENT! : c.sentence;
 
 export const sentenceFor = (code: OutcomeCode): string => {
   if (code.startsWith("SIM_FAILED:")) {

@@ -4,6 +4,7 @@ import { landingSentence, type HarvestState } from "@agent/landed";
 import type { Receipt } from "@agent/receipts";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
+import { TopUpHint } from "./TopUp";
 import { PlainCheckText } from "./PlainCheckText";
 import { exact, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
 
@@ -27,7 +28,7 @@ function Pair({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decimals: number | null; state?: HarvestState | null }) {
+export function CoinStory({ c, decimals, state = null, watched = [] }: { c: CoinRecord; decimals: number | null; state?: HarvestState | null; watched?: string[] }) {
   const n = c.numbers;
   const isTest = isTestHarvest(c);
   const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
@@ -43,6 +44,7 @@ export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decima
         <Chip code={c.code} state={state} />
       </div>
       <p>{sentence}</p>
+      {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} /> : null}
       <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
@@ -110,7 +112,7 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
         <span className="num">{utcStamp(run.slot)}</span>
       </div>
       {run.alerts?.filter((a) => a !== TEST_NOTE && a !== "manual harvest").length ? <p className="card">{run.alerts.filter((a) => a !== TEST_NOTE && a !== "manual harvest").join(" · ")}</p> : null}
-      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} />))}
+      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />))}
       <section className="card">
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>
