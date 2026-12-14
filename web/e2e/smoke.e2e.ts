@@ -385,3 +385,12 @@ test("the similar coin step says why when there is none", async ({ page }) => {
   expect(text).not.toMatch(/passed the token check with a pool of \$250,000 or more\./);
   expect(text).toMatch(/would be|lists no category|passed\. The deepest|No other coin was found/);
 });
+
+test("run 1 and the runs page tell the same story about when the timer started", async ({ page }) => {
+  const note = /Runs 1 to 8 were started by hand while the agent was being set up\. From run 9 on, a timer runs the agent every 30 minutes on its own\./;
+  await page.goto("/app/runs/1");
+  await expect(page.getByText(note)).toBeVisible();
+  await expect(page.getByText(/Scheduled runs start at run 2/)).toHaveCount(0);
+  await page.goto("/app/runs");
+  await expect(page.getByText(note)).toBeVisible();
+});

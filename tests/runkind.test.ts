@@ -9,3 +9,11 @@ describe("run kind", () => {
     for (const n of [9, 10, 11, 500]) expect(runKind(n)).toEqual({ kind: "timed", label: "Every 30 minutes on its own" });
   });
 });
+
+describe("the timer note", () => {
+  it("says the same thing everywhere: runs 1 to 8 by hand, the timer from run 9", async () => {
+    const { TIMER_NOTE } = await import("../agent/runkind.js");
+    expect(TIMER_NOTE).toBe("Runs 1 to 8 were started by hand while the agent was being set up. From run 9 on, a timer runs the agent every 30 minutes on its own.");
+    expect(TIMER_NOTE).not.toMatch(/run 2/);
+  });
+});

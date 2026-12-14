@@ -4,6 +4,7 @@ import { landingSentence, type HarvestState } from "@agent/landed";
 import type { Receipt } from "@agent/receipts";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
+import { runKind, TIMER_NOTE } from "@agent/runkind";
 import { TopUpHint } from "./TopUp";
 import { PlainCheckText } from "./PlainCheckText";
 import { exact, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
@@ -159,7 +160,7 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
             </p>
           );
         })()}
-        <p className="mt-2 text-sm text-muted">{run.version === "manual" ? "First run, started by hand to prove the flow. Scheduled runs start at run 2." : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
+        <p className="mt-2 text-sm text-muted">{run.version === "manual" ? `${runKind(run.n).label}. ${TIMER_NOTE}` : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
       </section>
     </div>
   );
