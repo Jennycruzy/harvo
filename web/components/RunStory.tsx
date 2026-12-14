@@ -3,6 +3,7 @@ import type { RunFile, CoinRecord } from "@agent/record";
 import { landingSentence, type HarvestState } from "@agent/landed";
 import type { Receipt } from "@agent/receipts";
 import { Chip } from "./Chip";
+import { fieldText } from "@agent/fieldtext";
 import { hasReason } from "@agent/reason";
 import { ReasonBlock } from "./ReasonBlock";
 import { runKind, TIMER_NOTE } from "@agent/runkind";
@@ -123,7 +124,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
                 <tr key={r.endpoint + r.sha256} className="border-t border-line align-top">
                   <td className="py-2 pr-3">{labelFor(r.endpoint)}</td>
                   <td className="py-2 pr-3"><code className="break-all text-xs">{r.endpoint}</code></td>
-                  <td className="py-2 pr-3">{Object.entries(r.fields ?? {}).map(([k, v]) => <div key={k}><span className="text-muted">{k}:</span> {typeof v === "object" ? JSON.stringify(v) : String(v)}</div>)}</td>
+                  <td className="py-2 pr-3">{Object.entries(r.fields ?? {}).map(([k, v]) => { const f = fieldText(k, v); return <div key={k}><span className="text-muted">{f.label}:</span> {f.text}</div>; })}</td>
                   <td className="py-2"><code className="break-all text-xs text-muted">{r.sha256}</code></td>
                 </tr>
               ))}

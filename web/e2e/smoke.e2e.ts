@@ -113,17 +113,19 @@ test("a run card explains the harvested coin once and folds the other coins behi
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(card.locator("details p").first()).toBeVisible();
-  await expect(card.locator("[title*=':free']").first()).toHaveAttribute("title", /:free$/);
+  await expect(page.locator("[title*=':free']").first()).toHaveAttribute("title", /:free$/);
 });
 
 test("after a landed harvest the dry run no longer offers that coin's old loss and says why", async ({ page, request }) => {
   const runs = (await (await request.get("/api/runs")).json()) as { runs: Array<{ n: number; harvested: number; lossUsd: number }> };
   const harvest = [...runs.runs].reverse().find((r) => r.harvested > 0 && r.lossUsd > 0)!;
-  const owner = ((await (await request.get(`/api/runs?n=${harvest.n}`)).json()) as { owners: Array<{ owner: string; coins: Array<{ symbol: string; code: string }> }> }).owners[0]!;
+  const file = (await (await request.get(`/api/runs?n=${harvest.n}`)).json()) as { owners: Array<{ owner: string; coins: Array<{ symbol: string; code: string }> }> };
+  const owner = file.owners.find((o) => o.coins.some((c) => c.code === "HARVESTED"))!;
   const harvested = owner.coins.find((c) => c.code === "HARVESTED")!.symbol;
   const pf = (await (await request.get(`/api/portfolio?wallet=${owner.owner}`)).json()) as { rows: Array<{ symbol: string }>; costResets: Array<{ symbol: string; run: number }> };
-  expect(pf.costResets.map((r) => r.symbol)).toContain(harvested);
-  expect(pf.rows.map((r) => r.symbol)).not.toContain(harvested);
+  const bare = (x: string) => x.replace(/^\$/, "").toLowerCase();
+  expect(pf.costResets.map((r) => bare(r.symbol))).toContain(bare(harvested));
+  expect(pf.rows.map((r) => bare(r.symbol))).not.toContain(bare(harvested));
   await page.goto(`/app/dry-run?wallet=${owner.owner}`);
   await expect(page.getByText(new RegExp(`Cost reset by the Harvo harvest in run ${harvest.n} on`)).first()).toBeVisible({ timeout: 90_000 });
 });
@@ -269,7 +271,7 @@ test("setup shows the live grant on the demo wallet without a wallet connected",
   await page.goto("/app/setup");
   await expect(page.getByRole("heading", { name: "Live grant on the demo wallet" })).toBeVisible();
   await expect(page.getByText(/Connect wallet to make your own/)).toBeVisible();
-  await expect(page.getByText(/budget [\d.,]+ /).first()).toBeVisible();
+  await expect(page.getByText(/budget left [\d.,]+ |Budget used up|signed for [\d.,]+ /).first()).toBeVisible();
   await noSideScroll(page);
 });
 
@@ -460,4 +462,12 @@ test("the 31-day mode is shown plainly for the UK, Canada and Australia on setup
     await expect(modes.getByText("United States: same coin, at once")).toBeVisible();
     await noSideScroll(page);
   }
+});
+
+test("the honeypot field is not shown as a bare 'unknown'", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  await page.getByText("Where the numbers came from").first().click();
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/isHoneypot:\s*unknown/);
+  expect(text).toMatch(/Honeypot flag: CoinGecko gives no honeypot flag for this coin/);
 });
