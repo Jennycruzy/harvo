@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const ONE_LINE = "Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.";
+const ONE_LINE = /Book the loss\.\s*Keep\sthe\scoin\./;
 
 function watchConsole(page: Page) {
   const bad: string[] = [];
@@ -20,7 +20,9 @@ test("landing shows the one line, a real run and the attribution", async ({ page
   const bad = watchConsole(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(ONE_LINE);
-  await expect(page.getByText(/runs? published/).first()).toBeVisible();
+  await expect(page.getByText(/Harvo is an AI agent on Solana/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /every check is on the record/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Run \d+, / }).first()).toBeVisible();
   await expect(page.getByText("Latest harvest")).toBeVisible();
   await expect(page.getByText("Latest check:")).toBeVisible();
   await expect(page.getByText("Not tax advice. Rules differ by country and may change.")).toBeVisible();

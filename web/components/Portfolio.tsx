@@ -34,16 +34,20 @@ export function usePortfolio(address: string | null) {
 
 export function CoinCard({ r }: { r: P["rows"][number] }) {
   return (
-    <article className="card-line fade-in">
+    <article className="card-line lift fade-in">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-bold">{r.symbol}</h3>
+          <h3 className="text-xl font-extrabold tracking-tight">{r.symbol}</h3>
           <p className="text-sm text-muted">{r.name}</p>
         </div>
         <span className={`chip ${r.eligible ? "chip-green" : "chip-grey"}`}>{r.eligible ? "Can be watched" : "Not eligible"}</span>
       </div>
-      <p className="num mt-4 text-3xl font-extrabold text-[var(--red)]">-{usd(r.lossUsd)}</p>
-      <p className="num text-muted">{r.lossPct}% below your average cost</p>
+      <p className="num nowrap mt-4 text-[34px] font-black leading-none tracking-tight text-[var(--red)]">-{usd(r.lossUsd)}</p>
+      <p className="num mt-1 text-muted">{r.lossPct}% below your average cost</p>
+      <div className="num mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-sm" aria-hidden="true">
+        <span>You paid</span><span className="bar"><i /></span><b>{usd(Number(r.valueUsd) + Number(r.lossUsd))}</b>
+        <span>Worth now</span><span className="bar now"><i style={{ width: `${Math.max(1.5, (100 * Number(r.valueUsd)) / Math.max(1e-9, Number(r.valueUsd) + Number(r.lossUsd)))}%` }} /></span><b>{usd(r.valueUsd)}</b>
+      </div>
       <dl className="num mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">You hold</dt><dd className="text-right">{units(r.units)} {r.symbol}</dd>
         <dt className="text-muted">Value now</dt><dd className="text-right">{usd(r.valueUsd)}</dd>

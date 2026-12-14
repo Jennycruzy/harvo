@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Page } from "@/components/Shell";
 import { RunCard } from "@/components/RunCard";
 import { Attribution } from "@/components/Attribution";
-import { loadAllRuns } from "@/lib/server/data";
+import { DayStrip } from "@/components/DayStrip";
+import { loadAllRuns, loadIndex } from "@/lib/server/data";
 import { usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ const filters = [
 export default async function Runs({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const { f = "all" } = await searchParams;
   const runs = (await loadAllRuns(300)).reverse();
+  const index = await loadIndex().catch(() => ({ runs: [] }));
   const coins = runs.flatMap((r) => r.owners.flatMap((o) => o.coins));
   const harvests = coins.filter((c) => c.code === "HARVESTED");
   const missed = runs.filter((r) => r.alerts?.includes("MISSED")).length;
@@ -44,10 +46,14 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
         ].map(([k, v]) => (
           <div key={String(k)} className="card">
             <dt className="text-sm text-muted">{k}</dt>
-            <dd className="text-3xl font-extrabold text-green-ink">{v}</dd>
+            <dd className="text-4xl font-black tracking-tight">{v}</dd>
           </div>
         ))}
       </dl>
+      <section aria-label="The last day of checks" className="field mt-6 p-6 sm:p-9">
+        <h2 className="text-2xl font-black tracking-tight">The last day, one bar per check</h2>
+        <div className="mt-8"><DayStrip runs={index.runs} /></div>
+      </section>
       <nav aria-label="Filter runs" className="mt-6 flex flex-wrap gap-2">
         {filters.map(([k, label]) => (
           <Link key={k} href={k === "all" ? "/app/runs" : `/app/runs?f=${k}`} className={`btn ${f === k ? "" : "btn-quiet"}`} aria-current={f === k ? "page" : undefined}>

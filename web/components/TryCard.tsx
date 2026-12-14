@@ -28,8 +28,8 @@ export function TryCard({ wallet }: { wallet: string }) {
   const total = h?.checks?.length ?? 0;
 
   return (
-    <section aria-labelledby="try" className="card">
-      <h2 id="try" className="text-2xl font-bold">Try it now, with no wallet and no money</h2>
+    <section aria-labelledby="try" className="card sm:p-10">
+      <h2 id="try" className="text-3xl font-black tracking-[-0.03em]">Try it now, with no wallet and no money</h2>
       <p className="mt-1 text-muted">One click simulates a real harvest on mainnet for a public sample wallet. SIMULATED, NOTHING SENT.</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="btn" onClick={go} disabled={busy}>{busy ? "Simulating…" : "Simulate a harvest"}</button>
@@ -38,16 +38,16 @@ export function TryCard({ wallet }: { wallet: string }) {
       {busy ? <p className="mt-3 text-muted" role="status">Reading the wallet from CoinGecko and simulating on mainnet. This takes up to 20 seconds.</p> : null}
       {err ? <p className="mt-3 font-semibold text-[var(--red)]" role="alert">{err}</p> : null}
       {res ? (
-        <div className="mt-4 rounded-2xl bg-white p-4" aria-live="polite">
+        <div className="mt-6 rounded-2xl bg-[var(--tint)] p-5" aria-live="polite">
           <p className="banner banner-sim">SIMULATED, NOTHING SENT</p>
           {res.picked && h?.quote ? (
             <>
               <p className="mt-3">It picked <strong>{res.picked.symbol}</strong>, the biggest loss in this wallet that passes the checks.</p>
               <dl className="num mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-2xl font-extrabold">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
-                <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-2xl font-extrabold">{before === null ? "n/a" : exact(before)}</dd></div>
-                <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-2xl font-extrabold">{after === null ? "n/a" : exact(after)}</dd></div>
-                <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-2xl font-extrabold">{pct2(h.quote.costPct)}</dd></div>
+                <div><dt className="text-sm text-muted">Loss it would book</dt><dd className="text-3xl font-black tracking-tight">{usd(res.outcome?.numbers.lossUsd)}</dd></div>
+                <div><dt className="text-sm text-muted">You hold before</dt><dd className="text-3xl font-black tracking-tight">{before === null ? "n/a" : exact(before)}</dd></div>
+                <div><dt className="text-sm text-muted">You hold after</dt><dd className="text-3xl font-black tracking-tight">{after === null ? "n/a" : exact(after)}</dd></div>
+                <div><dt className="text-sm text-muted">Round trip cost</dt><dd className="text-3xl font-black tracking-tight">{pct2(h.quote.costPct)}</dd></div>
               </dl>
               <p className="mt-3"><span className={`chip ${passed === total ? "chip-green" : "chip-red"}`}>{passed} of {total} checks passed</span></p>
             </>

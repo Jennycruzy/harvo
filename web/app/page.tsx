@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/Shell";
 import { Chip } from "@/components/Chip";
+import { DayStrip } from "@/components/DayStrip";
+import { HeroForm } from "@/components/HeroForm";
+import { RoundTrip } from "@/components/RoundTrip";
 import { RunCard } from "@/components/RunCard";
 import { TryCard } from "@/components/TryCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
+import type { IndexEntry } from "@agent/record";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +18,14 @@ async function latest() {
     const lastHarvest = [...idx.runs].reverse().find((r) => r.harvested > 0);
     const lastRun = idx.runs.at(-1);
     return {
-      count: idx.runs.length,
+      runs: idx.runs,
       harvests: idx.runs.reduce((s, r) => s + r.harvested, 0),
+      receipts: idx.runs.filter((r) => r.memoSig).length,
       harvest: lastHarvest ? await loadRun(lastHarvest.n) : null,
       check: lastRun ? await loadRun(lastRun.n) : null,
     };
   } catch {
-    return { count: 0, harvests: 0, harvest: null, check: null };
+    return { runs: [] as IndexEntry[], harvests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -31,31 +36,77 @@ const steps = [
   ["Every run is public", "Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained receipt on chain. Revoke in one tap."],
 ];
 
+const sources = [
+  ["CoinGecko", "Average cost from wallet profit and loss, holdings from wallet balances, prices to check every swap quote, token safety fields, pool depth to size each trade, and categories to find similar coins. Every number on a run shows the endpoint it came from, the values used and a fingerprint (sha256) of the full response."],
+  ["Solana", "A capped token permission you sign, one atomic Jupiter transaction for sell and buy back, memo receipts that chain every run, and Blinks to grant, top up or revoke from a link."],
+];
+
 export default async function Landing() {
-  const { count, harvest, check, harvests } = await latest();
+  const { runs, harvest, check, harvests, receipts } = await latest();
   return (
     <>
       <Header />
-      <main id="main" className="mx-auto max-w-5xl px-4">
-        <section className="py-12 sm:py-20">
-          <h1 className="max-w-3xl text-4xl font-extrabold leading-tight tracking-tight text-green-ink sm:text-6xl">
-            Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-muted">
-            Tax-loss harvesting means selling a coin that is worth less than you paid, so the loss counts on your tax return, then buying it back so you still own it. Harvo does it for you.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/app/dry-run" className="btn">Try it on any wallet</Link>
-            <Link href="/app/runs" className="btn btn-quiet">See every run</Link>
-            <Link href="/app/setup" className="btn btn-quiet">Set it up</Link>
+      <main id="main">
+        <section className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 pb-16 pt-6 sm:px-10 lg:min-h-[calc(100svh-76px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:pb-10">
+          <div className="fade-in">
+            <h1 className="text-[clamp(44px,5.4vw,80px)] font-black leading-[0.95] tracking-[-0.045em]">
+              Book the loss.{" "}<br /><span className="text-cobalt">Keep&nbsp;the&nbsp;coin.</span>
+            </h1>
+            <p className="mt-6 max-w-[30em] text-[19px] leading-relaxed text-[#2a3160]">
+              Harvo is an AI agent on Solana. Every 30 minutes it checks what you paid for each coin against today&apos;s price on CoinGecko. When one is down, it sells and buys it back in one transaction, so the loss counts for tax and the coin stays in your wallet.
+            </p>
+            <HeroForm />
+            <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+              <span>Read only. No signing to look.</span>
+              <span>Prices and your cost from <b className="text-ink">CoinGecko</b></span>
+              <Link href="/app/setup">Set up the agent</Link>
+            </p>
+          </div>
+          <RoundTrip />
+        </section>
+
+        <section aria-labelledby="record" className="field mx-3 sm:mx-6">
+          <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-10 sm:py-20">
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+              <div>
+                <h2 id="record" className="max-w-2xl text-4xl font-black leading-[1.02] tracking-[-0.035em] sm:text-5xl">It checks every 30 minutes, and every check is on the record.</h2>
+                <p className="mt-4 max-w-xl text-lg text-white/85">One bar per check over the last day, read live from the public record. Click any bar to see the CoinGecko numbers behind it.</p>
+              </div>
+              <dl className="num grid grid-cols-3 gap-6 sm:gap-10">
+                {[["Checks", runs.length], [harvests === 1 ? "Harvest" : "Harvests", harvests], ["Receipts", receipts]].map(([k, v]) => (
+                  <div key={String(k)}><dt className="text-sm text-white/80">{k}</dt><dd className="text-4xl font-black tracking-tight sm:text-5xl">{v}</dd></div>
+                ))}
+              </dl>
+            </div>
+            <div className="mt-12"><DayStrip runs={runs} /></div>
+            <p className="mt-8"><Link href="/app/runs" className="btn btn-light">See every run</Link></p>
           </div>
         </section>
 
-        <div className="pb-12"><TryCard wallet={SAMPLE_WALLETS[0]!.address} /></div>
+        <section aria-labelledby="how" className="mx-auto grid max-w-[1240px] gap-10 px-5 py-20 sm:px-10 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:py-28">
+          <div>
+            <h2 id="how" className="text-4xl font-black leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:sticky lg:top-10">How it works</h2>
+          </div>
+          <ol className="space-y-px overflow-hidden rounded-3xl bg-line shadow-[var(--shadow)]">
+            {steps.map(([t, d], i) => (
+              <li key={t} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4 bg-white p-6 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:p-8">
+                <span className="num text-4xl font-black leading-none text-cobalt sm:text-5xl" aria-hidden="true">{i + 1}</span>
+                <div>
+                  <h3 className="text-xl font-extrabold sm:text-2xl">{t}</h3>
+                  <p className="mt-2 text-muted">{d}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-        <section aria-labelledby="latest" className="pb-12">
-          <h2 id="latest" className="text-2xl font-bold">Latest harvest</h2>
-          <div className="mt-4">
+        <section className="mx-auto max-w-[1240px] px-5 sm:px-10">
+          <TryCard wallet={SAMPLE_WALLETS[0]!.address} />
+        </section>
+
+        <section aria-labelledby="latest" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
+          <h2 id="latest" className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">Latest harvest</h2>
+          <div className="mt-6">
             {harvest ? <RunCard run={harvest} /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
             {check ? (
               <p className="mt-4 flex flex-wrap items-center gap-2">
@@ -64,43 +115,32 @@ export default async function Landing() {
                 {check.alerts?.includes("MISSED") ? <Chip code="MISSED" /> : check.owners.flatMap((o) => o.coins).map((c) => <span key={c.mint} className="inline-flex items-center gap-1"><span className="text-sm">{c.symbol}</span><Chip code={c.code} /></span>)}
               </p>
             ) : null}
-            <p className="mt-2 text-sm text-muted num">{count} {count === 1 ? "run" : "runs"} published, {harvests} {harvests === 1 ? "harvest" : "harvests"}, all read live from the public record.</p>
           </div>
         </section>
 
-        <section aria-labelledby="how" className="pb-12">
-          <h2 id="how" className="text-2xl font-bold">How it works</h2>
-          <ol className="mt-4 grid gap-4 sm:grid-cols-2">
-            {steps.map(([t, d], i) => (
-              <li key={t} className="card">
-                <p className="num text-sm font-bold text-green-ink">Step {i + 1}</p>
-                <h3 className="mt-1 text-xl font-bold">{t}</h3>
-                <p className="mt-2 text-muted">{d}</p>
-              </li>
+        <section aria-labelledby="sources" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
+          <h2 id="sources" className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">Where every number comes from</h2>
+          <dl className="mt-6 divide-y divide-line border-y border-line">
+            {sources.map(([k, v]) => (
+              <div key={k} className="grid gap-2 py-6 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-8">
+                <dt className="text-2xl font-black tracking-tight text-cobalt">{k}</dt>
+                <dd className="max-w-3xl text-[17px] text-[#2a3160]">{v}</dd>
+              </div>
             ))}
-          </ol>
+          </dl>
         </section>
 
-        <section className="grid gap-4 pb-12 sm:grid-cols-2">
-          <div className="card-line">
-            <h2 className="text-xl font-bold">What CoinGecko does here</h2>
-            <p className="mt-2 text-muted">Average cost from wallet profit and loss, holdings from wallet balances, prices to check every swap quote, token safety fields, pool depth to size each trade, and categories to find similar coins. Every number on a run shows the endpoint it came from, the values used and a fingerprint (sha256) of the full response.</p>
+        <section id="limits" aria-labelledby="lim" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
+          <div className="card sm:p-10">
+            <h2 id="lim" className="text-3xl font-black tracking-[-0.03em]">Limits and safety</h2>
+            <ul className="mt-5 grid gap-x-10 gap-y-4 text-muted md:grid-cols-2">
+              <li>You give the agent a capped permission on chosen coins. It can move at most that cap, and only through a one-step sell and buy back that it simulates and checks before sending.</li>
+              <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>
+              <li>A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.</li>
+              <li>Same-coin buy back books the loss under current US rules. A proposed US bill would change that. In the UK, Canada and Australia it does not, so choose the 31-day pack there. Not tax advice.</li>
+              <li>The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.</li>
+            </ul>
           </div>
-          <div className="card-line">
-            <h2 className="text-xl font-bold">What Solana does here</h2>
-            <p className="mt-2 text-muted">A capped token permission you sign, one atomic Jupiter transaction for sell and buy back, memo receipts that chain every run, and Blinks to grant, top up or revoke from a link.</p>
-          </div>
-        </section>
-
-        <section id="limits" aria-labelledby="lim" className="card pb-6">
-          <h2 id="lim" className="text-xl font-bold">Limits and safety</h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
-            <li>You give the agent a capped permission on chosen coins. It can move at most that cap, and only through a one-step sell and buy back that it simulates and checks before sending.</li>
-            <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>
-            <li>A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.</li>
-            <li>Same-coin buy back books the loss under current US rules. A proposed US bill would change that. In the UK, Canada and Australia it does not, so choose the 31-day pack there. Not tax advice.</li>
-            <li>The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.</li>
-          </ul>
         </section>
       </main>
       <Footer />

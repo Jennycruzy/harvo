@@ -1,29 +1,34 @@
 import Link from "next/link";
 import { Attribution } from "./Attribution";
 import { BlinkLinks } from "./BlinkLinks";
+import { Logo } from "./Logo";
 
 const nav = [
   { href: "/app", label: "Portfolio" },
   { href: "/app/runs", label: "Every run" },
   { href: "/app/dry-run", label: "Try a wallet" },
-  { href: "/app/setup", label: "Set up" },
   { href: "/app/replay", label: "Replay" },
   { href: "/app/verify", label: "Verify" },
 ];
 
-export function Header() {
+export function Header({ onField = false }: { onField?: boolean }) {
+  const ink = onField ? "text-white" : "text-ink";
   return (
-    <header className="border-b border-line bg-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="text-xl font-extrabold tracking-tight text-green-ink no-underline">
+    <header>
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 sm:px-10">
+        <Link href="/" className={`flex items-center gap-2.5 text-[22px] font-black tracking-tight no-underline ${ink}`}>
+          <Logo ink={onField ? "#fff" : "#1636E8"} fg={onField ? "#1636E8" : "#fff"} />
           Harvo
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+        <nav aria-label="Main" className="-mx-5 flex items-center gap-x-5 overflow-x-auto px-5 text-[15px] font-medium whitespace-nowrap [scrollbar-width:none] max-sm:w-[calc(100%+2.5rem)] sm:mx-0 sm:flex-wrap sm:px-0">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="py-2 text-ink no-underline hover:underline">
+            <Link key={n.href} href={n.href} className={`py-2 no-underline opacity-80 transition-opacity hover:opacity-100 ${ink}`}>
               {n.label}
             </Link>
           ))}
+          <Link href="/app/setup" className={onField ? "btn btn-light min-h-[40px] px-4 text-[15px]" : "btn min-h-[40px] px-4 text-[15px]"}>
+            Set up
+          </Link>
         </nav>
       </div>
     </header>
@@ -32,28 +37,35 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-line bg-panel">
-      <div className="mx-auto max-w-5xl space-y-2 px-4 py-8 text-sm text-muted">
-        <p>Not tax advice. Rules differ by country and may change.</p>
-        <Attribution />
-        <BlinkLinks compact />
-        <p>
-          <Link href="/#limits">Limits and safety</Link>
-        </p>
+    <footer className="field mt-20 rounded-none">
+      <div className="mx-auto grid max-w-[1240px] gap-8 px-5 py-12 sm:grid-cols-[1.2fr_1fr] sm:px-10">
+        <div>
+          <p className="flex items-center gap-2.5 text-2xl font-black tracking-tight"><Logo ink="#fff" fg="#1636E8" /> Harvo</p>
+          <p className="mt-3 max-w-md text-[17px] text-white/85">Book the loss. Keep the coin. An AI agent on Solana that checks your coins every 30 minutes.</p>
+        </div>
+        <div className="space-y-2 text-sm text-white/85 [&_a]:text-white [&_.text-muted]:text-white/85">
+          <p>Not tax advice. Rules differ by country and may change.</p>
+          <Attribution />
+          <BlinkLinks compact />
+          <p><Link href="/#limits">Limits and safety</Link></p>
+        </div>
       </div>
     </footer>
   );
 }
 
+/** App pages: a cobalt band with the title, then the work on the ice ground. */
 export function Page({ title, lead, children }: { title: string; lead?: string; children: React.ReactNode }) {
   return (
     <>
-      <Header />
-      <main className="mx-auto max-w-5xl px-4 pt-8">
-        <h1 className="text-3xl font-extrabold tracking-tight text-green-ink sm:text-4xl">{title}</h1>
-        {lead ? <p className="mt-2 max-w-2xl text-lg text-muted">{lead}</p> : null}
-        <div className="mt-6">{children}</div>
-      </main>
+      <div className="field rounded-none rounded-b-[36px] pb-10">
+        <Header onField />
+        <div className="mx-auto max-w-[1240px] px-5 pt-6 sm:px-10 sm:pt-10">
+          <h1 className="text-4xl font-black leading-[1.02] tracking-[-0.035em] sm:text-6xl">{title}</h1>
+          {lead ? <p className="mt-3 max-w-2xl text-lg text-white/85">{lead}</p> : null}
+        </div>
+      </div>
+      <main id="main" className="mx-auto max-w-[1240px] px-5 pt-10 sm:px-10">{children}</main>
       <Footer />
     </>
   );

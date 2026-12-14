@@ -1,0 +1,100 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { HERO_COINS } from "@/lib/samples";
+
+const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const usd = (n: number) => "$" + n.toFixed(2);
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The landing picture: one real wallet's fallen coins, harvested one by one as a labelled simulation. */
+export function RoundTrip() {
+  const [i, setI] = useState(0);
+  const [look, setLook] = useState<"in" | "out">("in");
+  const [nowScale, setNowScale] = useState(1);
+  const [loss, setLoss] = useState(0);
+  const [total, setTotal] = useState(0);
+  const tok = useRef<HTMLSpanElement>(null);
+  const finalTotal = HERO_COINS.reduce((s, c) => s + c.lossUsd, 0);
+
+  useEffect(() => {
+    let alive = true;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      setI(0); setNowScale(Math.max(0.015, HERO_COINS[0]!.nowUsd / HERO_COINS[0]!.paidUsd)); setLoss(HERO_COINS[0]!.lossUsd); setTotal(finalTotal);
+      return;
+    }
+    const count = (from: number, to: number, ms: number, set: (n: number) => void) =>
+      new Promise<void>((done) => {
+        const t0 = performance.now();
+        const f = (t: number) => {
+          if (!alive) return done();
+          const p = Math.min(1, (t - t0) / ms);
+          set(from + (to - from) * (1 - Math.pow(1 - p, 4)));
+          if (p < 1) requestAnimationFrame(f); else done();
+        };
+        requestAnimationFrame(f);
+      });
+    (async () => {
+      while (alive) {
+        let run = 0;
+        setTotal(0);
+        for (let k = 0; k < HERO_COINS.length && alive; k++) {
+          const c = HERO_COINS[k]!;
+          setLook("out"); await wait(250); if (!alive) return;
+          setI(k); setNowScale(1); setLoss(0); setLook("in");
+          await wait(450); setNowScale(Math.max(0.015, c.nowUsd / c.paidUsd)); await wait(1100);
+          tok.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(44px)", offset: 0.45 }, { transform: "translateX(44px)", offset: 0.55 }, { transform: "translateX(0)" }], { duration: 1200, easing: "cubic-bezier(0.77,0,0.175,1)" });
+          await wait(1200);
+          const from = run; run += c.lossUsd;
+          await Promise.all([count(0, c.lossUsd, 900, setLoss), count(from, run, 900, setTotal)]);
+          await wait(1800);
+        }
+        await wait(2500);
+      }
+    })();
+    return () => { alive = false; };
+  }, [finalTotal]);
+
+  const c = HERO_COINS[i]!;
+  const swap = `transition-[opacity,transform,filter] duration-300 ease-[var(--ease-out)] ${look === "out" ? "opacity-0 translate-y-2 blur-[3px]" : ""}`;
+  return (
+    <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: six coins below cost, ${usd(finalTotal)} of losses booked, every coin kept.`}>
+      <div className="flex items-start justify-between gap-3 text-[13px] font-medium">
+        <span className="opacity-85">A real wallet, read 13 Dec. Simulated, nothing sent.</span>
+        <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">Simulation</span>
+      </div>
+      <div className="mt-4 rounded-3xl bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(4,10,60,.55)] sm:p-6" aria-hidden="true">
+        <div className={`flex items-center gap-3.5 ${swap}`}>
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[conic-gradient(from_200deg,#FFB547,#FF6B4A,#FFB547)] text-sm font-black text-white">{c.symbol.slice(0, 2).toUpperCase()}</span>
+          <div>
+            <p className="text-xl font-extrabold tracking-tight">{c.symbol}</p>
+            <p className="text-sm text-muted">{fmt(c.units)} coins in this wallet</p>
+          </div>
+        </div>
+        <div className={`mt-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2.5 text-sm ${swap}`}>
+          <span>You paid</span><span className="bar"><i style={{ animation: "none" }} /></span><b>{usd(c.paidUsd)}</b>
+          <span>Worth now</span>
+          <span className="bar now"><i style={{ animation: "none", transform: `scaleX(${nowScale})`, transition: "transform 1.1s var(--ease-out)" }} /></span>
+          <b>{usd(c.nowUsd)}</b>
+        </div>
+        <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line px-4 py-3.5">
+          <div className="min-w-0 flex-1 text-sm"><b className="block text-[15px]">Sell</b>{fmt(c.units)} {c.symbol}</div>
+          <div className="relative h-6 w-16 shrink-0"><span ref={tok} className="absolute left-0 top-0.5 size-5 rounded-full bg-cobalt shadow-[0_0_0_4px_var(--cobalt-soft)]" /></div>
+          <div className="min-w-0 flex-1 text-right text-sm"><b className="block text-[15px]">Buy back</b>{fmt(c.units)} {c.symbol}</div>
+        </div>
+        <p className="mt-2 text-xs text-muted">One Solana transaction. Both steps happen together, or neither does.</p>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="cell"><small className="block text-[13px] text-muted">Loss booked</small><strong className="nowrap block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[30px]">{usd(loss)}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Still in your wallet</small><strong className="nowrap block text-[20px] font-black tracking-tight text-cobalt sm:text-[30px]">{fmt(c.units)}</strong></div>
+        </div>
+      </div>
+      <div className="mt-5 flex items-baseline justify-between gap-3">
+        <span className="text-[15px]">This wallet, {HERO_COINS.length} coins</span>
+        <strong className="nowrap text-[34px] font-black tracking-[-0.04em] sm:text-[44px]" aria-hidden="true">{usd(total)}</strong>
+      </div>
+      <div className="mt-2 flex gap-1.5" aria-hidden="true">
+        {HERO_COINS.map((x, k) => <span key={x.symbol} className={`h-1.5 w-7 rounded-full transition-colors duration-300 ${k <= i ? "bg-white" : "bg-white/30"}`} />)}
+      </div>
+    </div>
+  );
+}
