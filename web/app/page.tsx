@@ -7,7 +7,9 @@ import { RoundTrip } from "@/components/RoundTrip";
 import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
+import { statesFor } from "@/lib/server/landing";
 import type { IndexEntry } from "@agent/record";
+import type { HarvestState } from "@agent/landed";
 
 export const dynamic = "force-dynamic";
 
@@ -16,15 +18,18 @@ async function latest() {
     const idx = await loadIndex();
     const lastHarvest = [...idx.runs].reverse().find((r) => r.harvested > 0);
     const lastRun = idx.runs.at(-1);
+    const harvest = lastHarvest ? await loadRun(lastHarvest.n) : null;
+    const check = lastRun ? await loadRun(lastRun.n) : null;
     return {
+      states: await statesFor([harvest, check].filter((r): r is NonNullable<typeof r> => r !== null)).catch(() => ({} as Record<string, HarvestState>)),
       runs: idx.runs,
       harvests: idx.runs.reduce((s, r) => s + r.harvested, 0),
       receipts: idx.runs.filter((r) => r.memoSig).length,
-      harvest: lastHarvest ? await loadRun(lastHarvest.n) : null,
-      check: lastRun ? await loadRun(lastRun.n) : null,
+      harvest,
+      check,
     };
   } catch {
-    return { runs: [] as IndexEntry[], harvests: 0, receipts: 0, harvest: null, check: null };
+    return { states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -41,7 +46,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const { runs, harvest, check, harvests, receipts } = await latest();
+  const { runs, harvest, check, harvests, receipts, states } = await latest();
   return (
     <>
       <LandingHeader />
@@ -115,12 +120,12 @@ export default async function Landing() {
         <section aria-labelledby="latest" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
           <h2 id="latest" className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">Latest harvest</h2>
           <div className="mt-6">
-            {harvest ? <RunCard run={harvest} /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
+            {harvest ? <RunCard run={harvest} states={states} /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
             {check ? (
               <p className="mt-4 flex flex-wrap items-center gap-2">
                 <strong>Latest check:</strong>
                 <span className="num">run {check.n}, {check.slot.slice(11, 16)} UTC</span>
-                {check.alerts?.includes("MISSED") ? <Chip code="MISSED" /> : check.owners.flatMap((o) => o.coins).map((c) => <span key={c.mint} className="inline-flex items-center gap-1"><span className="text-sm">{c.symbol}</span><Chip code={c.code} /></span>)}
+                {check.alerts?.includes("MISSED") ? <Chip code="MISSED" /> : check.owners.flatMap((o) => o.coins).map((c) => <span key={c.mint} className="inline-flex items-center gap-1"><span className="text-sm">{c.symbol}</span><Chip code={c.code} state={c.tx ? states[c.tx.signature] : null} /></span>)}
               </p>
             ) : null}
           </div>

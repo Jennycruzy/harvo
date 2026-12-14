@@ -3,11 +3,12 @@ import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { runKind } from "@agent/runkind";
+import { landingSentence, type HarvestState } from "@agent/landed";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 
 /** One recorded run, in plain words. Every figure comes from the run file. */
-export function RunCard({ run }: { run: RunFile }) {
+export function RunCard({ run, states = {} }: { run: RunFile; states?: Record<string, HarvestState> }) {
   const coins = run.owners.flatMap((o) => o.coins);
   const harvested = coins.filter((c) => c.code === "HARVESTED");
   const missed = run.alerts?.includes("MISSED");
@@ -42,9 +43,9 @@ export function RunCard({ run }: { run: RunFile }) {
           {coins.length === 0 ? <li className="text-muted">No coins were being watched in this slot.</li> : null}
           {coins.map((c) => (
             <li key={c.mint} className="flex flex-wrap items-center gap-2">
-              <Chip code={c.code} />
+              <Chip code={c.code} state={c.tx ? states[c.tx.signature] : null} />
               <span>
-                <strong>{c.symbol}</strong>: {displaySentence(c)}
+                <strong>{c.symbol}</strong>: {c.code === "PENDING" && c.tx ? landingSentence(states[c.tx.signature], displaySentence(c)) : displaySentence(c)}
               </span>
             </li>
           ))}

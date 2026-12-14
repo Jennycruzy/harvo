@@ -3,6 +3,7 @@ import { runKind } from "@agent/runkind";
 import { useState } from "react";
 import { canonical, GENESIS_HASH } from "@agent/canonical";
 import type { RunFile, RunIndex } from "@agent/record";
+import { checkHarvests, isHarvestTx, type ChainSeen } from "@agent/landed";
 
 async function sha256Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -44,6 +45,17 @@ export function VerifyView() {
         }
         ok = false;
         say(`Run ${f.n}: no receipt on chain carries this run's hash.`);
+      }
+      const sigs = [...new Set(runs.flatMap((f) => f.owners.flatMap((o) => o.coins.filter(isHarvestTx).map((c) => c.tx!.signature))))];
+      const seen: Record<string, ChainSeen> = {};
+      for (let i = 0; i < sigs.length; i += 50) {
+        const r = await fetch(`/api/landing?sigs=${sigs.slice(i, i + 50).join(",")}`);
+        if (r.ok) Object.assign(seen, await r.json());
+      }
+      say(sigs.length ? `Checking ${sigs.length} harvest transaction${sigs.length === 1 ? "" : "s"} on chain.` : "No harvest transactions in the record yet.");
+      for (const h of checkHarvests(runs, seen)) {
+        if (!h.ok) ok = false;
+        say(h.line);
       }
       say(ok ? "Everything checks out." : "Some checks failed. See above.");
     } catch {

@@ -45,6 +45,13 @@ export function chipFor(code: string): { kind: ChipKind; label: string } {
   return { kind: "grey", label: labels[code] ?? code };
 }
 
+/** The chip for a harvest that was only sent: what the chain says decides it, not the code in the record. */
+export function chipForState(code: string, state?: string | null): { kind: ChipKind; label: string } {
+  if (code === "PENDING" && state === "did_not_land") return { kind: "grey", label: "Did not land" };
+  if (code === "PENDING" && state === "landed") return { kind: "green", label: "Landed" };
+  return chipFor(code);
+}
+
 /** Up to six decimals, no trailing zeros, thousands separators. */
 export const exact = (n: number): string => {
   if (!Number.isFinite(n)) return "unknown";

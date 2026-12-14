@@ -1,5 +1,6 @@
 import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
+import { landingSentence, type HarvestState } from "@agent/landed";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 import { PlainCheckText } from "./PlainCheckText";
@@ -25,7 +26,7 @@ function Pair({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | null }) {
+export function CoinStory({ c, decimals, state = null }: { c: CoinRecord; decimals: number | null; state?: HarvestState | null }) {
   const n = c.numbers;
   const isTest = isTestHarvest(c);
   const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
@@ -33,12 +34,12 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
   const after = c.after && decimals !== null ? rawUnits(c.after.ownerUnits, decimals) : null;
   const bought = before !== null && after !== null && sold !== null ? after - (before - sold) : null;
   const harvested = c.code === "HARVESTED";
-  const sentence = displaySentence(c);
+  const sentence = c.code === "PENDING" ? landingSentence(state, displaySentence(c)) : displaySentence(c);
   return (
     <section className="card-line space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-xl font-bold">{c.symbol}</h3>
-        <Chip code={c.code} />
+        <Chip code={c.code} state={state} />
       </div>
       <p>{sentence}</p>
       <ReasonBlock reason={c.reason} />
@@ -50,7 +51,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
         {n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {n.avgCostUsd != null ? <Pair k="Average cost" v={<>{usd(n.avgCostUsd, 4)}{n.costSource ? <span className="block text-xs font-normal text-muted">{String(n.costSource)}</span> : null}</>} /> : null}
         {n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
-        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest ? 0 : n.lossUsd)} /> : null}
+        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : null}
         {n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
       {c.quote ? (
@@ -70,7 +71,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
         </div>
       ) : null}
       {c.sim ? <p className="num text-sm text-muted">Simulation: {c.sim.err ? "error" : "no error"}, {c.sim.bytes} bytes, {c.sim.unitsConsumed.toLocaleString("en-US")} compute units.</p> : null}
-      {c.tx ? <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({c.tx.status.toLowerCase()})</p> : null}
+      {c.tx ? <p>Transaction: <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">{short(c.tx.signature)} on Solscan ↗</a> ({state === "did_not_land" ? "did not land" : state === "landed" ? "landed" : c.tx.status.toLowerCase()})</p> : null}
       <div>
         <h4 className="font-bold">Where the numbers came from</h4>
         <p className="mt-1 text-sm text-muted">Each CoinGecko response is shown with its endpoint, the values used, and a fingerprint (sha256) of the full response. The responses themselves are not republished.</p>
@@ -94,7 +95,7 @@ export function CoinStory({ c, decimals }: { c: CoinRecord; decimals: number | n
   );
 }
 
-export function RunStory({ run, decimals = {}, recorded = false }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean }) {
+export function RunStory({ run, decimals = {}, recorded = false, states = {} }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean; states?: Record<string, HarvestState> }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +103,7 @@ export function RunStory({ run, decimals = {}, recorded = false }: { run: RunFil
         <span className="num">{utcStamp(run.slot)}</span>
       </div>
       {run.alerts?.filter((a) => a !== TEST_NOTE && a !== "manual harvest").length ? <p className="card">{run.alerts.filter((a) => a !== TEST_NOTE && a !== "manual harvest").join(" · ")}</p> : null}
-      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} />))}
+      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} />))}
       <section className="card">
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>
