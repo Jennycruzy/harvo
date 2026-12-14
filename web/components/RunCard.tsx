@@ -52,7 +52,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
           ))}
         </ul>
       ) : null}
-      {!missed && coins.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" watched={run.owners.flatMap((o) => o.coins.map((c) => c.mint))} /> : null}
+      {!missed ? run.owners.filter((o) => o.coins.some((c) => c.code === "BUDGET_SPENT")).map((o) => <TopUpHint key={o.owner} className="mt-3" watched={o.coins.map((c) => c.mint)} />) : null}
       {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} /> : null}
       {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
       <p className="mt-3 text-sm">

@@ -44,7 +44,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         <Chip code={c.code} state={state} />
       </div>
       <p>{sentence}</p>
-      {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} /> : null}
+      {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} noLine /> : null}
       <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
