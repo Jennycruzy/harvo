@@ -12,13 +12,21 @@ export interface SendResult {
  */
 export async function sendChecked(c: Connection, agent: Keypair, tx: VersionedTransaction, confirmMs = 60_000): Promise<SendResult> {
   tx.sign([agent]);
-  const signature = await c.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 3 });
+  const raw = tx.serialize();
+  const signature = await c.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
   const deadline = Date.now() + confirmMs;
+  let lastSend = Date.now();
   while (Date.now() < deadline) {
     const st = await c.getSignatureStatuses([signature]);
     const s = st.value[0];
     if (s?.err) throw new Error(`transaction failed on chain: ${JSON.stringify(s.err)}`);
     if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return { signature, status: "CONFIRMED" };
+    // The same signed bytes are sent again every two seconds until they land or the blockhash runs out.
+    // Sending them twice can never make two transactions: the network keeps one per signature.
+    if (Date.now() - lastSend >= 2000) {
+      lastSend = Date.now();
+      await c.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => undefined);
+    }
     await new Promise((r) => setTimeout(r, 1500));
   }
   return { signature, status: "PENDING" };
