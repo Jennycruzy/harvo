@@ -41,3 +41,11 @@ export function TopUpHint({ watched, className = "", inSetup = false, noLine = f
     </p>
   );
 }
+
+/** A Top up button that opens the Blink for these coins on dial.to; the setup page has the in-page button once a wallet is connected. */
+export function TopUpButton({ watched }: { watched: string[] }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  if (!origin) return null;
+  return <a className="btn btn-quiet mt-2" href={dialUrl(origin + topUpPath(watched))} target="_blank" rel="noreferrer">Top up</a>;
+}

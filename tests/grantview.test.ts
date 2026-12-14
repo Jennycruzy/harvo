@@ -32,3 +32,26 @@ describe("grant view", () => {
     expect(v.rows[0]!.twinMint).toBeNull();
   });
 });
+
+describe("budgetState", () => {
+  const agent = "AgentKey";
+  it("reads no delegate as used up, which is what the token program leaves after the whole budget is sold", async () => {
+    const { budgetState } = await import("../agent/grantview.js");
+    expect(budgetState({ delegate: null, delegatedAmount: 0n, balance: 5n }, agent, 6)).toEqual({ kind: "used_up" });
+    expect(budgetState({ delegate: agent, delegatedAmount: 0n, balance: 5n }, agent, 6)).toEqual({ kind: "used_up" });
+  });
+  it("reads what is left in coin units while the agent holds the permission", async () => {
+    const { budgetState } = await import("../agent/grantview.js");
+    expect(budgetState({ delegate: agent, delegatedAmount: 2_500_000n, balance: 9n }, agent, 6)).toEqual({ kind: "active", leftUnits: 2.5 });
+  });
+  it("says so when another app holds the permission", async () => {
+    const { budgetState } = await import("../agent/grantview.js");
+    expect(budgetState({ delegate: "Other", delegatedAmount: 10n, balance: 9n }, agent, 6)).toEqual({ kind: "replaced" });
+  });
+  it("puts the chain state on each row of the grant view", async () => {
+    const { grantView } = await import("../agent/grantview.js");
+    const f = { hash: "h", grantSig: "s", settings: { owner: "O", thresholdPct: 10, minLossUsd: 1, maxCostPct: 1, country: "US", coins: [{ mint: "MintA", symbol: "REAL", decimals: 6, ata: "a", budget: "3860024983", pack: "same" }] } } as never;
+    expect(grantView(f, { MintA: { kind: "used_up" } }).rows[0]!.budget).toEqual({ kind: "used_up" });
+    expect(grantView(f).rows[0]!.budget).toBeNull();
+  });
+});

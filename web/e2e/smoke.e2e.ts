@@ -394,3 +394,17 @@ test("run 1 and the runs page tell the same story about when the timer started",
   await page.goto("/app/runs");
   await expect(page.getByText(note)).toBeVisible();
 });
+
+test("setup reads the budget from the chain: a used-up permission is not shown as live budget", async ({ page }) => {
+  await page.goto("/app/setup");
+  const grant = page.locator("#live-grant").locator("..");
+  await expect(grant).toBeVisible();
+  await expect(grant.getByText(/budget 3,860/)).toHaveCount(0);
+  const used = grant.locator("[data-budget-used-up]");
+  if (await used.count()) {
+    await expect(used.first()).toHaveText("Budget used up");
+    await expect(grant.getByRole("link", { name: "Top up" })).toBeVisible();
+  } else {
+    await expect(grant.getByText(/budget left|could not be read|Another app/).first()).toBeVisible();
+  }
+});

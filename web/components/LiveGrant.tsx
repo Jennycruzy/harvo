@@ -1,11 +1,13 @@
-import { grantView } from "@agent/grantview";
+import { grantView, type BudgetState } from "@agent/grantview";
+import { TopUpButton } from "./TopUp";
 import type { OwnerFile } from "@agent/owners";
 import { short, solscanAcct, solscanTx, units } from "@/lib/format";
 
 /** The demo owner's current grant, read from the public record. Read only. */
-export function LiveGrant({ file }: { file: OwnerFile | null }) {
+export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?: Record<string, BudgetState | null> }) {
   if (!file) return null;
-  const g = grantView(file);
+  const g = grantView(file, chain);
+  const watched = g.rows.map((r) => r.mint);
   return (
     <section className="card" aria-labelledby="live-grant">
       <h2 id="live-grant" className="text-xl font-bold">Live grant on the demo wallet</h2>
@@ -19,7 +21,12 @@ export function LiveGrant({ file }: { file: OwnerFile | null }) {
       <ul className="mt-4 space-y-2">
         {g.rows.map((r) => (
           <li key={r.mint} className="card-line">
-            <strong>{r.symbol}</strong> <span className="num text-muted">budget {units(r.budgetUnits)} {r.symbol}</span>
+            <strong>{r.symbol}</strong>{" "}
+            {r.budget?.kind === "active" ? <span className="num text-muted">budget left {units(r.budget.leftUnits)} {r.symbol} (signed for {units(r.budgetUnits)})</span> : null}
+            {r.budget?.kind === "used_up" ? <span className="font-semibold" data-budget-used-up>Budget used up</span> : null}
+            {r.budget?.kind === "replaced" ? <span className="font-semibold">Another app now holds the permission on this coin</span> : null}
+            {!r.budget ? <span className="num text-muted">signed for {units(r.budgetUnits)} {r.symbol}; what is left could not be read just now</span> : null}
+            {r.budget?.kind === "used_up" ? <span className="block"><span className="text-sm">Harvest budget used up. Top up to keep harvesting.</span><br /><TopUpButton watched={watched} /></span> : null}
             <span className="block text-sm">{r.packLabel}{r.twinMint ? <> · similar coin <a href={solscanAcct(r.twinMint)} target="_blank" rel="noreferrer">{short(r.twinMint)}</a></> : null}</span>
           </li>
         ))}
