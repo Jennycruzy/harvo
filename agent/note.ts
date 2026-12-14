@@ -67,7 +67,7 @@ export async function modelText(facts: Fact[], instruction: string, o: ModelOpti
       method: "POST",
       headers: { authorization: `Bearer ${o.apiKey}`, "content-type": "application/json" },
       signal: o.timeoutMs ? AbortSignal.timeout(o.timeoutMs) : undefined,
-      body: JSON.stringify({ model: o.model, messages: [{ role: "user", content: prompt }], max_tokens: 300, temperature: 0.2 }),
+      body: JSON.stringify({ model: o.model, messages: [{ role: "user", content: prompt }], max_tokens: 1200, temperature: 0.2, reasoning: { effort: "low", exclude: true } }),
     });
     if (!res.ok) return null;
     const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -79,7 +79,8 @@ export async function modelText(facts: Fact[], instruction: string, o: ModelOpti
 }
 
 /** Free models to try in order. NOTE_MODEL may hold several ids separated by commas. */
-export const DEFAULT_NOTE_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
+// Nemotron models think before they answer: the request asks for low effort and leaves room for the answer.
+export const DEFAULT_NOTE_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"];
 export const parseModels = (value: string | undefined): string[] => (value ? value.split(",").map((m) => m.trim()).filter(Boolean) : DEFAULT_NOTE_MODELS);
 
 /**

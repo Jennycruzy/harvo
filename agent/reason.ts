@@ -40,7 +40,9 @@ export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
 /** The same facts as plain sentences. Used whenever no model text is available. */
 export function templateReason(c: Explained, extra: string[] = []): Reason {
   const facts = reasonFacts(c, extra);
-  return { text: `${c.symbol}: ${facts.map((f) => f.text).join(" ")}`, source: "template" };
+  // The outcome label (for example "SIMULATED, NOTHING SENT.") is shown next to the reason, so the template does not repeat it.
+  const text = facts.map((f) => f.text).join(" ").replace(/^[A-Z][A-Z ,]+\.\s*/, "");
+  return { text, source: "template" };
 }
 
 /**

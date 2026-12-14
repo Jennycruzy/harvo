@@ -57,3 +57,18 @@ describe("reason time budget", () => {
     expect((await budgetedReasons(undefined, 60_000)(coin)).source).toBe("template");
   });
 });
+
+describe("reason text and request", () => {
+  it("does not repeat the outcome label in the template", () => {
+    const t = templateReason({ ...coin, code: "SIMULATED" as never, sentence: "SIMULATED, NOTHING SENT. The agent would have sold and bought back this coin." }).text;
+    expect(t).not.toMatch(/^SIMULATED/);
+    expect(t).toMatch(/^The agent would have sold/);
+  });
+  it("asks thinking models for low effort and leaves room for the answer", async () => {
+    const f = reply("REAL was 98.8% below its average cost.");
+    await writeReason(coin, opts(f));
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.max_tokens).toBeGreaterThanOrEqual(1000);
+    expect(body.reasoning).toEqual({ effort: "low", exclude: true });
+  });
+});

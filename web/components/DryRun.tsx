@@ -101,9 +101,9 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
                   <h3 className="text-xl font-bold">Checks on the simulation</h3>
                   <ul className="mt-2 space-y-1">
                     {h.checks.map((c) => (
-                      <li key={c.name} className="flex flex-wrap items-baseline gap-2">
-                        <span className={`chip ${c.pass ? "chip-green" : "chip-red"}`}>{c.pass ? "Pass" : "Fail"}</span>
-                        <PlainCheckText k={c} decimals={dec} symbol={res.picked?.symbol ?? ""} />
+                      <li key={c.name} className="flex items-baseline gap-2">
+                        <span className={`chip shrink-0 ${c.pass ? "chip-green" : "chip-red"}`}>{c.pass ? "Pass" : "Fail"}</span>
+                        <span className="min-w-0 flex-1"><PlainCheckText k={c} decimals={dec} symbol={res.picked?.symbol ?? ""} /></span>
                       </li>
                     ))}
                   </ul>

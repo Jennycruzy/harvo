@@ -110,7 +110,7 @@ async function stepsFor(cg: CgClient, picked: PortfolioRow | null): Promise<DryR
 
 async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOptions): Promise<Reason | null> {
   if (!r.picked || !r.outcome) return null;
-  const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `${t.symbol} was tried first and stopped: ${t.sentence}`);
+  const others = r.tried.filter((t) => t.mint !== r.picked!.mint).map((t) => `Before ${r.picked!.symbol}, ${t.symbol} was tried and stopped. ${t.sentence}`);
   const d = r.steps.dip?.window;
   const sim = r.steps.similar?.pick;
   const stepFacts = [
