@@ -6,7 +6,7 @@ You sign one capped permission, it does the rest in single transactions on your 
 
 **Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
 
-![Landing page with the latest real run](docs/landing.png)
+![Landing page: a simulated harvest on a real wallet, labelled as a simulation](docs/landing.png)
 
 ## Proof: a real loss booked by the agent on its own
 
