@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Footer, Header } from "@/components/Shell";
+import { Footer, LandingHeader } from "@/components/Shell";
 import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
 import { RoundTrip } from "@/components/RoundTrip";
 import { RunCard } from "@/components/RunCard";
-import { TryCard } from "@/components/TryCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
 import type { IndexEntry } from "@agent/record";
@@ -45,7 +44,7 @@ export default async function Landing() {
   const { runs, harvest, check, harvests, receipts } = await latest();
   return (
     <>
-      <Header />
+      <LandingHeader />
       <main id="main">
         <section className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 pb-16 pt-6 sm:px-10 lg:min-h-[calc(100svh-76px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:pb-10">
           <div className="fade-in">
@@ -100,8 +99,17 @@ export default async function Landing() {
           </ol>
         </section>
 
-        <section className="mx-auto max-w-[1240px] px-5 sm:px-10">
-          <TryCard wallet={SAMPLE_WALLETS[0]!.address} />
+        <section aria-labelledby="try" className="mx-auto max-w-[1240px] px-5 sm:px-10">
+          <div className="card grid gap-6 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div>
+              <h2 id="try" className="text-3xl font-black tracking-[-0.03em]">Try it now, with no wallet and no money</h2>
+              <p className="mt-2 max-w-2xl text-muted">The app simulates a real harvest on mainnet for a public sample wallet and shows every check. Simulated, nothing sent.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href={`/app/dry-run?wallet=${SAMPLE_WALLETS[0]!.address}`} className="btn">Simulate on a sample wallet</Link>
+              <Link href="/app" className="btn btn-quiet">Open the app</Link>
+            </div>
+          </div>
         </section>
 
         <section aria-labelledby="latest" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">

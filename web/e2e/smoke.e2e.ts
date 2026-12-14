@@ -116,11 +116,14 @@ test("blink links are shown on setup and in the footer, and point at dial.to", a
   await noSideScroll(page);
 });
 
-test("landing leads with a one-click simulation that shows the result in place", async ({ page }) => {
+test("landing is its own page and leads into the app for the simulation", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Try it now, with no wallet and no money" })).toBeVisible();
-  await page.getByRole("button", { name: "Simulate a harvest" }).click();
+  await page.getByRole("link", { name: "Simulate on a sample wallet" }).click();
+  await expect(page).toHaveURL(/\/app\/dry-run\?wallet=/);
   await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText(/\d of \d checks passed/)).toBeVisible();
   await expect(page.getByText(/whose simulation passes every check|None of these coins can be harvested right now/).first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });

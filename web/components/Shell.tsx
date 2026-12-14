@@ -35,6 +35,32 @@ export function Header({ onField = false }: { onField?: boolean }) {
   );
 }
 
+/** The landing page is its own page: in-page links and one way into the app. */
+export function LandingHeader() {
+  const links = [
+    { href: "#record", label: "The record" },
+    { href: "#how", label: "How it works" },
+    { href: "#limits", label: "Limits" },
+  ];
+  return (
+    <header>
+      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-x-6 px-5 py-4 sm:px-10">
+        <Link href="/" className="flex items-center gap-2.5 text-[22px] font-black tracking-tight text-ink no-underline">
+          <Logo /> Harvo
+        </Link>
+        <nav aria-label="On this page" className="flex items-center gap-x-6 text-[15px] font-medium">
+          {links.map((n) => (
+            <a key={n.href} href={n.href} className="hidden py-2 text-ink no-underline opacity-80 transition-opacity hover:opacity-100 md:inline">
+              {n.label}
+            </a>
+          ))}
+          <Link href="/app" className="btn min-h-[42px] px-5 text-[15px]">Open the app</Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 export function Footer() {
   return (
     <footer className="field mt-20 rounded-none">
