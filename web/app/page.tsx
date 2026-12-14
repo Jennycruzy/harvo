@@ -7,6 +7,7 @@ import { RoundTrip } from "@/components/RoundTrip";
 import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
+import { landingRange } from "@/lib/server/range";
 import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
 import { harvestCounts, testNote } from "@agent/receipts";
@@ -53,10 +54,10 @@ async function latest() {
   }
 }
 
-const steps = [
+const steps = (range: string | null) => [
   ["Connect and choose", "Connect your wallet. Harvo reads your coins and your average cost from CoinGecko and lists the ones below cost."],
   ["Sign once", "You sign one capped permission, your harvest budget. It lets the agent move up to that amount of each chosen coin, and nothing more."],
-  ["The agent checks every 30 minutes", "When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. Over the last 30 days the median gap between a day's high and low was 7.2% for WIF, 6.4% for BONK and 7.4% for POPCAT (CoinGecko daily candles, read 13 Dec 2026)."],
+  ["The agent checks every 30 minutes", `When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it.${range ? ` ${range}` : ""}`],
   ["Every run is public", "Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained receipt on chain. Revoke in one tap."],
 ];
 
@@ -67,6 +68,7 @@ const sources = [
 
 export default async function Landing() {
   const { runs, harvest, check, harvests, tests, receipts, states, realRun } = await latest();
+  const range = await landingRange().catch(() => null);
   return (
     <>
       <LandingHeader />
@@ -117,7 +119,7 @@ export default async function Landing() {
             <h2 id="how" className="text-4xl font-black leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:sticky lg:top-10">How it works</h2>
           </div>
           <ol className="space-y-px overflow-hidden rounded-3xl bg-line shadow-[var(--shadow)]">
-            {steps.map(([t, d], i) => (
+            {steps(range).map(([t, d], i) => (
               <li key={t} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4 bg-white p-6 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:p-8">
                 <span className="num text-4xl font-black leading-none text-cobalt sm:text-5xl" aria-hidden="true">{i + 1}</span>
                 <div>

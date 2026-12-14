@@ -33,3 +33,18 @@ describe("dip window", () => {
     expect(dipWindow([], NOW)).toMatchObject({ hours: 0, drop: null, medianDailyRangePct: null });
   });
 });
+
+describe("the daily range wording", () => {
+  it("is written the same way everywhere, with the window named", async () => {
+    const { rangeLead, rangeText, CANDLE_HOURS } = await import("../agent/dip.js");
+    expect(rangeText(7.24, 6)).toBe("Over the last 6 whole days (hourly CoinGecko candles) the median gap between a day's high and low was 7.2%");
+    expect(rangeLead(1)).toContain("last 1 whole day (");
+    expect(CANDLE_HOURS).toBe(168);
+  });
+  it("the window the code reads is the one the words say", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(__dirname, "..", "agent", "cg.ts"), "utf8");
+    expect(src).toMatch(/poolHourly\(pool: string, limit = 168/);
+  });
+});

@@ -1,3 +1,4 @@
+import { rangeText } from "@agent/dip";
 import { noSimilarText } from "@agent/similartext";
 import type { CgRef } from "@agent/types";
 import type { DryRunSteps as Steps } from "@agent/dryrun";
@@ -32,7 +33,7 @@ export function DryRunSteps({ steps, symbol }: { steps: Steps; symbol: string })
             {w.drop ? (
               <p className="mt-1">In the last 24 hours {symbol} fell <strong>{pct2(w.drop.pct)}</strong>, from {usd(w.drop.highUsd, 6)} at {utcStamp(w.drop.highAt)} to {usd(w.drop.lowUsd, 6)} at {utcStamp(w.drop.lowAt)}. That is {w.drop.minutes >= 120 ? `${Math.round(w.drop.minutes / 60)} hours` : `${w.drop.minutes} minutes`} from top to bottom.</p>
             ) : <p className="mt-1">{symbol} made no lower low after a high in the last 24 hours.</p>}
-            {w.medianDailyRangePct != null ? <p className="mt-1 text-muted">Over the last {w.days} whole days the gap between a day's high and low was {pct2(w.medianDailyRangePct)} at the median, so a dip can open and close between two daily checks.</p> : null}
+            {w.medianDailyRangePct != null ? <p className="mt-1 text-muted">{rangeText(w.medianDailyRangePct, w.days)}, so a dip can open and close between two daily checks.</p> : null}
           </>
         ) : <p className="mt-1 text-muted">{dip?.error ?? "No candles were available."}</p>}
         <Sources refs={dip?.refs ?? []} />

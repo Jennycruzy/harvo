@@ -443,3 +443,10 @@ test("the landing picture says in its own words that the loss is simulated, and 
   await expect(page).toHaveURL(/\/app\/runs\/\d+$/);
   await noSideScroll(page);
 });
+
+test("the landing page and the dry run describe the daily range in the same words and the same window", async ({ page }) => {
+  await page.goto("/");
+  const body = await page.locator("body").innerText();
+  expect(body).not.toMatch(/last 30 days/);
+  expect(body).toMatch(/Over the last \d+ whole days? \(hourly CoinGecko candles\) the median gap between a day's high and low was \d+\.\d% for WIF, \d+\.\d% for BONK and \d+\.\d% for POPCAT/);
+});

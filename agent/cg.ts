@@ -112,7 +112,7 @@ export class CgClient {
   }
 
   /** Hourly candles for one pool, newest first. Each candle is [unix seconds, open, high, low, close, volume]. */
-  async poolHourly(pool: string, limit = 168) {
+  async poolHourly(pool: string, limit = 168 /* CANDLE_HOURS in dip.ts */) {
     return this.get<OhlcvResponse>(`/onchain/networks/solana/pools/${pool}/ohlcv/hour?aggregate=1&limit=${limit}&currency=usd`, (j) => ({
       candles: j.data?.attributes?.ohlcv_list?.length ?? 0,
     }));

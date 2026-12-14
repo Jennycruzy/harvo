@@ -45,3 +45,12 @@ export function dipWindow(list: Candle[], now: Date = new Date()): DipWindow {
   const full = [...byDay].filter(([k, d]) => k !== todayKey && d.n >= 8).map(([, d]) => ((d.hi - d.lo) / d.lo) * 100);
   return { hours: candles.length, drop: best, medianDailyRangePct: full.length ? median(full) : null, days: full.length };
 }
+
+/** How many hourly candles are read for a pool: 7 days. Six of those days are whole, so the range is a median over up to six days. */
+export const CANDLE_HOURS = 168;
+
+/** The one way the daily range is written, on the landing page, the dry run and in the reasons. */
+export const rangeLead = (days: number): string =>
+  `Over the last ${days} whole ${days === 1 ? "day" : "days"} (hourly CoinGecko candles) the median gap between a day's high and low`;
+
+export const rangeText = (pct: number, days: number): string => `${rangeLead(days)} was ${pct.toFixed(1)}%`;
