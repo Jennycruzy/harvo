@@ -120,7 +120,7 @@ export default async function Landing() {
         <section aria-labelledby="latest" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-10">
           <h2 id="latest" className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">Latest harvest</h2>
           <div className="mt-6">
-            {harvest ? <RunCard run={harvest} states={states} /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
+            {harvest ? <RunCard run={harvest} states={states} harvestOnly /> : <div className="card"><p>No harvest has been recorded yet.</p></div>}
             {check ? (
               <p className="mt-4 flex flex-wrap items-center gap-2">
                 <strong>Latest check:</strong>

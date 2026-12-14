@@ -61,6 +61,27 @@ test("replay opens on the latest real harvest and keeps the setup-day test reach
   await noSideScroll(page);
 });
 
+test("the runs page folds quiet checks and stays short on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/app/runs");
+  await expect(page.getByRole("heading", { name: "Every run" })).toBeVisible();
+  const groups = page.locator("[data-quiet-group]");
+  expect(await groups.count()).toBeGreaterThan(0);
+  await expect(groups.first().getByText(/checked \d+ coins?, nothing to do/).first()).toBeVisible();
+  await expect(groups.first().getByRole("link", { name: /receipt/ }).first()).toBeVisible();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(height).toBeLessThan(8000);
+  await noSideScroll(page);
+});
+
+test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
+  await page.goto("/");
+  const card = page.locator("section[aria-labelledby=latest] article");
+  await expect(card.getByText(/Sold [\d,.]+ \w+ at a/)).toBeVisible();
+  await expect(card.getByText(/is not down enough against your cost/)).toHaveCount(0);
+  await expect(card.getByText("Nothing to do")).toHaveCount(0);
+});
+
 test("dry run on a public wallet is labelled simulated and shows the checks", async ({ page }) => {
   const bad = watchConsole(page);
   await page.goto("/app/dry-run");

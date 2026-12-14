@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { blocksOf, isQuiet, quietLine } from "../agent/runlines.js";
+import type { RunFile } from "../agent/record.js";
+
+const run = (n: number, slot: string, codes: string[], extra: object = {}): RunFile =>
+  ({ n, slot, mode: "live", hash: "h", prevHash: "p", memoSig: "m", owners: [{ owner: "O", settingsHash: "s", coins: codes.map((code, i) => ({ mint: `M${i}`, symbol: `C${i}`, code, sentence: "", numbers: {}, cg: [] })) }], ...extra }) as unknown as RunFile;
+
+describe("isQuiet", () => {
+  it("is true when every coin had nothing to do", () => {
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO", "NOTHING_TO_DO"]))).toBe(true);
+  });
+  it("is true when a coin was held back for a plain reason and nothing was sent", () => {
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO", "BELOW_MIN_LOSS"]))).toBe(true);
+  });
+  it.each(["HARVESTED", "PENDING", "FAILED_RPC", "DROPPED", "SIM_FAILED:return", "REBOUGHT", "REBUY_SCHEDULED", "REVOKED"])("is false for %s", (code) => {
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", [code]))).toBe(false);
+  });
+  it("is false for a missed slot, a run with a note, and a run with no coins", () => {
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"], { alerts: ["MISSED"] }))).toBe(false);
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"], { note: { text: "x", source: "template" } }))).toBe(false);
+    expect(isQuiet(run(1, "2026-12-14T10:00:00Z", []))).toBe(false);
+  });
+});
+
+describe("quietLine", () => {
+  it("counts the coins", () => {
+    expect(quietLine(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO", "NOTHING_TO_DO", "NOTHING_TO_DO", "NOTHING_TO_DO"]))).toBe("checked 4 coins, nothing to do");
+    expect(quietLine(run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"]))).toBe("checked 1 coin, nothing to do");
+    expect(quietLine(run(1, "2026-12-14T10:00:00Z", ["BELOW_MIN_LOSS"]))).toBe("checked 1 coin, nothing sent");
+  });
+});
+
+describe("blocksOf", () => {
+  const q = (n: number, slot: string) => run(n, slot, ["NOTHING_TO_DO"]);
+  it("keeps harvests as cards and joins the quiet runs between them", () => {
+    const list = [q(5, "2026-12-14T20:00:00Z"), q(4, "2026-12-14T19:30:00Z"), run(3, "2026-12-14T19:00:00Z", ["HARVESTED"]), q(2, "2026-12-14T18:30:00Z"), q(1, "2026-12-14T18:00:00Z")];
+    expect(blocksOf(list).map((b) => (b.kind === "run" ? `run ${b.run.n}` : `quiet ${b.runs.map((r) => r.n).join(",")}`))).toEqual(["quiet 5,4", "run 3", "quiet 2,1"]);
+  });
+  it("starts a new group at each UTC day", () => {
+    const b = blocksOf([q(3, "2026-12-14T00:30:00Z"), q(2, "2026-12-13T23:30:00Z"), q(1, "2026-12-13T23:00:00Z")]);
+    expect(b.map((x) => (x.kind === "quiet" ? [x.day, x.runs.length] : null))).toEqual([["2026-12-14", 1], ["2026-12-13", 2]]);
+  });
+});
+
+describe("quietWord", () => {
+  it("says nothing sent as soon as one coin was held back for another reason", async () => {
+    const { quietWord } = await import("../agent/runlines.js");
+    expect(quietWord([run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"]), run(2, "2026-12-14T10:30:00Z", ["NOTHING_TO_DO"])])).toBe("nothing to do");
+    expect(quietWord([run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"]), run(2, "2026-12-14T10:30:00Z", ["ALREADY_TODAY"])])).toBe("nothing sent");
+  });
+});

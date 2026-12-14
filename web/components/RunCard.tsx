@@ -8,7 +8,7 @@ import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 
 /** One recorded run, in plain words. Every figure comes from the run file. */
-export function RunCard({ run, states = {} }: { run: RunFile; states?: Record<string, HarvestState> }) {
+export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFile; states?: Record<string, HarvestState>; harvestOnly?: boolean }) {
   const coins = run.owners.flatMap((o) => o.coins);
   const harvested = coins.filter((c) => c.code === "HARVESTED");
   const missed = run.alerts?.includes("MISSED");
@@ -51,7 +51,7 @@ export function RunCard({ run, states = {} }: { run: RunFile; states?: Record<st
           ))}
         </ul>
       ) : null}
-      {!missed ? coins.filter((c) => c.reason).slice(0, 2).map((c) => <ReasonBlock key={c.mint} reason={c.reason} />) : null}
+      {!missed ? (harvestOnly && harvested.length ? harvested : coins).filter((c) => c.reason).slice(0, harvestOnly ? harvested.length : 2).map((c) => <ReasonBlock key={c.mint} reason={c.reason} />) : null}
       {run.note ? <p className="mt-3 rounded-2xl bg-white p-3 text-sm"><strong>Daily note.</strong> {run.note.text}</p> : null}
       <p className="mt-3 text-sm">
         <Link href={`/app/runs/${run.n}`}>See the numbers behind this run</Link>

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Page } from "@/components/Shell";
 import { RunCard } from "@/components/RunCard";
+import { QuietRuns } from "@/components/QuietRuns";
+import { blocksOf } from "@agent/runlines";
+import { statesFor } from "@/lib/server/landing";
 import { Attribution } from "@/components/Attribution";
 import { DayStrip } from "@/components/DayStrip";
 import { loadAllRuns, loadIndex } from "@/lib/server/data";
@@ -35,6 +38,9 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
   };
   const shown = runs.filter(keep);
   const lossText = lossTotalText(loss);
+  const states = await statesFor(shown).catch(() => ({}));
+  const blocks = blocksOf(shown);
+  const firstQuiet = blocks.findIndex((b) => b.kind === "quiet");
 
   return (
     <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
@@ -67,7 +73,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
       <p className="mt-2 text-sm text-muted">Runs 1 to 8 are setup day: they were started by hand while the agent was being tested. From run 9 on, a timer runs the agent every 30 minutes on its own. A run whose receipt did not land the first time was posted again by a later run, and verify says so.</p>
       <p className="mt-2 text-sm text-muted">The CSV is for your records. It is not a tax form.</p>
       <div className="mt-6 space-y-4">
-        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : shown.map((r) => <RunCard key={r.n} run={r} />)}
+        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} />))}
       </div>
       <div className="mt-8"><Attribution /></div>
     </Page>
