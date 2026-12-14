@@ -3,8 +3,18 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useState } from "react";
 import { short } from "@/lib/format";
 
+/** Links that reopen this exact page inside a wallet app's own browser, where the wallet can connect. */
+export function walletBrowseLinks(href = typeof window === "undefined" ? "" : window.location.href) {
+  const url = encodeURIComponent(href);
+  const ref = encodeURIComponent(href ? new URL(href).origin : "");
+  return [
+    { name: "Phantom", href: `https://phantom.app/ul/browse/${url}?ref=${ref}` },
+    { name: "Solflare", href: `https://solflare.com/ul/v1/browse/${url}?ref=${ref}` },
+  ];
+}
+
 export function WalletButton() {
-  const { wallets, wallet, publicKey, connect, disconnect, select, connecting } = useWallet();
+  const { wallets, publicKey, connect, disconnect, select, connecting } = useWallet();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -27,7 +37,17 @@ export function WalletButton() {
       {open ? (
         <div className="card mt-3 max-w-sm">
           {installed.length === 0 ? (
-            <p>No wallet found in this browser. Install Phantom, Solflare or Backpack, or paste an address to look without connecting.</p>
+            <div>
+              <p>No wallet in this browser. On a phone, open this page inside your wallet app:</p>
+              <div className="mt-3 flex flex-col gap-2">
+                {walletBrowseLinks().map((l) => (
+                  <a key={l.name} className="btn w-full justify-center" href={l.href}>
+                    Open in {l.name}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-muted">On a computer, install Phantom, Solflare or Backpack. Or paste an address to look without connecting.</p>
+            </div>
           ) : (
             <ul className="space-y-2">
               {installed.map((w) => (
@@ -55,7 +75,6 @@ export function WalletButton() {
           {err ? <p className="mt-2 text-sm text-[var(--red)]">{err}</p> : null}
         </div>
       ) : null}
-      {wallet ? null : null}
     </div>
   );
 }

@@ -177,3 +177,14 @@ test("runs page says no loss booked yet while the total is zero", async ({ page 
   if (/None yet/.test(text)) await expect(tile.getByText(/No loss booked yet — next check \d\d:\d\d UTC/)).toBeVisible();
   else expect(text).not.toMatch(/\$0\.00/);
 });
+
+test("with no wallet in the browser, connect offers to reopen this page in Phantom or Solflare", async ({ page }) => {
+  await page.goto("/app/setup");
+  await page.getByRole("button", { name: "Connect wallet" }).click();
+  const phantom = page.getByRole("link", { name: "Open in Phantom" });
+  await expect(phantom).toBeVisible();
+  const href = await phantom.getAttribute("href");
+  expect(href).toMatch(/^https:\/\/phantom\.app\/ul\/browse\/https%3A%2F%2F.*%2Fapp%2Fsetup\?ref=https%3A%2F%2F/);
+  await expect(page.getByRole("link", { name: "Open in Solflare" })).toHaveAttribute("href", /^https:\/\/solflare\.com\/ul\/v1\/browse\//);
+  await noSideScroll(page);
+});
