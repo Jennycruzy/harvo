@@ -55,7 +55,7 @@ test("dry run on a public wallet is labelled simulated and shows the checks", as
   await page.goto("/app/dry-run");
   await page.getByRole("button", { name: "Sample wallet 3" }).click();
   await expect(page.getByText(/SIMULATED, NOTHING SENT/).first()).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText("Checks on the simulation")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checks on the simulation" })).toBeVisible();
   await expect(page.getByText("Pass", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Data by").first()).toBeVisible();
   await noSideScroll(page);
@@ -144,3 +144,36 @@ for (const width of [375, 390, 768, 1440]) {
     }
   });
 }
+test("setup shows the live grant on the demo wallet without a wallet connected", async ({ page }) => {
+  await page.goto("/app/setup");
+  await expect(page.getByRole("heading", { name: "Live grant on the demo wallet" })).toBeVisible();
+  await expect(page.getByText(/Connect wallet to make your own/)).toBeVisible();
+  await expect(page.getByText(/budget [\d.,]+ /).first()).toBeVisible();
+  await noSideScroll(page);
+});
+
+test("runs are labelled setup day or every 30 minutes on their own", async ({ page }) => {
+  await page.goto("/app/runs");
+  await expect(page.getByText("Every 30 minutes on its own").first()).toBeVisible();
+  await expect(page.getByText("Setup day: started by hand while testing").first()).toBeVisible();
+});
+
+test("dry run shows plain check sentences, the dip step and the similar-coin step", async ({ page }) => {
+  await page.goto("/app/dry-run");
+  await page.getByRole("button", { name: "Sample wallet 3" }).click();
+  await expect(page.getByText(/SIMULATED, NOTHING SENT/).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("The agent kept nothing: no SOL or coins left in its accounts.").first()).toBeVisible();
+  await expect(page.getByText(/Step: the dip, from live candles/)).toBeVisible();
+  await expect(page.getByText(/Step: a similar coin/)).toBeVisible();
+  await expect(page.getByText(/Written (from template|by .* from the recorded numbers)/).first()).toBeVisible();
+  await expect(page.getByText(/agent wSOL \d|approves: \d/)).toHaveCount(0);
+  await noSideScroll(page);
+});
+
+test("runs page says no loss booked yet while the total is zero", async ({ page }) => {
+  await page.goto("/app/runs");
+  const tile = page.locator("div.card", { hasText: "Loss booked" });
+  const text = await tile.innerText();
+  if (/None yet/.test(text)) await expect(tile.getByText(/No loss booked yet — next check \d\d:\d\d UTC/)).toBeVisible();
+  else expect(text).not.toMatch(/\$0\.00/);
+});
