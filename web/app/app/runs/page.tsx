@@ -62,6 +62,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
         ))}
         <a className="btn btn-quiet" href="/api/export">Export losses (CSV)</a>
       </nav>
+      <p className="mt-2 text-sm text-muted">Runs 1 to 8 are setup day: they were started by hand while the agent was being tested. From run 9 on, a timer runs the agent every 30 minutes on its own. A run whose receipt did not land the first time was posted again by a later run, and verify says so.</p>
       <p className="mt-2 text-sm text-muted">The CSV is for your records. It is not a tax form.</p>
       <div className="mt-6 space-y-4">
         {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : shown.map((r) => <RunCard key={r.n} run={r} />)}

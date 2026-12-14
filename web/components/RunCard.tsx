@@ -2,6 +2,7 @@ import Link from "next/link";
 import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
+import { runKind } from "@agent/runkind";
 import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 
@@ -18,6 +19,7 @@ export function RunCard({ run }: { run: RunFile }) {
         </p>
         <span className={`chip ${run.mode === "live" ? "chip-grey" : "chip-amber"}`}>{run.mode === "live" ? "Live" : "SIMULATED, NOTHING SENT"}</span>
       </div>
+      <p className="mt-1 text-sm text-muted">{runKind(run.n).label}</p>
       {missed ? <p className="mt-3">The runner did not check in on time. This slot was recorded as missed.</p> : null}
       {harvested.map((c) => (
         <p key={c.mint} className="mt-3 text-lg">

@@ -1,4 +1,5 @@
 "use client";
+import { runKind } from "@agent/runkind";
 import { useState } from "react";
 import { canonical, GENESIS_HASH } from "@agent/canonical";
 import type { RunFile, RunIndex } from "@agent/record";
@@ -35,10 +36,10 @@ export function VerifyView() {
         if (f.prevHash !== prev) { ok = false; say(`Run ${f.n}: does not link to the run before it.`); }
         if (h !== hash) { ok = false; say(`Run ${f.n}: hash does not match its contents.`); }
         prev = hash;
-        if (memoSig && (await carries(memoSig, f.n, hash))) { say(`Run ${f.n}: hash links and the on-chain receipt carries it.`); continue; }
+        if (memoSig && (await carries(memoSig, f.n, hash))) { say(`Run ${f.n} (${runKind(f.n).label}): hash links and the on-chain receipt carries it.`); continue; }
         const fix = repairs.get(f.n);
         if (fix && fix.hash === hash && (await carries(fix.sig, f.n, hash))) {
-          say(`Run ${f.n}: hash links. Its own receipt did not land, so run ${fix.by} posted it again, and that repair is on chain.`);
+          say(`Run ${f.n} (${runKind(f.n).label}): hash links. Its own receipt did not land the first time, so run ${fix.by} posted it again. The repair is on chain.`);
           continue;
         }
         ok = false;
