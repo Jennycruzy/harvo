@@ -8,11 +8,28 @@ You sign one capped permission, it does the rest in single transactions on your 
 
 ![Landing page with the latest real run](docs/landing.png)
 
-## The latest real harvest
+## Proof: a real loss booked by the agent on its own
 
-The landing page and the runs page show the newest harvest straight from the published run files. A harvest looks like this: the agent sold a coin that was below your cost and bought it back in the same Solana transaction. Both legs sit in one transaction on Solscan, and your wallet still holds the coin afterwards. You signed once. The agent did the rest.
+On 14 December 2026 a real holder signed one capped permission in Phantom on an Android phone. At 19:30 the agent harvested on its own, with nobody touching anything. Every step is a mainnet transaction you can open:
 
-The first live harvest on the demo wallet was a test harvest, so its run file says so plainly: "test harvest, no loss booked". Its transaction is linked from the run.
+| Step | When (UTC) | Proof |
+|---|---|---|
+| The holder signs one capped permission on the coin `real` (at most 3,860.02), with their settings in a memo | 14 Dec 18:20 | [grant transaction](https://solscan.io/tx/5ahqsHCf8CAQTab1BwhRrYZeVLBWPaFQsjJ3rb92DZwsUwyHZGP2kZMQszMNW74DJgezBqc1TxZ72WcBkFeGFvQX) |
+| The agent reads the grant from the chain and checks the signer, the approval and the settings hash | 14 Dec 19:00 | [`owners/6eZV…2GqK.json`](https://github.com/Jennycruzy/harvo-record/blob/data/owners/6eZVgMDo36XBA3uDZXFWUYLEHKYUnLrtL5w48mxk2GqK.json) in the public record |
+| Run 59: `real` is 98.8% below the holder's CoinGecko average cost and all 7 simulation checks pass. The agent sells 3,860.02 and buys back 3,840.75 in **one transaction**, books a **$5.53 loss**, costs 0.50%, and pays the fee itself | 14 Dec 19:30 | [harvest transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6) |
+| The run is published with the CoinGecko numbers, the check results and the written reason, and its hash is posted on chain | 14 Dec 19:30 | [run file](https://github.com/Jennycruzy/harvo-record/blob/data/runs/2026-12-14/1930.json) · [receipt memo](https://solscan.io/tx/5Fqvmibb6ojLWENsraLsgjRmh4nWCKQZqVx5QGUyDkbeXbSucntRf8PoFuRQLwLYHiqURHti5ZDuiVmAhyxEqpMu) · [run page](https://useharvo.vercel.app/app/runs/59) |
+| Anyone can re-check the whole record | any time | [verify page](https://useharvo.vercel.app/app/verify) or `npm run verify` (below) |
+
+The reason the agent wrote for run 59, from the recorded numbers only:
+
+> The agent checked the price of "real" against its average cost and saw it was 98.8% lower, with a $5.53 loss on the sell amount. It confirmed the pool held $15,883, the swap price was 0.03% from CoinGecko, the round trip cost 0.50%, and all 7 simulation checks passed. Because those conditions were met, it sold "real" at a loss and bought it back in one transaction.
+
+The holder still holds the coin. They signed once; the agent did the rest.
+
+Also in the record, shown as they happened:
+
+- Run 1 (13 Dec) was a hand-started test harvest of 4.43 WIF on our demo wallet, labelled "test harvest, no loss booked": [transaction](https://solscan.io/tx/51zbaQyHhvRdfYNXy7XUeLLdQ44C4NpYsejyQvV7NiyZsWFX5F1KF7c5TSPJJL9cDLAzmS6FKBLjBd5rBF9Wvtz).
+- Run 58 (19:00) sent the same harvest, but the network never included it ([signature](https://solscan.io/tx/4auovhyA1mrXQkJZ3T6D81XGfnHfRpZEmzi5BRFZ8WAqg4QAQQga9xvdEfCYx1PEU5UVMR8exX3hwoWcurtBJESX) not found). Nothing moved. The agent now re-sends a signed harvest every two seconds until it lands, and run 59 landed.
 
 ![One run, with the numbers behind it](docs/run-detail.png)
 
@@ -107,7 +124,7 @@ Run files keep only the fields that were used plus the response hashes. Data by 
 - **Schedule.** A systemd timer runs one slot every 30 minutes. A watchdog runs every 10 minutes: if the last run is older than 40 minutes it publishes a `MISSED` record and restarts the runner.
 - **Every slot is published.** Harvest, skip, failure or missed slot. Each run file is chained: its hash covers the hash of the run before it, and a memo on chain carries the hash.
 - **Outcome codes.** Each coin in each run has one: `HARVESTED`, `NOTHING_TO_DO`, `BELOW_MIN_LOSS`, `COST_ABOVE_LIMIT`, `PRICE_GAP`, `SIZE_CAP`, `SAFETY_CHECK`, `COST_UNKNOWN`, `BUDGET_SPENT`, `DELEGATE_REPLACED`, `REVOKED`, `ALREADY_TODAY`, `TOKEN2022_UNSUPPORTED`, `FAILED_RPC`, `DROPPED`, `MISSED`, `PENDING`, `REBUY_SCHEDULED`, `REBOUGHT`, `REBUY_BLOCKED`, `SIM_FAILED:<check>` and, for runs without a key, `WOULD_HARVEST`. Each has a plain sentence on the run page.
-- **Rules decide.** Plain code makes every trade decision. A language model, if configured, only turns numbered facts into the daily note, and a checker rejects any number it was not given. The note falls back to a template. Only free models are allowed.
+- **Rules decide, the AI explains.** Plain code makes every trade decision. After the decision, a free language model writes a short reason for each coin in each run (and the daily note) from numbered facts taken from the run itself; a checker rejects any text with a number it was not given, and then the template is used and labelled "Written from template". The reason is part of the hashed run file, so it cannot be changed later. Only free models are allowed, and the model never sees anything it could change.
 - **What it can never do.** Send a transaction that fails a check, spend more than the grant, act on an account whose permission it does not hold, touch your SOL, send anything but a harvest, a buy back, a memo or its own account housekeeping, harvest the same coin twice in a UTC day, or act on a coin that fails the safety check.
 
 ## Rule packs and country choice
@@ -120,14 +137,14 @@ Your own settings, never advice. The country picker only sets the default.
 
 ## Record so far
 
-From `npm run stats`, on 13 Dec 2026 (18:00 UTC), read from the published run files:
+From `npm run stats`, on 14 Dec 2026 (19:30 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 8 |
-| Harvests | 1 (a test harvest, no loss booked) |
+| Slots run | 59 |
+| Harvests | 2 (run 1: a test harvest, no loss booked; run 59: a real $5.53 loss on a holder's wallet) |
 | Missed slots | 0 |
-| Loss booked | $0.00 |
+| Loss booked | $5.53 |
 
 The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch of Jennycruzy/harvo-record>` for the current ones.
 
@@ -175,7 +192,8 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 - Selling uses up the budget and buying back does not restore it, so you may need to top up.
 - The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.
 - Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.
-- The live agent runs for wallets that granted it. The public record is our own demo wallet.
+- The live agent runs for every wallet that granted it. The public record holds our demo wallet and a real holder's wallet.
+- Wallets show any permission to move a coin later as a warning, and Phantom shows it in red. That is what the grant is: one coin, one cap, one agent address, revocable at any time. Phantom adds its own safety checks (Lighthouse) to transactions it signs; Harvo accepts those.
 - Solana only. Token-2022 coins with transfer fees or hooks are skipped.
 - Not tax advice. Rules differ by country and may change.
 
