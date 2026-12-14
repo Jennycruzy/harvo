@@ -170,6 +170,40 @@ describe("runSlot", () => {
   });
 });
 
+describe("several watched coins", () => {
+  const MINT2 = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+  const two: Settings = { ...settings, coins: [...settings.coins, { mint: MINT2, symbol: "BONK", decimals: 5, ata: "11111111111111111111111111111113", budget: "1000000000", pack: "same" }] };
+  const twoFetch = () => vi.fn(async (url: string) => {
+    const u = String(url);
+    const json = (b: unknown) => new Response(JSON.stringify(b));
+    if (u.includes("/simple/price")) return json({ solana: { usd: 57 } });
+    if (u.includes("/pnl")) return json({ data: { attributes: { token_stats: [MINT, MINT2].map((address) => ({ address, decimals: 6, average_buy_price_usd: "1" })) } } });
+    if (u.includes("/token_price/")) return json({ data: { attributes: { token_prices: { [MINT]: "0.5", [MINT2]: "0.5" } } } });
+    if (u.includes("/info")) return json({ data: { attributes: { gt_score: 80, mint_authority: "no", freeze_authority: "no", is_honeypot: "unknown", categories: [], gt_category_ids: [] } } });
+    if (u.includes("/pools")) return json({ data: [{ id: "p", attributes: { address: "P", name: "x", reserve_in_usd: "5000000" } }] });
+    return new Response("not found", { status: 404 });
+  });
+
+  it("checks every coin on its own: one that is stopped does not hide the next that passes", async () => {
+    writeFileSync(join(root, "owners", "a.json"), JSON.stringify({ settings: two, hash: settingsHash(two), grantSig: "sig" }));
+    const agent = Keypair.generate();
+    const prepare = vi.fn(async (r: { coin: { symbol: string } }) =>
+      r.coin.symbol === "WIF"
+        ? { ok: false as const, code: "PRICE_GAP" as const, partial: {} }
+        : { ok: true as const, build: { tx: {} } as never, sim: {} as never, checks: [], partial: { checks: [] } });
+    const send = vi.fn(async () => ({ signature: "SIG", status: "CONFIRMED" as const }));
+    const f = await runSlot(opts({
+      agent, agentAddress: agent.publicKey.toBase58(), prepare, send, memo: async () => "M",
+      connection: { getBalance: async () => 50_000_000 } as never,
+      readAccount: async () => ({ ...delegated, delegate: agent.publicKey.toBase58() }),
+      now: new Date("2026-12-14T10:00:00Z"),
+    }, twoFetch()));
+    expect(f.owners[0]!.coins.map((c) => [c.symbol, c.code])).toEqual([["WIF", "PRICE_GAP"], ["BONK", "HARVESTED"]]);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("watchdog", () => {
   it("does nothing while runs are fresh", async () => {
     await runSlot(opts({ now: new Date("2026-12-14T10:00:00Z") }, fakeFetch(0.95, 1)));
