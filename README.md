@@ -6,7 +6,7 @@ Harvo is an AI agent on Solana that books your crypto losses for tax while you s
 
 **What that looks like:** a public wallet holding 1.14 billion Bonk bought higher. Today Harvo's checks would sell about 484 million of it and buy it straight back in one Solana transaction, booking a **$5,024 loss**, with the Bonk still in the wallet (simulated on mainnet, run 98). On 14 December it did this **for real** for a holder who signed once in Phantom: at 19:30 the agent booked the loss on its own ([run 59](https://useharvo.vercel.app/app/runs/59), [transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6)).
 
-**Live app:** https://useharvo.vercel.app · **Every run:** [/app/runs](https://useharvo.vercel.app/app/runs) · **Check it yourself:** [/app/verify](https://useharvo.vercel.app/app/verify) · **Try any wallet:** [/app/dry-run](https://useharvo.vercel.app/app/dry-run) · **Public record:** [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record/tree/data) · **Blinks:** [/actions.json](https://useharvo.vercel.app/actions.json)
+**Demo video (2:55):** https://youtu.be/S2CvtB20-7U · **Live app:** https://useharvo.vercel.app · **Every run:** [/app/runs](https://useharvo.vercel.app/app/runs) · **Check it yourself:** [/app/verify](https://useharvo.vercel.app/app/verify) · **Try any wallet:** [/app/dry-run](https://useharvo.vercel.app/app/dry-run) · **Public record:** [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record/tree/data) · **Blinks:** [/actions.json](https://useharvo.vercel.app/actions.json)
 
 ## What it has done so far
 
