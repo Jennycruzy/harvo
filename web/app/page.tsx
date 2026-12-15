@@ -4,6 +4,7 @@ import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
 import { WHY_EVERY_30 } from "@agent/cadence";
+import { WatchedLine } from "@/components/WatchedLine";
 import { OwnWork } from "@/components/OwnWork";
 import { RoundTrip } from "@/components/RoundTrip";
 import { PackModes } from "@/components/PackModes";
@@ -143,6 +144,7 @@ export default async function Landing() {
             <div>
               <h2 id="try" className="text-3xl font-black tracking-[-0.03em]">Try it now, with no wallet and no money</h2>
               <p className="mt-2 max-w-2xl text-muted">The app simulates a real harvest on mainnet for a public sample wallet and shows every check. Simulated, nothing sent.</p>
+              <WatchedLine className="mt-3 max-w-2xl font-semibold" />
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href={`/app/dry-run?wallet=${SAMPLE_WALLETS[0]!.address}`} className="btn">Simulate on a sample wallet</Link>

@@ -608,3 +608,16 @@ test("percents are shown with at most two decimals", async ({ page }) => {
     expect(await page.locator("main").innerText()).not.toMatch(/\d+\.\d{3,}%/);
   }
 });
+
+test("the watched sample wallets are shown as simulated and never enter the real counters", async ({ page }) => {
+  await page.goto("/app/runs");
+  const line = page.getByTestId("watched-line");
+  test.skip((await line.count()) === 0, "no run in the record carries a watched field yet");
+  await expect(line).toContainText(/Watching \d+ public wallets?: today the same checks would book \$[\d,]+\.\d\d across \d+ coins? \(simulated, nothing sent\)/);
+  await expect(line.getByRole("link", { name: "sample wallet 1" })).toHaveAttribute("href", /\/app\/dry-run\?wallet=/);
+  const watchedAmount = (await line.textContent())!.match(/book (\$[\d,]+\.\d\d)/)![1]!;
+  const counters = await page.locator("dl.num").first().innerText();
+  expect(counters).not.toContain(watchedAmount);
+  await page.goto("/");
+  await expect(page.getByTestId("watched-line")).toContainText("simulated, nothing sent");
+});

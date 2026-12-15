@@ -17,6 +17,7 @@ import { harvestedOn, harvestEvents, readAllRuns, noteDue, pendingRebuy, runsOfD
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
 import { buildFacts, type Note } from "./note.js";
+import type { Watched } from "./watch.js";
 import { templateReason, type Reason } from "./reason.js";
 import type { CoinSetting, OutcomeCode } from "./types.js";
 
@@ -40,6 +41,8 @@ export interface RunOptions {
   /** Writes the plain-English reason for a coin's outcome. Defaults to the template. It never changes the outcome. */
   explain?: (c: CoinRecord) => Promise<Reason>;
   writeNote?: (facts: ReturnType<typeof buildFacts>) => Promise<Note>;
+  /** Dry-runs the public sample wallets. Read only; its result goes under `watched` and nowhere else. */
+  watch?: () => Promise<Watched>;
   /** Test hooks. */
   prepare?: typeof prepareHarvest;
   prepareRebuy?: typeof prepareRebuy;
@@ -326,6 +329,14 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
     };
   }
 
+  let watched: Watched | undefined;
+  if (o.watch) {
+    try {
+      watched = await o.watch();
+    } catch {
+      alerts.push("sample wallets could not be watched");
+    }
+  }
   let note: Note | undefined;
   if (o.writeNote && noteDue(o.root, now)) {
     try {
@@ -355,7 +366,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       console.error(`receipt repair check failed: ${shortError(e)}`);
     }
   }
-  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(memoRepairs.length ? { memoRepairs } : {}), ...(memoRepairErrors.length ? { memoRepairErrors } : {}) };
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(watched ? { watched } : {}), ...(memoRepairs.length ? { memoRepairs } : {}), ...(memoRepairErrors.length ? { memoRepairErrors } : {}) };
   const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
   return recordRun(o.root, body, memo);
 }

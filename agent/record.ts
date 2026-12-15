@@ -1,3 +1,4 @@
+import type { Watched } from "./watch.js";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { chainHash, GENESIS_HASH } from "./hash.js";
@@ -56,6 +57,8 @@ export interface RunBody {
   memoRepairs?: MemoRepair[];
   /** Repairs that failed this time, with the reason. */
   memoRepairErrors?: Array<{ n: number; error: string }>;
+  /** The public sample wallets, dry-run during this run. Simulated: never counted as harvests, loss booked or CSV rows. */
+  watched?: Watched;
 }
 
 export interface MemoRepair {

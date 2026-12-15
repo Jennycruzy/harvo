@@ -1,3 +1,6 @@
+import { watchSamples } from "./watch.js";
+import { dryRun } from "./dryrun.js";
+import { SAMPLE_WALLETS } from "../web/lib/samples.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,6 +56,8 @@ async function main() {
       priorityMicroLamports: Number(process.env.PRIORITY_FEE_CAP ?? 50_000),
       // Model reasons share 60 s per run; the run itself must finish well inside its 300 s limit.
       explain: budgetedReasons(process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 15_000 } : undefined, 60_000),
+      // The three public sample wallets are dry-run side by side for at most 75 s; whatever is slow is skipped and said so.
+      watch: () => watchSamples({ wallets: SAMPLE_WALLETS, budgetMs: 75_000, dry: (address) => dryRun(c, new CgClient(need("CG_API_KEY")), address) }),
       writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 20_000 } : undefined),
     });
     const pushed = publishRuns(dataDir, branch, `Add run ${f.n}`, IDENTITY);

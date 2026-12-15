@@ -1,4 +1,5 @@
 import { soldMoney, valueSold } from "@agent/sold";
+import { watchedLine } from "@agent/watch";
 import { pctText } from "@agent/pct";
 import { venueLine } from "@agent/venues";
 import { walletLabel } from "@agent/wallets";
@@ -160,6 +161,17 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
           {o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />)}
         </section>
       ))}
+      {run.watched ? (
+        <section className="card" aria-label="Sample wallets watched" data-testid="watched-section">
+          <h3 className="text-lg font-bold">Sample wallets watched (simulated)</h3>
+          <p className="mt-1 text-sm text-muted">{watchedLine(run.watched)}. These are dry runs of public wallets with no grant. They are not harvests and are not counted anywhere above.</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {run.watched.wallets.map((x) => (
+              <li key={x.address}><a href={`/app/dry-run?wallet=${x.address}`}>{x.label}</a>: {x.code === null ? "not read this run" : x.passed ? `${x.symbol} passed every check and would book ${soldMoney(x.wouldBookUsd)}` : `${x.symbol ?? "no coin"} did not pass (${x.code})`}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="card">
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>
