@@ -19,6 +19,7 @@
     "verify": "tsx scripts/verify.ts",
     "stats": "tsx scripts/stats.ts",
     "dry-run": "tsx scripts/dry-run.ts",
+    "find-samples": "tsx scripts/find-samples.ts",
     "lint": "tsc --noEmit && tsc --noEmit -p web"
   },
   "dependencies": {

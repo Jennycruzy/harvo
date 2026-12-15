@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { HERO_COINS } from "@/lib/samples";
+import { HERO_COINS, SAMPLES_PICKED } from "@/lib/samples";
+import { count } from "@agent/plural";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const usd = (n: number) => "$" + n.toFixed(2);
+const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const readOn = new Date(`${SAMPLES_PICKED}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const ratio = (c: (typeof HERO_COINS)[number]) => Math.max(0.015, c.nowUsd / c.paidUsd);
@@ -62,9 +64,9 @@ export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
   const swap = `transition-[opacity,transform,filter] duration-300 ease-[var(--ease-out)] ${look === "out" ? "opacity-0 translate-y-2 blur-[3px]" : ""}`;
   return (
     <div>
-    <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: six coins below cost, ${usd(finalTotal)} of losses booked, every coin kept.`}>
+    <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: ${count(HERO_COINS.length, "coin")} below cost, ${usd(finalTotal)} of losses it would book, every coin kept.`}>
       <div className="flex items-start justify-between gap-3 text-[13px] font-medium">
-        <span className="opacity-85">A real wallet, read 13 Dec. Simulated, nothing sent.</span>
+        <span className="opacity-85">A real wallet, read {readOn}. Simulated, nothing sent.</span>
         <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">Simulation</span>
       </div>
       <div className="mt-4 rounded-3xl bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(4,10,60,.55)] sm:p-6" aria-hidden="true">

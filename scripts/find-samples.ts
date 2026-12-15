@@ -1,0 +1,138 @@
+// Finds public sample wallets for the dry-run page and the landing picture. Read only: nothing is sent and no key is used.
+// Candidates are wallets that recently swapped the coins people keep, found from CoinGecko pool trades.
+// Each is read for profit and loss, then the top ones go through the same dry run the app uses.
+// Usage: npm run find-samples [-- --min-loss 100 --max-wallets 150 --write]
+// With --write it rewrites web/lib/samples.ts with the three biggest passing wallets and today's date.
+import { writeFileSync } from "node:fs";
+import { CG_BASE } from "../agent/constants.js";
+import { CgClient } from "../agent/cg.js";
+import { dryRun } from "../agent/dryrun.js";
+import { loadEnvFile } from "../agent/env.js";
+import { connection } from "../agent/rpc.js";
+import { count } from "../agent/plural.js";
+import { KEPT_COINS, bookedRow, rankSamples, samplesFile, type SamplePick } from "../agent/samples.js";
+
+loadEnvFile(process.env.HARVO_ENV ?? ".env");
+const arg = (name: string, d: number) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? Number(process.argv[i + 1]) : d;
+};
+const minLoss = arg("min-loss", 100);
+const maxWallets = arg("max-wallets", 150);
+const dryRuns = arg("dry-runs", 14);
+const key = process.env.CG_API_KEY;
+if (!key) {
+  console.error("CG_API_KEY is not set.");
+  process.exit(2);
+}
+const cg = new CgClient(key);
+const headers = { "x-cg-pro-api-key": key };
+const get = async (path: string) => {
+  const res = await fetch(`${CG_BASE}${path}`, { headers });
+  return res.ok ? ((await res.json()) as { data?: any }) : null;
+};
+
+/** Run `fn` over `items` a few at a time. */
+async function pool<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: size }, async () => {
+      while (next < items.length) {
+        const t = items[next++]!;
+        out.push(await fn(t));
+      }
+    }),
+  );
+  return out;
+}
+
+// 1. Wallets that swapped a coin people keep, from the trades of its deepest pool.
+const swappers = new Set<string>();
+for (const c of KEPT_COINS) {
+  const pools = await get(`/onchain/networks/solana/tokens/${c.mint}/pools?page=1`);
+  const top = pools?.data?.[0]?.attributes?.address as string | undefined;
+  if (!top) continue;
+  const trades = await get(`/onchain/networks/solana/pools/${top}/trades?trade_volume_in_usd_greater_than=300`);
+  for (const t of trades?.data ?? []) if (t.attributes?.tx_from_address) swappers.add(t.attributes.tx_from_address as string);
+  console.error(`${c.symbol}: ${swappers.size} wallets so far`);
+}
+
+// 2. Cheap read of profit and loss and balances: keep wallets with a big loss in a coin people keep.
+const kept = new Map(KEPT_COINS.map((c) => [c.mint, c.symbol]));
+const wallets = [...swappers].slice(0, maxWallets);
+const big = (
+  await pool(wallets, 4, async (w) => {
+    try {
+      const [bal, pnl] = await Promise.all([cg.walletBalances(w), cg.walletPnl(w)]);
+      const avg = new Map(pnl.json.data.attributes.token_stats.map((t) => [t.address, t.average_buy_price_usd != null ? Number(t.average_buy_price_usd) : null]));
+      let loss = 0;
+      for (const b of bal.json.data.attributes.balances) {
+        const cost = avg.get(b.address);
+        if (!kept.has(b.address) || cost == null || b.price_usd == null) continue;
+        const price = Number(b.price_usd);
+        if (cost > price) loss += (Number(b.balance_raw) / 10 ** b.decimals) * (cost - price);
+      }
+      return { w, loss };
+    } catch {
+      return { w, loss: 0 };
+    }
+  })
+)
+  .filter((x) => x.loss >= minLoss)
+  .sort((a, b) => b.loss - a.loss);
+console.error(`${wallets.length} wallets read, ${big.length} with at least $${minLoss} down in a coin people keep`);
+
+// 3. The same dry run the app uses: only wallets where it passes every check count.
+const conn = connection();
+const found: SamplePick[] = [];
+for (const { w } of big.slice(0, dryRuns)) {
+  try {
+    const r = await dryRun(conn, new CgClient(key), w);
+    const checks = r.harvest?.checks ?? [];
+    if (!r.canHarvest || !r.picked || !checks.length || !checks.every((c) => c.pass)) {
+      console.error(`${w.slice(0, 6)}: does not pass (${r.outcome?.code ?? "no coin"})`);
+      continue;
+    }
+    found.push({
+      address: w,
+      symbol: r.picked.symbol,
+      lossUsd: Number(r.outcome?.numbers.lossUsd ?? 0),
+      rows: r.portfolio.rows.map((x) => ({ symbol: x.symbol, units: x.units, paidUsd: x.units * x.avgCostUsd, nowUsd: x.valueUsd, lossUsd: x.lossUsd })),
+    });
+    console.error(`${w.slice(0, 6)}: passes, ${r.picked.symbol}: would book $${Number(r.outcome?.numbers.lossUsd ?? 0).toFixed(2)} of $${r.picked.lossUsd.toFixed(2)} below cost`);
+  } catch (e) {
+    console.error(`${w.slice(0, 6)}: could not simulate (${(e as Error).message.slice(0, 60)})`);
+  }
+}
+
+const picks = rankSamples(found);
+
+/** What a simulated harvest of one coin of this wallet would book, or null when it does not pass every check. */
+async function dryRunMint(wallet: string, symbol: string): Promise<number | null> {
+  const mint = (await new CgClient(key!).walletBalances(wallet)).json.data.attributes.balances.find((b) => b.symbol === symbol)?.address;
+  if (!mint) return null;
+  const r = await dryRun(conn, new CgClient(key!), wallet, mint);
+  const checks = r.harvest?.checks ?? [];
+  return r.canHarvest && checks.length && checks.every((c) => c.pass) ? Number(r.outcome?.numbers.lossUsd ?? 0) : null;
+}
+
+// 4. The landing picture shows the biggest sample's coins. Each coin is simulated on its own, and only the part
+// a simulated harvest would sell is shown, so the loss on the picture is what the simulation books.
+if (picks[0]) {
+  const hero = [];
+  for (const row of picks[0].rows.slice(0, 8)) {
+    const mint = (await dryRunMint(picks[0].address, row.symbol)) ?? null;
+    if (mint !== null) hero.push(bookedRow(row, mint));
+  }
+  picks[0].hero = hero.sort((a, b) => b.lossUsd - a.lossUsd);
+}
+
+console.log("SIMULATED, NOTHING SENT");
+for (const p of picks) console.log(`${p.address}  ${p.symbol}  would book $${p.lossUsd.toFixed(2)}  (${count(p.rows.length, "coin")} below cost)`);
+if (picks[0]?.hero) console.log(`landing picture: ${picks[0].hero.map((h) => `${h.symbol} $${h.lossUsd.toFixed(2)}`).join(", ")}`);
+if (picks.length < 3) console.log(`Only ${picks.length} wallet(s) passed. Lower --min-loss or raise --max-wallets to look wider.`);
+if (process.argv.includes("--write") && picks.length === 3) {
+  writeFileSync(new URL("../web/lib/samples.ts", import.meta.url), samplesFile(picks, new Date().toISOString().slice(0, 10)));
+  console.log("web/lib/samples.ts written");
+}

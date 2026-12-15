@@ -1,17 +1,15 @@
-/** Public wallets that hold fallen coins, found by reading CoinGecko wallet data on 2026-12-13. Read only. Labels are neutral because the coin the simulation picks can change as prices move. */
+/** Public wallets whose dry run passed every check with the biggest loss, found by scripts/find-samples.ts reading CoinGecko wallet data on 2026-12-15. Read only. Labels are neutral because the coin the simulation picks can change as prices move. */
+export const SAMPLES_PICKED = "2026-12-15";
+
 export const SAMPLE_WALLETS: Array<{ label: string; address: string }> = [
-  { label: "Sample wallet 1", address: "DCAKuApAuZtVNYLk3KTAVW9GLWVvPbnb5CxxRRmVgcTr" },
-  { label: "Sample wallet 2", address: "JD38n7ynKYcgPpF7k1BhXEeREu1KqptU93fVGy3S624k" },
-  { label: "Sample wallet 3", address: "EccxYg7rViwYfn9EMoNu7sUaV82QGyFt6ewiQaH1GYjv" },
+  { label: "Sample wallet 1", address: "MfDuWeqSHEqTFVYZ7LoexgAK9dxk7cy4DFJWjWMGVWa" },
+  { label: "Sample wallet 2", address: "4Pz3xn96MqBtRKi5AzACMK1SdNWETPGu8YZvarrxQYcY" },
+  { label: "Sample wallet 3", address: "BPiunxZKqnVjfyGwxEGDJ8fo2Anc9KZW2w81gpbPRJV3" },
 ];
 
-/** One real wallet's coins below cost (units, average cost total, value now, loss), read from CoinGecko wallet PnL on 2026-12-13.
+/** The biggest sample wallet's coins below cost (units, average cost total, value now, loss), read on 2026-12-15.
  * Shown on the landing page as a labelled simulation: nothing is sent. The address is not shown. */
 export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number; nowUsd: number; lossUsd: number }> = [
-  { symbol: "BWED", units: 12218.2, paidUsd: 9.6, nowUsd: 0.0327, lossUsd: 9.57 },
-  { symbol: "Bagy", units: 94466.59, paidUsd: 9.61, nowUsd: 0.1632, lossUsd: 9.44 },
-  { symbol: "Synthia", units: 8751.86, paidUsd: 8.45, nowUsd: 0.1055, lossUsd: 8.34 },
-  { symbol: "REAL", units: 3860.02, paidUsd: 5.6, nowUsd: 0.0699, lossUsd: 5.53 },
-  { symbol: "CROW", units: 10901.98, paidUsd: 5.04, nowUsd: 0.0253, lossUsd: 5.01 },
-  { symbol: "FRENCH", units: 4148.24, paidUsd: 4.87, nowUsd: 0.0124, lossUsd: 4.86 },
+  { symbol: "WETH", units: 9.74, paidUsd: 24418.38, nowUsd: 13507.8, lossUsd: 10910.56 },
+  { symbol: "Bonk", units: 484192542.1, paidUsd: 7971.29, nowUsd: 859.275, lossUsd: 7112.01 },
 ];

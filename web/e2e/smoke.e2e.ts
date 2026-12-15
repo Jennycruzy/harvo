@@ -482,3 +482,15 @@ test("the landing page and the app lead with what the agent did on its own, with
     await expect(page).toHaveURL(/\/app\/runs\/\d+/);
   }
 });
+
+test("the landing picture is the biggest sample wallet, dated, and the sample button runs its simulation", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.getByRole("img", { name: /Simulation on a real wallet/ });
+  await expect(hero).toBeVisible();
+  await expect(page.getByText(/A real wallet, read \d+ \w+\. Simulated, nothing sent\./)).toBeVisible();
+  await expect(hero).toHaveAttribute("aria-label", /\$[\d,]+\.\d\d of losses it would book/);
+  await page.getByRole("link", { name: "Simulate on a sample wallet" }).click();
+  await expect(page).toHaveURL(/\/app\/dry-run\?wallet=/);
+  await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/passed/i).first()).toBeVisible();
+});
