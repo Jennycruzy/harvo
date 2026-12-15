@@ -1,7 +1,7 @@
 import { count } from "./plural.js";
 import { isTestHarvest } from "./decide.js";
 import { FIRST_TIMED_RUN } from "./runkind.js";
-import { isHolderWallet } from "./wallets.js";
+import { isHolderWallet, walletLabel } from "./wallets.js";
 import type { HarvestState } from "./landed.js";
 import type { RunFile } from "./record.js";
 
@@ -34,12 +34,33 @@ export function ownWork(runs: RunFile[], states: Record<string, HarvestState>): 
   return { coins, runs: [...new Set(coins.map((c) => c.run))], wallets: owners.size, realHolders: [...owners].filter((o) => !testOwners.has(o)).length };
 }
 
-/** "Harvested on its own: 4 times for 2 wallets, one of them a real holder." */
+/** One wallet's part of the line: what it harvested and the runs to link. */
+export interface OwnWorkPart {
+  text: string;
+  runs: number[];
+}
+
+const names = (xs: string[]): string => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** The parts of the line, one per wallet: "a real holder's coin" with its run, "WIF, POPCAT, FARTCOIN on our demo wallet" with its runs. */
+export function ownWorkParts(w: OwnWork): OwnWorkPart[] {
+  const byOwner = new Map<string, OwnWork["coins"]>();
+  for (const c of w.coins) byOwner.set(c.owner, [...(byOwner.get(c.owner) ?? []), c]);
+  return [...byOwner].map(([owner, cs]) => {
+    const kind = walletLabel(owner).kind;
+    const symbols = [...new Set(cs.map((c) => c.symbol))];
+    const text = kind === "holder" ? `a real holder's ${symbols.length === 1 ? "coin" : "coins"}` : `${symbols.join(", ")} on ${kind === "demo" ? "our demo wallet" : "another wallet"}`;
+    return { text, runs: [...new Set(cs.map((c) => c.run))] };
+  });
+}
+
+/** "(run 59)" or "(runs 65, 66)". */
+export const runsText = (runs: number[]): string => `${runs.length === 1 ? "run" : "runs"} ${runs.join(", ")}`;
+
+/** "Harvested on its own 4 times: a real holder's coin (run 59) and WIF, POPCAT, FARTCOIN on our demo wallet (runs 65, 66)." */
 export function ownWorkText(w: OwnWork): string {
   const n = w.coins.length;
-  const times = `${n} ${n === 1 ? "time" : "times"}`;
-  const holder = w.realHolders === 0 ? "" : w.wallets === 1 ? ", a real holder" : `, ${w.realHolders === 1 ? "one" : w.realHolders} of them a real holder${w.realHolders === 1 ? "" : "s"}`;
-  return `Harvested on its own: ${times} for ${count(w.wallets, "wallet")}${holder}`;
+  return `Harvested on its own ${n} ${n === 1 ? "time" : "times"}: ${names(ownWorkParts(w).map((p) => `${p.text} (${runsText(p.runs)})`))}`;
 }
 
 /** The newest run with a landed, loss-booking harvest on a real holder's wallet. The demo wallet's harvests do not count as "the real harvest". */

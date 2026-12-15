@@ -522,9 +522,9 @@ test("the landing page and the app lead with what the agent did on its own, with
   for (const path of ["/", "/app"]) {
     await page.goto(path);
     const line = page.getByTestId("own-work");
-    await expect(line).toContainText(/Harvested on its own: \d+ times? for \d+ wallets?/);
-    const first = line.getByRole("link", { name: /^run \d+$/ }).first();
-    await first.click();
+    await expect(line).toContainText(/Harvested on its own \d+ times?: a real holder's coin \(run 59\) and .+ on our demo wallet \(runs? [\d, ]+\)/);
+    for (const r of ["59", "65", "66"]) await expect(line.getByRole("link", { name: r, exact: true })).toHaveAttribute("href", `/app/runs/${r}`);
+    await line.getByRole("link", { name: "59", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/runs\/\d+/);
   }
 });

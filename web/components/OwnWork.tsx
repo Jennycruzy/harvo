@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ownWork, ownWorkText } from "@agent/ownwork";
+import { ownWork, ownWorkParts } from "@agent/ownwork";
 import { loadHarvestRuns } from "@/lib/server/data";
 import { statesFor } from "@/lib/server/landing";
 
@@ -13,14 +13,18 @@ export async function OwnWork() {
     return null;
   }
   if (!w.coins.length) return null;
+  const parts = ownWorkParts(w);
+  const n = w.coins.length;
   return (
     <p className="own-work mt-4 text-[15px] font-semibold text-ink" data-testid="own-work">
-      {ownWorkText(w)}.{" "}
-      <span className="font-normal text-muted">
-        {w.runs.map((n, i) => (
-          <span key={n}>{i ? ", " : ""}<Link href={`/app/runs/${n}`}>run {n}</Link></span>
-        ))}
-      </span>
+      Harvested on its own {n} {n === 1 ? "time" : "times"}:{" "}
+      {parts.map((p, i) => (
+        <span key={p.text}>
+          {i === 0 ? "" : i === parts.length - 1 ? " and " : ", "}
+          {p.text} (<span className="font-normal">{p.runs.length === 1 ? "run " : "runs "}{p.runs.map((r, k) => <span key={r}>{k ? ", " : ""}<Link href={`/app/runs/${r}`}>{r}</Link></span>)}</span>)
+        </span>
+      ))}
+      .
     </p>
   );
 }
