@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Attribution } from "./Attribution";
 import { CoinCard } from "./Portfolio";
 import { Chip } from "./Chip";
@@ -11,9 +11,9 @@ import { CostResetNotes } from "./CostResetNotes";
 import { pct2, units, usd, utcStamp } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
-type Samples = Array<{ label: string; address: string }>;
+type Samples = Array<{ label: string; address: string; bookedUsd?: number }>;
 
-function Inner({ samples, saved }: { samples: Samples; saved: Record<string, DryRunResult> }) {
+function Inner({ samples, saved, real }: { samples: Samples; saved: Record<string, DryRunResult>; real?: ReactNode }) {
   const params = useSearchParams();
   const [addr, setAddr] = useState(params.get("wallet") ?? "");
   const [res, setRes] = useState<DryRunResult | null>(null);
@@ -86,11 +86,34 @@ function Inner({ samples, saved }: { samples: Samples; saved: Record<string, Dry
       </form>
       {samples.length ? (
         <p className="mt-3 text-sm text-muted">
-          Public wallets with fallen coins:{" "}
+          Public wallets with fallen coins (shows the saved result at once; run live takes about 15 s):{" "}
           {samples.map((s) => (
             <button key={s.address} className="mr-3 underline" onClick={() => { setAddr(s.address); void run(s.address); }}>{s.label}</button>
           ))}
         </p>
+      ) : null}
+      {!res && !steps.length && !err && !busy ? (
+        <div className="mt-8 grid gap-6 lg:grid-cols-2" data-testid="dry-empty">
+          <div>
+            <h2 className="mb-3 text-xl font-black tracking-tight">A real harvest, for comparison</h2>
+            {real}
+          </div>
+          <div className="card">
+            <h2 className="text-xl font-black tracking-tight">Or simulate one on a public wallet</h2>
+            <p className="mt-1 text-muted">Show the saved result at once, or run it live (about 15 s). Simulated, nothing sent.</p>
+            <ul className="mt-4 space-y-3">
+              {samples.map((s) => (
+                <li key={s.address} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-panel p-4">
+                  <span>
+                    <strong className="block">{s.label}</strong>
+                    {s.bookedUsd != null ? <span className="text-sm text-muted">the same checks would book {usd(s.bookedUsd)} (simulated)</span> : null}
+                  </span>
+                  <button className="btn" type="button" onClick={() => { setAddr(s.address); void run(s.address); }}>Show saved result, or run live (~15 s)</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       ) : null}
       {steps.length && !res ? (
         <ol className="mt-6 space-y-1 text-sm" aria-label="What the simulation is doing" aria-live="polite" data-testid="dry-steps">
@@ -106,7 +129,7 @@ function Inner({ samples, saved }: { samples: Samples; saved: Record<string, Dry
           {fromSaved ? (
             <p className="text-sm text-muted" data-testid="saved-result">
               Saved result, simulated {utcStamp(fromSaved)} by the sample script, shown at once.{" "}
-              <button className="btn btn-quiet" type="button" onClick={() => void run(res.wallet, true)}>Run it live again</button>
+              <button className="btn btn-quiet" type="button" onClick={() => void run(res.wallet, true)}>Run it live again (~15 s)</button>
             </p>
           ) : null}
           {!res.picked ? (
@@ -170,10 +193,10 @@ function Inner({ samples, saved }: { samples: Samples; saved: Record<string, Dry
   );
 }
 
-export function DryRunView({ samples, saved = {} }: { samples: Samples; saved?: Record<string, DryRunResult> }) {
+export function DryRunView({ samples, saved = {}, real }: { samples: Samples; saved?: Record<string, DryRunResult>; real?: ReactNode }) {
   return (
     <Suspense fallback={null}>
-      <Inner samples={samples} saved={saved} />
+      <Inner samples={samples} saved={saved} real={real} />
     </Suspense>
   );
 }

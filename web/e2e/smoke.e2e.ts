@@ -948,3 +948,19 @@ test("the live grant says the worst case per coin in plain words", async ({ page
   if (rows - used > 0) await expect(lines.first()).toContainText(/^Worst case if the agent key were stolen: at most [\d,.]+ \S+( \(about \$[\d,]+\.\d\d now\))?, and you can revoke in one tap\.$/);
   await noSideScroll(page);
 });
+
+test("the empty dry-run page shows the real harvest and the three sample wallets instead of blank space", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/dry-run");
+  const empty = page.getByTestId("dry-empty");
+  await expect(empty).toBeVisible();
+  await expect(empty.getByTestId("hero-real")).toContainText("Loss booked");
+  await expect(empty.getByRole("button", { name: "Show saved result, or run live (~15 s)" })).toHaveCount(3);
+  await expect(empty).toContainText("the same checks would book $");
+  const box = await empty.boundingBox();
+  expect(box!.height).toBeGreaterThan(300);
+  await empty.getByRole("button", { name: "Show saved result, or run live (~15 s)" }).first().click();
+  await expect(page.getByTestId("saved-result")).toBeVisible({ timeout: 5000 });
+  await expect(page.getByTestId("dry-empty")).toHaveCount(0);
+  await noSideScroll(page);
+});
