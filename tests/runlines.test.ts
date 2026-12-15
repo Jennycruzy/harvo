@@ -40,6 +40,11 @@ describe("blocksOf", () => {
     const b = blocksOf([q(3, "2026-12-14T00:30:00Z"), q(2, "2026-12-13T23:30:00Z"), q(1, "2026-12-13T23:00:00Z")]);
     expect(b.map((x) => (x.kind === "quiet" ? [x.day, x.runs.length] : null))).toEqual([["2026-12-14", 1], ["2026-12-13", 2]]);
   });
+  it("keeps a card only for the newest daily note; an older note that sent nothing folds into its day", () => {
+    const note = { note: { text: "x", source: "template" } };
+    const list = [q(6, "2026-12-15T09:30:00Z"), run(5, "2026-12-15T09:00:00Z", ["NOTHING_TO_DO"], note), q(4, "2026-12-14T09:30:00Z"), run(3, "2026-12-14T09:00:00Z", ["NOTHING_TO_DO"], note), run(2, "2026-12-13T09:00:00Z", ["HARVESTED"], note)];
+    expect(blocksOf(list).map((b) => (b.kind === "run" ? `run ${b.run.n}` : `quiet ${b.runs.map((r) => r.n).join(",")}`))).toEqual(["quiet 6", "run 5", "quiet 4,3", "run 2"]);
+  });
 });
 
 describe("quietWord", () => {
