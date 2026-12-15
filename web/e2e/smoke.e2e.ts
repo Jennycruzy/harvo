@@ -621,3 +621,25 @@ test("the watched sample wallets are shown as simulated and never enter the real
   await page.goto("/");
   await expect(page.getByTestId("watched-line")).toContainText("simulated, nothing sent");
 });
+
+test("every coin in the landing picture is the picked, passing coin of the saved dry run for sample wallet 1", async ({ page }) => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const saved = JSON.parse(readFileSync(join(process.cwd(), "lib", "sample-results.json"), "utf8")) as Record<string, { canHarvest: boolean; picked: { symbol: string }; outcome: { numbers: { lossUsd: number } } }>;
+  await page.goto("/");
+  await page.getByRole("link", { name: "Simulate on a sample wallet" }).click();
+  await expect(page.getByTestId("saved-result")).toBeVisible({ timeout: 5000 });
+  const heading = (await page.getByRole("heading", { name: /^It picked / }).textContent())!;
+  const wallet = new URL(page.url()).searchParams.get("wallet")!;
+  const result = saved[wallet]!;
+  expect(result.canHarvest).toBe(true);
+  expect(heading).toContain(result.picked.symbol);
+  await page.goto("/");
+  const hero = page.getByRole("img", { name: /Simulation on a real wallet/ });
+  const label = (await hero.getAttribute("aria-label"))!;
+  expect(label).toMatch(/^Simulation on a real wallet: 1 coin below cost/);
+  const booked = `$${result.outcome.numbers.lossUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  expect(label).toContain(booked);
+  await expect(hero.getByText(result.picked.symbol, { exact: true }).first()).toBeVisible();
+  await expect(hero.getByText("WETH")).toHaveCount(0);
+});

@@ -1,3 +1,5 @@
+import type { DryRunResult } from "./dryrun.js";
+
 /** Coins people keep. Sample wallets are picked on a loss in one of these. */
 export const KEPT_COINS: Array<{ symbol: string; mint: string }> = [
   { symbol: "WIF", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
@@ -67,4 +69,32 @@ export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number;
 ${hero.map((c) => `  { symbol: ${JSON.stringify(c.symbol)}, units: ${r2(c.units)}, paidUsd: ${r2(c.paidUsd)}, nowUsd: ${r4(c.nowUsd)}, lossUsd: ${r2(c.lossUsd)} },`).join("\n")}
 ];
 `;
+}
+
+/**
+ * The landing picture's coin, taken from the dry-run result the dry-run page shows for the same wallet: the coin that was
+ * picked and passed every check, cut down to the part the simulation sells. Nothing else is shown, so the picture and the
+ * page can never disagree. Empty when the wallet did not pass.
+ */
+export function heroFromResult(r: DryRunResult): SampleRow[] {
+  const n = r.outcome?.numbers ?? {};
+  const checks = r.harvest?.checks ?? [];
+  if (!r.canHarvest || !r.picked || !checks.length || !checks.every((c) => c.pass)) return [];
+  const units = Number(n.units);
+  const avg = Number(n.avgCostUsd);
+  const value = Number(n.valueUsd);
+  const loss = Number(n.lossUsd);
+  if (![units, avg, value, loss].every(Number.isFinite)) return [];
+  return [{ symbol: r.picked.symbol, units, paidUsd: units * avg, nowUsd: value, lossUsd: loss }];
+}
+
+/** A sample pick built from one saved dry-run result, so the hero, the runs-page line and the dry-run page agree. */
+export function pickFromResult(address: string, r: DryRunResult): SamplePick {
+  return {
+    address,
+    symbol: r.picked?.symbol ?? "",
+    lossUsd: Number(r.outcome?.numbers.lossUsd ?? 0),
+    rows: r.portfolio.rows.map((x) => ({ symbol: x.symbol, units: x.units, paidUsd: x.units * x.avgCostUsd, nowUsd: x.valueUsd, lossUsd: x.lossUsd })),
+    hero: heroFromResult(r),
+  };
 }

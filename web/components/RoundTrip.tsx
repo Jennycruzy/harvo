@@ -95,7 +95,7 @@ export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
         </div>
       </div>
       <div className="mt-5 flex items-baseline justify-between gap-3">
-        <span className="text-[15px]">This wallet, {HERO_COINS.length} coins</span>
+        <span className="text-[15px]">This wallet, {count(HERO_COINS.length, "coin")}</span>
         <strong className="nowrap text-[34px] font-black tracking-[-0.04em] sm:text-[44px]" aria-hidden="true">{usd(total)}</strong>
       </div>
       <div className="mt-2 flex gap-1.5" aria-hidden="true">

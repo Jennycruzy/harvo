@@ -38,3 +38,29 @@ describe("samplesFile", () => {
     expect(heroRows(a)).toHaveLength(1);
   });
 });
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { heroFromResult, pickFromResult } from "../agent/samples.js";
+import { HERO_COINS, SAMPLE_WALLETS } from "../web/lib/samples.js";
+import type { DryRunResult } from "../agent/dryrun.js";
+
+const saved = JSON.parse(readFileSync(join(__dirname, "..", "web", "lib", "sample-results.json"), "utf8")) as Record<string, DryRunResult>;
+
+describe("the landing picture is the saved dry run", () => {
+  const first = saved[SAMPLE_WALLETS[0]!.address]!;
+  it("shows only the coin the dry-run page picked and passed, with the loss the page shows", () => {
+    expect(HERO_COINS.map((c) => c.symbol)).toEqual([first.picked!.symbol]);
+    expect(first.canHarvest).toBe(true);
+    expect(HERO_COINS[0]!.lossUsd).toBeCloseTo(Number(first.outcome!.numbers.lossUsd), 2);
+    expect(HERO_COINS.map((c) => c.symbol)).not.toContain("WETH");
+  });
+  it("every sample's booked line equals what its saved dry run says", () => {
+    for (const w of SAMPLE_WALLETS) expect(w.bookedUsd).toBeCloseTo(Number(saved[w.address]!.outcome!.numbers.lossUsd), 2);
+  });
+  it("a wallet whose dry run does not pass has no hero coin", () => {
+    expect(heroFromResult({ ...first, canHarvest: false })).toEqual([]);
+    expect(heroFromResult({ ...first, harvest: { ...first.harvest!, checks: [{ name: "a", pass: false, detail: "" } as never] } })).toEqual([]);
+    expect(pickFromResult("x", first).hero).toHaveLength(1);
+  });
+});

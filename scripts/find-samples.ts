@@ -7,14 +7,15 @@
 // and stores each one's dry-run result in web/lib/sample-results.json so the dry-run page can show it at once.
 import { writeFileSync } from "node:fs";
 import type { DryRunResult } from "../agent/dryrun.js";
-import { SAMPLE_WALLETS } from "../web/lib/samples.js";
+import { SAMPLES_PICKED, SAMPLE_WALLETS } from "../web/lib/samples.js";
 import { CG_BASE } from "../agent/constants.js";
 import { CgClient } from "../agent/cg.js";
 import { dryRun } from "../agent/dryrun.js";
 import { loadEnvFile } from "../agent/env.js";
 import { connection } from "../agent/rpc.js";
 import { count } from "../agent/plural.js";
-import { KEPT_COINS, bookedRow, rankSamples, samplesFile, type SamplePick } from "../agent/samples.js";
+import { parseModels } from "../agent/note.js";
+import { KEPT_COINS, heroFromResult, pickFromResult, rankSamples, samplesFile, type SamplePick } from "../agent/samples.js";
 
 loadEnvFile(process.env.HARVO_ENV ?? ".env");
 const arg = (name: string, d: number) => {
@@ -30,6 +31,8 @@ if (!key) {
   process.exit(2);
 }
 const cg = new CgClient(key);
+/** Free OpenRouter models write the plain-English reason when OPENROUTER_API_KEY is set in the environment; otherwise the template does. The key is read from the environment only and is never written anywhere. */
+const explain = process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 25_000 } : undefined;
 const RESULTS = new URL("../web/lib/sample-results.json", import.meta.url);
 /** The saved dry-run results are keyed by wallet address. */
 const saveResults = (m: Record<string, DryRunResult>) => writeFileSync(RESULTS, JSON.stringify(m) + "\n");
@@ -38,11 +41,15 @@ if (process.argv.includes("--refresh-cache")) {
   const out: Record<string, DryRunResult> = {};
   const conn0 = connection();
   for (const w of SAMPLE_WALLETS) {
-    out[w.address] = await dryRun(conn0, new CgClient(key), w.address);
+    out[w.address] = await dryRun(conn0, new CgClient(key), w.address, undefined, explain);
     console.error(`${w.label}: ${out[w.address]!.outcome?.code ?? "no coin"}`);
   }
   saveResults(out);
-  console.log("SIMULATED, NOTHING SENT\nweb/lib/sample-results.json written");
+  // The hero picture and the runs-page line come from these same results, so they cannot disagree with the dry-run page.
+  const same = SAMPLE_WALLETS.map((w) => pickFromResult(w.address, out[w.address]!));
+  if (same.every((p) => p.hero && p.hero.length)) writeFileSync(new URL("../web/lib/samples.ts", import.meta.url), samplesFile(same, SAMPLES_PICKED));
+  const model = Object.values(out).map((r) => r.reason?.source ?? "none");
+  console.log(`SIMULATED, NOTHING SENT\nweb/lib/sample-results.json and web/lib/samples.ts written (reasons: ${model.join(", ")})`);
   process.exit(0);
 }
 const results: Record<string, DryRunResult> = {};
@@ -108,7 +115,7 @@ const conn = connection();
 const found: SamplePick[] = [];
 for (const { w } of big.slice(0, dryRuns)) {
   try {
-    const r = await dryRun(conn, new CgClient(key), w);
+    const r = await dryRun(conn, new CgClient(key), w, undefined, explain);
     const checks = r.harvest?.checks ?? [];
     if (!r.canHarvest || !r.picked || !checks.length || !checks.every((c) => c.pass)) {
       console.error(`${w.slice(0, 6)}: does not pass (${r.outcome?.code ?? "no coin"})`);
@@ -129,25 +136,8 @@ for (const { w } of big.slice(0, dryRuns)) {
 
 const picks = rankSamples(found);
 
-/** What a simulated harvest of one coin of this wallet would book, or null when it does not pass every check. */
-async function dryRunMint(wallet: string, symbol: string): Promise<number | null> {
-  const mint = (await new CgClient(key!).walletBalances(wallet)).json.data.attributes.balances.find((b) => b.symbol === symbol)?.address;
-  if (!mint) return null;
-  const r = await dryRun(conn, new CgClient(key!), wallet, mint);
-  const checks = r.harvest?.checks ?? [];
-  return r.canHarvest && checks.length && checks.every((c) => c.pass) ? Number(r.outcome?.numbers.lossUsd ?? 0) : null;
-}
-
-// 4. The landing picture shows the biggest sample's coins. Each coin is simulated on its own, and only the part
-// a simulated harvest would sell is shown, so the loss on the picture is what the simulation books.
-if (picks[0]) {
-  const hero = [];
-  for (const row of picks[0].rows.slice(0, 8)) {
-    const mint = (await dryRunMint(picks[0].address, row.symbol)) ?? null;
-    if (mint !== null) hero.push(bookedRow(row, mint));
-  }
-  picks[0].hero = hero.sort((a, b) => b.lossUsd - a.lossUsd);
-}
+// 4. The landing picture is the biggest sample's picked coin, taken from the same saved dry run the dry-run page shows.
+if (picks[0]) picks[0].hero = heroFromResult(results[picks[0].address]!);
 
 console.log("SIMULATED, NOTHING SENT");
 for (const p of picks) console.log(`${p.address}  ${p.symbol}  would book $${p.lossUsd.toFixed(2)}  (${count(p.rows.length, "coin")} below cost)`);
