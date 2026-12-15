@@ -11,6 +11,12 @@ function watchConsole(page: Page) {
   return bad;
 }
 
+/** The landing picture opens on the real harvest; the simulated one is the second tab. */
+async function showSimulated(page: Page) {
+  const tab = page.getByRole("tab", { name: "Same rules on a bigger wallet (simulated)" });
+  if (await tab.count()) await tab.click();
+}
+
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(over).toBeLessThanOrEqual(1);
@@ -472,6 +478,7 @@ test("no page shows a minus in front of zero percent", async ({ page }) => {
 
 test("the landing picture says in its own words that the loss is simulated, and links to the real harvest", async ({ page }) => {
   await page.goto("/");
+  await showSimulated(page);
   const hero = page.locator("[role=img][aria-label^='Simulation']");
   await expect(hero.getByText("Loss it would book (simulated)")).toBeVisible();
   await expect(hero.getByText("Simulation", { exact: true })).toBeVisible();
@@ -522,6 +529,7 @@ test("the landing page and the app lead with what the agent did on its own, with
 
 test("the landing picture is the biggest sample wallet, dated, and the sample button runs its simulation", async ({ page }) => {
   await page.goto("/");
+  await showSimulated(page);
   const hero = page.getByRole("img", { name: /Simulation on a real wallet/ });
   await expect(hero).toBeVisible();
   await expect(page.getByText(/A real wallet, read \d+ \w+\. Simulated, nothing sent\./)).toBeVisible();
@@ -534,6 +542,7 @@ test("the landing picture is the biggest sample wallet, dated, and the sample bu
 
 test("the real harvest means the same run on the landing hero, the Latest harvest card and Replay, and it is a real holder's", async ({ page }) => {
   await page.goto("/");
+  await showSimulated(page);
   const link = page.getByRole("link", { name: /^See the real harvest \(run \d+\)$/ });
   const n = (await link.textContent())!.match(/run (\d+)/)![1]!;
   await expect(page.locator("section[aria-labelledby=latest] a[href=\"/app/runs/" + n + "\"]").first()).toBeVisible();
@@ -662,6 +671,7 @@ test("every coin in the landing picture is the picked, passing coin of the saved
   expect(result.canHarvest).toBe(true);
   expect(heading).toContain(result.picked.symbol);
   await page.goto("/");
+  await showSimulated(page);
   const hero = page.getByRole("img", { name: /Simulation on a real wallet/ });
   const label = (await hero.getAttribute("aria-label"))!;
   expect(label).toMatch(/^Simulation on a real wallet: 1 coin below cost/);
@@ -690,3 +700,51 @@ test("no footer line ends with a stray separator dot", async ({ page }) => {
     await expect(page.locator("footer").getByRole("link", { name: "Limits and safety" })).toBeVisible();
   }
 });
+
+test("the landing picture opens on the real harvest, with its Solscan link, before any simulated number", async ({ page }) => {
+  await page.goto("/");
+  const tabs = page.getByRole("tab");
+  await expect(tabs.first()).toHaveText(/^Real \(run \d+\)$/);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.nth(1)).toHaveText("Same rules on a bigger wallet (simulated)");
+  const real = page.getByTestId("hero-real");
+  await expect(real).toBeVisible();
+  await expect(real).toContainText("signed by a real holder, booked by the agent on its own");
+  await expect(real.getByRole("link", { name: /Solscan/ })).toHaveAttribute("href", /^https:\/\/solscan\.io\/tx\//);
+  await expect(page.getByRole("img", { name: /Simulation on a real wallet/ })).toBeHidden();
+  // The first dollar figure on the page is the real one, not the simulated one.
+  const firstMoney = (await page.locator("main").innerText()).match(/\$[\d,]+\.\d\d/)![0];
+  expect(await real.innerText()).toContain(firstMoney);
+  await tabs.nth(1).click();
+  await expect(page.getByRole("img", { name: /Simulation on a real wallet/ })).toBeVisible();
+  await expect(real).toBeHidden();
+});
+
+for (const width of [375, 390, 1440]) {
+  test(`nothing in the landing picture overflows its card at ${width}px, and big amounts are short`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await showSimulated(page);
+    const hero = page.getByRole("img", { name: /Simulation on a real wallet/ });
+    await expect(hero).toBeVisible();
+    const bad = await hero.evaluate((root) => {
+      const card = root.querySelector<HTMLElement>(".bg-white")!.getBoundingClientRect();
+      const out: string[] = [];
+      root.querySelectorAll<HTMLElement>("*").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0) return;
+        if (r.right > card.right + 0.5 || r.left < card.left - 0.5) out.push(`${el.tagName} ${el.textContent?.slice(0, 30)}`);
+        if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== "visible") out.push(`clipped ${el.textContent?.slice(0, 30)}`);
+      });
+      return out;
+    });
+    expect(bad).toEqual([]);
+    const text = await hero.innerText();
+    expect(text).not.toMatch(/\d{1,3}(,\d{3}){2,}/);
+    expect(text).toMatch(/\d+(\.\d+)?[MB] of \d+(\.\d+)?[MB] \w+ \(capped by pool depth\)/);
+    expect(text).toMatch(/after a \d+\.\d\d% round trip cost/);
+    // Numbers are never broken across lines: each amount sits on one line.
+    const lines = await hero.locator(".nowrap").evaluateAll((els) => els.map((e) => e.getClientRects().length));
+    expect(Math.max(...lines)).toBe(1);
+  });
+}

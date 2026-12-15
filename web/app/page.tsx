@@ -7,6 +7,8 @@ import { WHY_EVERY_30 } from "@agent/cadence";
 import { WatchedLine } from "@/components/WatchedLine";
 import { OwnWork } from "@/components/OwnWork";
 import { RoundTrip } from "@/components/RoundTrip";
+import { HeroTabs } from "@/components/HeroTabs";
+import { RealHarvest, realCoin } from "@/components/RealHarvest";
 import { PackModes } from "@/components/PackModes";
 import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
@@ -17,7 +19,7 @@ import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
 import { counters, testNote } from "@agent/receipts";
 import { latestLandedHarvest } from "@agent/landed";
-import type { IndexEntry } from "@agent/record";
+import type { IndexEntry, RunFile } from "@agent/record";
 import type { HarvestState } from "@agent/landed";
 
 export const dynamic = "force-dynamic";
@@ -41,12 +43,13 @@ async function latest() {
       harvests: c.harvests,
       tests: c.tests,
       realRun: holderRun?.n ?? latestLandedHarvest(snap.index)?.n ?? null,
+      holderRun,
       receipts: c.anchored,
       harvest,
       check,
     };
   } catch {
-    return { realRun: null as number | null, states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], runCount: 0, harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
+    return { realRun: null as number | null, states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], runCount: 0, holderRun: null as RunFile | null, harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -63,7 +66,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const [{ runs, runCount, harvest, check, harvests, tests, receipts, states, realRun }, range] = await Promise.all([latest(), landingRange().catch(() => null)]);
+  const [{ runs, runCount, holderRun, harvest, check, harvests, tests, receipts, states, realRun }, range] = await Promise.all([latest(), landingRange().catch(() => null)]);
   return (
     <>
       <LandingHeader />
@@ -84,7 +87,16 @@ export default async function Landing() {
               <Link href="/app/setup">Set up the agent</Link>
             </p>
           </div>
-          <RoundTrip realRun={realRun} />
+          {holderRun && realCoin(holderRun, states) ? (
+            <HeroTabs
+              realLabel={`Real (run ${holderRun.n})`}
+              simulatedLabel="Same rules on a bigger wallet (simulated)"
+              real={<RealHarvest run={holderRun} states={states} />}
+              simulated={<RoundTrip realRun={realRun} />}
+            />
+          ) : (
+            <RoundTrip realRun={realRun} />
+          )}
         </section>
 
         <section aria-labelledby="record" className="field mx-3 sm:mx-6">

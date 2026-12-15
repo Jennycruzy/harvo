@@ -1,0 +1,41 @@
+import Link from "next/link";
+import type { RunFile } from "@agent/record";
+import { isHarvestTx, type HarvestState } from "@agent/landed";
+import { isTestHarvest } from "@agent/decide";
+import { soldSentence, valueSold, soldMoney } from "@agent/sold";
+import { pctText } from "@agent/pct";
+import { unitsShort } from "@agent/units";
+import { solscanTx, utcStamp } from "@/lib/format";
+
+/** The landed, loss-booking harvest of a run: the coin the landing page's real panel shows. */
+export const realCoin = (run: RunFile, states: Record<string, HarvestState>) =>
+  run.owners.flatMap((o) => o.coins).find((c) => isHarvestTx(c) && !isTestHarvest(c) && c.tx && states[c.tx.signature] === "landed");
+
+/** The real harvest of the landing page: one landed transaction on a real holder's wallet, from the run file. Null when the run has none. */
+export function RealHarvest({ run, states }: { run: RunFile; states: Record<string, HarvestState> }) {
+  const c = realCoin(run, states);
+  if (!c?.tx) return null;
+  const worth = valueSold(c);
+  return (
+    <div className="field p-6 sm:p-9" data-testid="hero-real">
+      <div className="flex items-start justify-between gap-3 text-[13px] font-medium">
+        <span className="opacity-85">Run {run.n}, {utcStamp(run.slot)}. On mainnet, signed by a real holder, booked by the agent on its own.</span>
+        <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">Real</span>
+      </div>
+      <div className="mt-4 rounded-3xl bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(4,10,60,.55)] sm:p-6">
+        <p className="text-xl font-extrabold tracking-tight">{c.symbol}</p>
+        <p className="mt-2 text-[15px]">{soldSentence(c)}.</p>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="cell"><small className="block text-[13px] text-muted">Sold</small><strong className="nowrap tabular-nums block text-[20px] font-black tracking-tight sm:text-[26px]">{unitsShort(Number(c.numbers.units))}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Worth when sold</small><strong className="nowrap tabular-nums block text-[20px] font-black tracking-tight sm:text-[26px]">{worth !== null ? soldMoney(worth) : "unknown"}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Loss booked</small><strong className="nowrap tabular-nums block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[26px]">{soldMoney(Number(c.numbers.lossUsd ?? 0))}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Round trip cost</small><strong className="nowrap tabular-nums block text-[20px] font-black tracking-tight sm:text-[26px]">{c.quote ? pctText(Number(c.quote.costPct)) : "unknown"}</strong></div>
+        </div>
+      </div>
+      <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold">
+        <a className="underline" href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">See the transaction on Solscan ↗</a>
+        <Link className="underline" href={`/app/runs/${run.n}`}>See run {run.n}</Link>
+      </p>
+    </div>
+  );
+}
