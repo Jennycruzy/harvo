@@ -573,7 +573,7 @@ test("harvests show the value sold next to the loss booked, and the runs page sa
   await expect(page.getByText("Loss booked").first()).toBeVisible();
   await page.goto("/app/runs");
   await expect(page.getByText(/Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked \$[\d,.]+ against cost/).first()).toBeVisible();
-  await expect(page.getByTestId("sample-line")).toHaveText(/^Real wallets so far are small; on sample wallet 1 the same checks would book \$[\d,]+\.\d\d \(simulated\)\.$/);
+  await expect(page.getByTestId("sample-line")).toHaveText(/^The same checks on sample wallet 1 would book \$[\d,]+\.\d\d \(simulated\)\.$/);
 });
 
 test("a sample wallet shows its saved result at once and can be run live again, with the steps listed as they happen", async ({ page }) => {
@@ -773,13 +773,11 @@ for (const width of [375, 390, 1440]) {
   });
 }
 
-test("the runs page says plainly that the used budget is by design, in a calm tone", async ({ page }) => {
+test("the runs page leads with the record: no page-level budget note, no line that talks the wallets down", async ({ page }) => {
   await page.goto("/app/runs");
-  const note = page.getByTestId("budget-note");
-  test.skip((await note.count()) === 0, "no run in the record has a used budget");
-  await expect(note).toContainText("by design: one harvest per grant");
-  await expect(note).toContainText("no longer below cost");
-  await expect(note).not.toContainText(/wrong|error|failed/i);
+  await expect(page.getByTestId("budget-note")).toHaveCount(0);
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/are small|so far are/i);
 });
 
 test("a template reason on a landed harvest is explained again on view when a key is set, with the stored one behind a toggle", async ({ page }) => {

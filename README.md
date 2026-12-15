@@ -12,12 +12,12 @@ Harvo is an AI agent on Solana that books your crypto losses for tax while you s
 
 | | |
 |---|---|
-| Runs published since 13 Dec (on a 30-minute timer from run 9) | 98, **0 missed** |
+| Runs published since 13 Dec (on a 30-minute timer from run 9) | 106, **0 missed** |
 | Runs anchored on Solana with a chained hash | every one |
-| Harvests the agent made on its own, on mainnet | 4 coins across 2 wallets, one of them a real holder who signed in Phantom |
+| Harvests the agent made on its own, on mainnet | **5** across 2 wallets, one of them a real holder who signed in Phantom; the newest at 18:00 UTC on 15 Dec ([run 104](https://useharvo.vercel.app/app/runs/104)) |
 | Public wallets it watches every run (simulated, read only) | 3: Bonk, PYTH and RAY would book **$13,757** today |
 | CoinGecko data behind each decision | 10 endpoints and the WebSocket price stream, each response fingerprinted in the run file |
-| Tests | 427 unit tests, 166 browser tests at phone and desktop sizes, mainnet simulation tests |
+| Tests | 444 unit tests, 198 browser tests at phone and desktop sizes, mainnet simulation tests |
 
 Live counts are on [/app/runs](https://useharvo.vercel.app/app/runs); the full stats block is in [Record so far](#record-so-far).
 
@@ -154,15 +154,15 @@ Your own settings, never advice. The country picker only sets the default.
 ## Record so far
 
 <!-- stats:start -->
-From `npm run stats`, on 15 Dec 2026 (15:28 UTC), read from the published run files:
+From `npm run stats`, on 15 Dec 2026 (19:08 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 98 |
-| Harvests | 4 harvests that booked a loss, plus 1 setup-day test (no loss booked) |
-| Receipts | 98 of 98 runs anchored on chain (by their own memo or a repair memo from a later run) |
+| Slots run | 106 |
+| Harvests | 5 harvests that booked a loss, plus 1 setup-day test (no loss booked) |
+| Receipts | 106 of 106 runs anchored on chain (by their own memo or a repair memo from a later run) |
 | Missed slots | 0 |
-| Loss booked | $5.72 |
+| Loss booked | $5.77 |
 
 The live count is on [/app/runs](https://useharvo.vercel.app/app/runs).
 <!-- stats:end -->
