@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { IndexEntry } from "@agent/record";
+import { phoneSlots } from "@agent/daystrip";
 
 const hhmm = (iso: string) => iso.slice(11, 16);
 
@@ -10,9 +11,9 @@ export function DayStrip({ runs }: { runs: IndexEntry[] }) {
   const harvests = last.filter((r) => r.harvested > 0).length;
   const receipts = last.filter((r) => r.memoSig).length;
   const missed = last.filter((r) => r.missed).length;
-  // Phones show 24 slots: the newest 24 checks, or the first 24 slots while the day is still filling.
-  const phoneFrom = last.length >= 24 ? last.length - 24 : 0;
-  const ph = (pos: number) => (pos < phoneFrom || pos >= phoneFrom + 24 ? " ph-hide" : "");
+  // Phones show 24 slots: every harvest of the day first, then the newest checks.
+  const onPhone = phoneSlots(last.map((r) => r.harvested > 0));
+  const ph = (pos: number) => (onPhone.has(pos) ? "" : " ph-hide");
   return (
     <div>
       <div className="strip" role="group" aria-label={`The last ${last.length} checks: ${harvests} with a harvest, ${missed} missed, ${receipts} with a receipt on Solana.`}>

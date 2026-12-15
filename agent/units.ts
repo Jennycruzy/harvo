@@ -7,14 +7,17 @@ export function unitsShort(n: number): string {
   return Number(n.toPrecision(4)).toLocaleString("en-US", { maximumFractionDigits: 20 });
 }
 
-/** A dollar figure without the sign, with thousands commas: 7,129.79, and enough digits to read a small price: 0.0000180. */
+/** Decimals that show four significant digits of an amount under 1, so a small price that fell 7.9% still reads as a change. */
+export const smallDecimals = (abs: number): number => Math.min(12, -Math.floor(Math.log10(abs)) + 3);
+
+/** A dollar figure without the sign, with thousands commas: 7,129.79, and enough digits to read a small price: 0.00001795. */
 export function dollarFigure(n: number): string {
   if (!Number.isFinite(n)) return "unknown";
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
   if (abs >= 1) return `${sign}${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (abs === 0) return "0.00";
-  return `${sign}${abs.toFixed(Math.min(10, -Math.floor(Math.log10(abs)) + 2))}`;
+  return `${sign}${abs.toFixed(smallDecimals(abs))}`;
 }
 
 /** Big coin amounts short enough for a small box: 483.3M, 1.14B, 12.5K. Under 100,000 it is the plain two-decimal figure. The full figure belongs in a title. */

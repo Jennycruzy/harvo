@@ -1,4 +1,4 @@
-import { unitsShort } from "./units.js";
+import { smallDecimals, unitsShort } from "./units.js";
 import { pctText } from "./pct.js";
 import { displaySentence } from "./decide.js";
 import { numbersAllowed, modelText, type Fact, type ModelOptions } from "./note.js";
@@ -19,13 +19,13 @@ export interface Answer {
   model?: string;
 }
 
-/** Dollars with enough digits to show a small price: $5.53, $0.0693, $0.0000180. */
+/** Dollars with enough digits to show a small price: $5.53, $0.06929, $0.00001795. */
 export function money(n: number): string {
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
   if (abs === 0) return "$0.00";
   if (abs >= 1) return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const d = Math.min(10, -Math.floor(Math.log10(abs)) + 2);
+  const d = smallDecimals(abs);
   return `${sign}$${abs.toFixed(d)}`;
 }
 

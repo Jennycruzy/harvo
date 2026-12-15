@@ -618,11 +618,32 @@ test("ask why has four suggested questions and answers a two-part question in fu
   await expect(page.getByText(/From the run field: .*reason\.text.*before\.ownerUnits/)).toBeVisible();
 });
 
-test("the landing page says why it checks every 30 minutes, in the steps and in the limits", async ({ page }) => {
+test("the landing page says why it checks every 30 minutes once, in the steps", async ({ page }) => {
   await page.goto("/");
   const why = /lower price before 31 Dec, which books a bigger loss; nothing is sent unless every check passes\./;
   await expect(page.locator("#how").locator("..").locator("..").getByText(why)).toBeVisible();
-  await expect(page.locator("#limits").getByText(why)).toBeVisible();
+  expect(((await page.locator("main").innerText()).match(/Why every 30 minutes/gi) ?? []).length).toBe(1);
+  expect(((await page.locator("main").innerText()).match(/lower price before 31 Dec/g) ?? []).length).toBe(1);
+});
+
+test("setup does not send you to the setup page, and the landing page does", async ({ page }) => {
+  await page.goto("/app/setup");
+  await expect(page.locator("[data-pack-modes]")).not.toContainText("on the setup page");
+  await expect(page.locator("[data-pack-modes]")).toContainText("Pick your country below");
+  await page.goto("/");
+  await expect(page.locator("[data-pack-modes]")).toContainText("Pick your country on the setup page");
+});
+
+test("the phone strip keeps the orange harvest bars of the day", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/");
+  const strip = page.locator(".strip").first();
+  const harvests = await strip.locator("a.slot.harvest").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
+  const all = await strip.locator("a.slot.harvest").count();
+  expect(harvests.every((d) => d !== "none")).toBe(true);
+  expect(all).toBeGreaterThan(0);
+  const shown = await strip.locator(".slot").evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== "none").length);
+  expect(shown).toBe(24);
 });
 
 for (const width of [375, 390, 1440]) {

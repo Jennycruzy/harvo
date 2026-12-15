@@ -1,10 +1,11 @@
-import { unitsShort } from "@agent/units";
+import { smallDecimals, unitsShort } from "@agent/units";
 import { pctText } from "@agent/pct";
 export const usd = (n: number | string | null | undefined, dp = 2): string => {
   const v = Number(n);
   if (!Number.isFinite(v)) return "unknown";
   const abs = Math.abs(v);
-  const d = abs > 0 && abs < 0.01 ? 6 : dp;
+  // Under a cent, four significant digits, so a 7.9% fall on a tiny price still shows as a change.
+  const d = abs > 0 && abs < 0.01 ? smallDecimals(abs) : dp;
   return (v < 0 ? "-" : "") + "$" + abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 

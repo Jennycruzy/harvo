@@ -10,8 +10,8 @@ const ask = (q: string) => answerFromFields(run59, q);
 
 describe("formatting", () => {
   it("shows small prices with enough digits and large ones with cents", () => {
-    expect(money(0.069294)).toBe("$0.0693");
-    expect(money(1.7951781394598855e-5)).toBe("$0.0000180");
+    expect(money(0.069294)).toBe("$0.06929");
+    expect(money(1.7951781394598855e-5)).toBe("$0.00001795");
     expect(money(5.528802)).toBe("$5.53");
     expect(money(15883.0883)).toBe("$15,883.09");
     expect(amount(3860.024983)).toBe("3,860.02");
@@ -34,15 +34,15 @@ describe("questions on run 59", () => {
 
   it("worth: the value of what was sold, with the price, from valueUsd", () => {
     const a = ask("how much was it worth?");
-    expect(a.text).toBe("The 3,860.02 real that were sold were worth $0.0693, at the CoinGecko price of $0.0000180 each.");
+    expect(a.text).toBe("The 3,860.02 real that were sold were worth $0.06929, at the CoinGecko price of $0.00001795 each.");
     expect(a.field).toBe("numbers.valueUsd, numbers.priceUsd");
   });
   it("proceeds: the sale value, and that the coins were bought back", () => {
-    expect(ask("what were the proceeds").text).toBe("The sale brought in about $0.0693, at the CoinGecko price of $0.0000180 each, and the same transaction bought the coins back.");
+    expect(ask("what were the proceeds").text).toBe("The sale brought in about $0.06929, at the CoinGecko price of $0.00001795 each, and the same transaction bought the coins back.");
   });
   it("cost basis: average cost and units times it", () => {
     const a = ask("what was the cost basis?");
-    expect(a.text).toBe("The average cost was $0.00145 per real, so the 3,860.02 real had a cost basis of $5.60 (source: CoinGecko wallet PnL).");
+    expect(a.text).toBe("The average cost was $0.001450 per real, so the 3,860.02 real had a cost basis of $5.60 (source: CoinGecko wallet PnL).");
     expect(a.field).toBe("numbers.avgCostUsd, numbers.units");
   });
   it("loss: percent below cost and the dollar loss", () => {
@@ -73,13 +73,13 @@ describe("questions on run 59", () => {
 describe("model phrasing", () => {
   const reply = (t: string) => vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: t } }] })));
   it("uses the model's wording when every number is in the plain answer", async () => {
-    const a = await answerQuestion(run59, "how much was it worth?", { apiKey: "k", model: "a/b:free", doFetch: reply("It was worth $0.0693 for the 3,860.02 real.") as never });
+    const a = await answerQuestion(run59, "how much was it worth?", { apiKey: "k", model: "a/b:free", doFetch: reply("It was worth $0.06929 for the 3,860.02 real.") as never });
     expect(a).toMatchObject({ source: "model", model: "a/b:free", field: "numbers.valueUsd, numbers.priceUsd" });
   });
   it("falls back to the plain answer when the model brings a number that is not a fact", async () => {
     const a = await answerQuestion(run59, "how much was it worth?", { apiKey: "k", model: "a/b:free", doFetch: reply("It was worth $0.07.") as never });
     expect(a.source).toBe("template");
-    expect(a.text).toContain("$0.0693");
+    expect(a.text).toContain("$0.06929");
   });
 });
 
@@ -116,7 +116,7 @@ describe("the four suggested questions on run 59", () => {
     expect(a.field).toBe("reason.text");
   });
   it("What was it worth?", () => {
-    expect(ask("What was it worth?").text).toBe("The 3,860.02 real that were sold were worth $0.0693, at the CoinGecko price of $0.0000180 each.");
+    expect(ask("What was it worth?").text).toBe("The 3,860.02 real that were sold were worth $0.06929, at the CoinGecko price of $0.00001795 each.");
   });
   it("What did it cost? is the round trip cost, with the price gap", () => {
     const a = ask("What did it cost?");

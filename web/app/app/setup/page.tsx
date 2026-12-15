@@ -16,7 +16,7 @@ export default async function SetupPage() {
     <Page title="Set up the agent" lead="Pick the coins, set your rules, and sign one capped permission in your own wallet.">
       <section className="mb-8" aria-labelledby="modes">
         <h2 id="modes" className="text-2xl font-black tracking-tight">Two modes, by where you pay tax</h2>
-        <div className="mt-3"><PackModes /></div>
+        <div className="mt-3"><PackModes onSetup /></div>
       </section>
       <SetupView live={<LiveGrant file={grant} chain={chain} />} />
       <Permissions />

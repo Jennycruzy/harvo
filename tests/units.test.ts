@@ -35,7 +35,7 @@ describe("dollar amounts have thousands commas", () => {
   it("dollarFigure groups thousands and keeps small prices readable", () => {
     expect(dollarFigure(7129.78563)).toBe("7,129.79");
     expect(dollarFigure(173518.0554)).toBe("173,518.06");
-    expect(dollarFigure(1.7951781394598855e-5)).toBe("0.0000180");
+    expect(dollarFigure(1.7951781394598855e-5)).toBe("0.00001795");
     expect(dollarFigure(0)).toBe("0.00");
   });
   it("the facts given to the model and the template reason both use them", () => {
@@ -59,5 +59,14 @@ describe("unitsCompact", () => {
     expect(unitsCompact(3860.024983)).toBe("3,860.02");
     expect(unitsCompact(0.000123456)).toBe("0.0001235");
     expect(unitsCompact(NaN)).toBe("unknown");
+  });
+});
+
+describe("small prices keep four significant digits", () => {
+  it("a 7.9% fall on a tiny price is still a change", () => {
+    expect(dollarFigure(0.000002)).toBe("0.000002000");
+    expect(dollarFigure(0.000001842)).toBe("0.000001842");
+    expect(dollarFigure(0.000002)).not.toBe(dollarFigure(0.000001842));
+    expect(dollarFigure(0.0693)).toBe("0.06930");
   });
 });

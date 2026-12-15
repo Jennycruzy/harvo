@@ -184,7 +184,6 @@ export default async function Landing() {
             <h2 id="lim" className="text-3xl font-black tracking-[-0.03em]">Limits and safety</h2>
             <div className="mt-5"><PackModes /></div>
             <ul className="mt-5 grid gap-x-10 gap-y-4 text-muted md:grid-cols-2">
-              <li>{WHY_EVERY_30.replace("Prices move", "Why every 30 minutes: prices move")}</li>
               <li>You give the agent a capped permission on chosen coins. It can move at most that cap, and only through a one-step sell and buy back that it simulates and checks before sending.</li>
               <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>
               <li>A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.</li>
