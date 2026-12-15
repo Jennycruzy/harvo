@@ -14,6 +14,7 @@ import { testNote } from "@agent/receipts";
 import { Attribution } from "@/components/Attribution";
 import { DayStrip } from "@/components/DayStrip";
 import { loadAllRuns, loadIndex } from "@/lib/server/data";
+import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
 import { lossTotalText } from "@agent/nextcheck";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
           </div>
         ))}
       </dl>
+      {runs.some((r) => r.owners.some((o) => o.coins.some((c) => c.code === "BUDGET_SPENT"))) ? <p className="mt-3 text-sm" data-testid="budget-note">{TOPUP_LINE} {BUDGET_WHY}</p> : null}
       <p className="mt-3 text-sm" data-testid="sample-line">Real wallets so far are small; on {SAMPLE_WALLETS[0]!.label.toLowerCase()} the same checks would book {usd(SAMPLE_WALLETS[0]!.bookedUsd)} (simulated).</p>
       <WatchedLine className="mt-2 text-sm" />
       <section aria-label="The last day of checks" className="field mt-6 p-6 sm:p-9">

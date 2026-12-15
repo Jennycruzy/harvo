@@ -2,6 +2,7 @@ import { grantView, type BudgetState } from "@agent/grantview";
 import { TopUpButton } from "./TopUp";
 import type { OwnerFile } from "@agent/owners";
 import { walletLabel } from "@agent/wallets";
+import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
 import { short, solscanAcct, solscanTx, units } from "@/lib/format";
 
 /** The live owner's current grant, read from the public record. Read only. */
@@ -25,10 +26,10 @@ export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?
           <li key={r.mint} className="card-line">
             <strong>{r.symbol}</strong>{" "}
             {r.budget?.kind === "active" ? <span className="num text-muted">budget left {units(r.budget.leftUnits)} {r.symbol} (signed for {units(r.budgetUnits)})</span> : null}
-            {r.budget?.kind === "used_up" ? <span className="font-semibold" data-budget-used-up>Budget used up</span> : null}
+            {r.budget?.kind === "used_up" ? <span className="font-semibold" data-budget-used-up>Budget used, by design</span> : null}
             {r.budget?.kind === "replaced" ? <span className="font-semibold">Another app now holds the permission on this coin</span> : null}
             {!r.budget ? <span className="num text-muted">signed for {units(r.budgetUnits)} {r.symbol}; what is left could not be read just now</span> : null}
-            {r.budget?.kind === "used_up" ? <span className="block"><span className="text-sm">Harvest budget used up. Top up to keep harvesting.</span><br /><TopUpButton watched={watched} /></span> : null}
+            {r.budget?.kind === "used_up" ? <span className="block"><span className="text-sm">{TOPUP_LINE} {BUDGET_WHY}</span><br /><TopUpButton watched={watched} /></span> : null}
             <span className="block text-sm">{r.packLabel}{r.twinMint ? <> · similar coin <a href={solscanAcct(r.twinMint)} target="_blank" rel="noreferrer">{short(r.twinMint)}</a></> : null}</span>
           </li>
         ))}

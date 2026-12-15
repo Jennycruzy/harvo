@@ -1,3 +1,4 @@
+import { BUDGET_WHY, TOPUP_LINE } from "./topup.js";
 import { LIMITS } from "./constants.js";
 import type { CoinSetting, OutcomeCode, Settings, TokenInfo } from "./types.js";
 
@@ -11,7 +12,7 @@ export const SENTENCES: Record<string, string> = {
   SIZE_CAP: "The trade would be too large for the pool, so nothing was sent.",
   SAFETY_CHECK: "CoinGecko's token check did not pass, so the agent left the coin alone.",
   COST_UNKNOWN: "CoinGecko has no average cost for this coin in this wallet, so nothing was done.",
-  BUDGET_SPENT: "Harvest budget used up. Top up to keep harvesting.",
+  BUDGET_SPENT: `${TOPUP_LINE} ${BUDGET_WHY}`,
   DELEGATE_REPLACED: "Another app took over the permission on this coin, so the agent stopped for it.",
   REVOKED: "The permission was revoked, so the agent stopped for this coin.",
   ALREADY_TODAY: "This coin was already harvested today (UTC). One harvest per coin per day.",

@@ -314,7 +314,7 @@ test("setup shows the live grant without a wallet connected", async ({ page }) =
   await page.goto("/app/setup");
   await expect(page.getByRole("heading", { name: /^Live grant: / })).toBeVisible();
   await expect(page.getByText(/Connect wallet to make your own/)).toBeVisible();
-  await expect(page.getByText(/budget left [\d.,]+ |Budget used up|signed for [\d.,]+ /).first()).toBeVisible();
+  await expect(page.getByText(/budget left [\d.,]+ |Budget used, by design|signed for [\d.,]+ /).first()).toBeVisible();
   await noSideScroll(page);
 });
 
@@ -416,7 +416,9 @@ test("a coin whose budget is used up says so and offers the Blink and the setup 
   await page.getByPlaceholder(/paste any address/i).fill("EccxYg7rViwYfn9EMoNu7sUaV82QGyFt6ewiQaH1GYjv");
   await page.getByRole("button", { name: "Look" }).click();
   const hint = page.locator("[data-topup]");
-  await expect(hint.getByText("Harvest budget used up. Top up to keep harvesting.")).toBeVisible();
+  await expect(page.getByText("The budget was used, by design: one harvest per grant.").first()).toBeVisible();
+  await expect(page.getByText(/nothing left to harvest on it\. Top up only for a coin that falls again/).first()).toBeVisible();
+  expect(await page.locator("main").innerText()).not.toMatch(/something is wrong|failed|error/i);
   await expect(hint.getByRole("link", { name: /Top up with a Blink on dial\.to/ })).toHaveAttribute("href", /^https:\/\/dial\.to\/\?action=solana-action%3A.*topup%3Fcoins%3DMint1111/);
   await expect(hint.getByRole("link", { name: "Top up on the setup page" })).toHaveAttribute("href", "/app/setup");
 });
@@ -447,7 +449,7 @@ test("setup reads the budget from the chain: a used-up permission is not shown a
   await expect(grant.getByText(/budget 3,860/)).toHaveCount(0);
   const used = grant.locator("[data-budget-used-up]");
   if (await used.count()) {
-    await expect(used.first()).toHaveText("Budget used up");
+    await expect(used.first()).toHaveText("Budget used, by design");
     await expect(grant.getByRole("link", { name: "Top up" })).toBeVisible();
   } else {
     await expect(grant.getByText(/budget left|could not be read|Another app/).first()).toBeVisible();
@@ -748,3 +750,12 @@ for (const width of [375, 390, 1440]) {
     expect(Math.max(...lines)).toBe(1);
   });
 }
+
+test("the runs page says plainly that the used budget is by design, in a calm tone", async ({ page }) => {
+  await page.goto("/app/runs");
+  const note = page.getByTestId("budget-note");
+  test.skip((await note.count()) === 0, "no run in the record has a used budget");
+  await expect(note).toContainText("by design: one harvest per grant");
+  await expect(note).toContainText("no longer below cost");
+  await expect(note).not.toContainText(/wrong|error|failed/i);
+});

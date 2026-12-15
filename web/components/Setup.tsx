@@ -10,7 +10,7 @@ import { useSigner } from "./SignFlow";
 import { WalletButton } from "./WalletButton";
 import { CostResetNotes } from "./CostResetNotes";
 import { TopUpHint, useBudget } from "./TopUp";
-import { TOPUP_LINE } from "@agent/topup";
+import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
 import { capText, phantomLine, signPreview } from "@agent/signpreview";
 import { short, units, usd } from "@/lib/format";
@@ -114,7 +114,7 @@ function Inner({ live }: { live?: ReactNode }) {
           {budget?.spent.length ? (
             <section className="card" aria-labelledby="topup">
               <h2 id="topup" className="text-2xl font-bold">{TOPUP_LINE}</h2>
-              <p className="mt-2">{budget.spent.map((s) => s.symbol).join(", ")} {budget.spent.length === 1 ? "has" : "have"} no budget left. Topping up signs a fresh permission for every coin you already watch, with the same rules and a 1× budget, so none is dropped.</p>
+              <p className="mt-2">{budget.spent.map((s) => s.symbol).join(", ")} {budget.spent.length === 1 ? "has" : "have"} used the grant&apos;s budget. {BUDGET_WHY} A top up signs a fresh permission for every coin you already watch, with the same rules and a 1× budget, so none is dropped.</p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button className="btn" disabled={!canSign || !budget.topUp || !!status} onClick={topUp}>Top up</button>
                 {status ? <span role="status" className="text-muted">{status}</span> : null}

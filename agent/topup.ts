@@ -1,7 +1,9 @@
 import type { OwnerFile } from "./owners.js";
 import type { RunFile } from "./record.js";
 
-export const TOPUP_LINE = "Harvest budget used up. Top up to keep harvesting.";
+/** Said plainly wherever a used budget shows: it is by design, not a fault. */
+export const TOPUP_LINE = "The budget was used, by design: one harvest per grant.";
+export const BUDGET_WHY = "After the harvest the cost of the coin reset to the price it was bought back at, so it is no longer below cost and there is nothing left to harvest on it. Top up only for a coin that falls again.";
 
 /** Coins of one owner whose harvest budget was used up in this run. */
 export function spentCoins(run: RunFile | null | undefined, owner: string): Array<{ mint: string; symbol: string }> {
