@@ -654,3 +654,12 @@ test("amounts on cards and run pages show at most two decimals; the full figures
   await page.goto("/app/runs");
   expect(await page.locator("article").first().innerText()).not.toMatch(/Sold [\d,]+\.\d{3,}/);
 });
+
+test("no footer line ends with a stray separator dot", async ({ page }) => {
+  for (const path of ["/", "/app", "/app/runs"]) {
+    await page.goto(path);
+    const lines = await page.locator("footer p").allInnerTexts();
+    for (const l of lines) expect(l.trim()).not.toMatch(/[·•|]$/);
+    await expect(page.locator("footer").getByRole("link", { name: "Limits and safety" })).toBeVisible();
+  }
+});

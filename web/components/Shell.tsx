@@ -75,7 +75,7 @@ export function Footer() {
           <p>Not tax advice. Rules differ by country and may change.</p>
           <Attribution />
           <BlinkLinks compact />
-          <p><Link href="/#limits">Limits and safety</Link> ·</p>
+          <p><Link href="/#limits">Limits and safety</Link></p>
         </div>
       </div>
     </footer>
