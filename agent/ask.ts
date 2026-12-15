@@ -34,6 +34,12 @@ export const amount = (n: number): string => unitsShort(n);
 
 const pct = (n: number): string => pctText(n);
 
+/** What the agent says to a question its record cannot answer. */
+export const OUT_OF_SCOPE = "I can only answer about this run's record: why this coin, what it was worth, what it cost, what you kept, when, which checks.";
+
+/** Questions about the future or about what to do are never answered from a field, even when they mention a price or a coin. */
+const ADVICE = /\b(will|would be worth|next (day|week|month|year)|tomorrow|in the future|should i|shall i|buy more|sell more|invest|predict|forecast|going to (go|rise|fall)|moon)\b/;
+
 /** The most topics one answer covers. */
 export const MAX_TOPICS = 3;
 
@@ -54,6 +60,7 @@ const RULES: Array<[Topic, RegExp]> = [
 /** Every kind of question in the text, in the order asked, at most MAX_TOPICS. A sale-price question is not also a worth question, and "why not" is not also "why". */
 export function topicsOf(question: string): Topic[] {
   const q = question.toLowerCase();
+  if (ADVICE.test(q)) return ["other"];
   // A topic with two rules counts once, at its first place in the question.
   const first = new Map<Topic, number>();
   for (const [t, re] of RULES) {
@@ -168,7 +175,7 @@ function answerOne(run: RunFile, question: string, topic: Topic): Answer {
     const lead = c.reason?.text ?? `${sym}: ${displaySentence(c)}`;
     return a(lead, c.reason ? "reason.text" : "sentence");
   }
-  return a(`${sym}: ${displaySentence(c)}${p2(c)}`, "sentence");
+  return { text: OUT_OF_SCOPE, field: "", topic: "other", topics: ["other"], source: "template" };
 }
 
 /** The answer to a question, from the run file only. A question with up to three parts gets all of them, joined plainly. */
@@ -191,7 +198,7 @@ function p2(c: CoinRecord): string {
  */
 export async function answerQuestion(run: RunFile, question: string, opts?: ModelOptions): Promise<Answer> {
   const plain = answerFromFields(run, question);
-  if (!opts) return plain;
+  if (!opts || plain.topic === "other") return plain;
   const facts: Fact[] = [{ id: 1, text: plain.text }];
   const t = await modelText(facts, `Rephrase this answer to the question "${question.slice(0, 200)}" in one plain sentence, keeping every figure exactly as written`, opts).catch(() => null);
   if (t && numbersAllowed(t, facts).ok && t.length <= 400) return { ...plain, text: t, source: "model", model: opts.model };

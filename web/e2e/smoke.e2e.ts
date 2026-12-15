@@ -869,3 +869,13 @@ test("the runs page opens with the agent's status from the latest run", async ({
   const y = async (loc: ReturnType<typeof page.locator>) => (await loc.boundingBox())!.y;
   expect(await y(line)).toBeLessThan(await y(page.locator("dl.num").first()));
 });
+
+test("ask why says what it can answer, and shows the chips, for a question about the future", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  await page.getByLabel("Your question").fill("What will the price be next week, should I buy more?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText("I can only answer about this run's record: why this coin, what it was worth, what it cost, what you kept, when, which checks.")).toBeVisible();
+  await expect(page.getByTestId("ask-try")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Suggested questions" }).getByRole("button")).toHaveCount(4);
+  await expect(page.getByText(/From the run field/)).toHaveCount(0);
+});

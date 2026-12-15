@@ -150,3 +150,20 @@ describe("the network fee in SOL", () => {
     expect(a.text).toContain("The network fee in SOL is not in this run's record.");
   });
 });
+
+describe("questions the record cannot answer", () => {
+  it("a question about next week and buying more is not answered from a field", () => {
+    const a = ask("What will the price be next week, should I buy more?");
+    expect(a.topics).toEqual(["other"]);
+    expect(a.text).toBe("I can only answer about this run's record: why this coin, what it was worth, what it cost, what you kept, when, which checks.");
+    expect(a.field).toBe("");
+    expect(a.text).not.toMatch(/\d/);
+  });
+  it("small talk gets the same answer", () => {
+    expect(ask("tell me a joke").text).toContain("I can only answer about this run's record");
+  });
+  it("questions about the record still work", () => {
+    expect(ask("how much was it worth?").topics).toEqual(["worth"]);
+    expect(ask("what is the price?").topics).toEqual(["worth"]);
+  });
+});
