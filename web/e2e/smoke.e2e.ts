@@ -650,7 +650,7 @@ test("amounts on cards and run pages show at most two decimals; the full figures
   expect(await lead.locator("dl").first().innerText()).not.toMatch(/\d\.\d{3,}/);
   await expect(lead.getByText("3,860.02 real").first()).toBeVisible();
   await lead.getByText("All the numbers for this coin").click();
-  await expect(lead.getByText(/3,860\.024983 real/)).toBeVisible();
+  await expect(lead.getByText(/3,860\.024983 real/).first()).toBeVisible();
   await page.goto("/app/runs");
   expect(await page.locator("article").first().innerText()).not.toMatch(/Sold [\d,]+\.\d{3,}/);
 });
