@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { dialUrl } from "@agent/actions";
-import { topUpPath } from "@agent/topup";
+import { BUDGET_WHY, TOPUP_LINE, topUpPath } from "@agent/topup";
 
 export interface Budget {
   spent: Array<{ mint: string; symbol: string }>;
@@ -33,6 +33,7 @@ export function TopUpHint({ watched, className = "", inSetup = false, noLine = f
   useEffect(() => setOrigin(window.location.origin), []);
   return (
     <p className={`rounded-2xl bg-white p-3 text-sm ${className}`} data-topup>
+      {inSetup || noLine ? null : <><strong>{TOPUP_LINE}</strong> {BUDGET_WHY} </>}
       {origin && watched.length ? (
         <a href={dialUrl(origin + topUpPath(watched))} target="_blank" rel="noreferrer">Top up with a Blink on dial.to ↗</a>
       ) : null}
