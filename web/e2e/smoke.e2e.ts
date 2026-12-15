@@ -430,7 +430,7 @@ test("the similar coin step says why when there is none", async ({ page }) => {
   await expect(step).toBeVisible({ timeout: 90_000 });
   const text = await step.innerText();
   expect(text).not.toMatch(/passed the token check with a pool of \$250,000 or more\./);
-  expect(text).toMatch(/would be|lists no category|passed\. The deepest|No other coin was found/);
+  expect(text).toMatch(/would be|lists no category|passed\. The deepest|No other coin was found|No close match for/);
 });
 
 test("run 1 and the runs page tell the same story about when the timer started", async ({ page }) => {

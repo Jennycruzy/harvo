@@ -105,6 +105,19 @@ export class CgClient {
     });
   }
 
+  /** The CoinGecko category names of a coin, from its coin page (for example "Dog-Themed Coins"). */
+  async coinCategories(coinId: string) {
+    return this.get<{ categories?: Array<string | null> }>(`/coins/${encodeURIComponent(coinId)}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparklines=false`, (j) => ({ categories: (j.categories ?? []).filter(Boolean) }));
+  }
+
+  /** The biggest coins of a CoinGecko category by name (for example "Dog-Themed"), or null when the category list has no such name. */
+  async coinCategoryMembers(name: string) {
+    const list = await this.get<Array<{ category_id: string; name: string }>>("/coins/categories/list", (j) => ({ categories: j.length }));
+    const id = list.json.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.category_id;
+    if (!id) return null;
+    return this.get<Array<{ id: string; symbol: string }>>(`/coins/markets?vs_currency=usd&category=${encodeURIComponent(id)}&order=market_cap_desc&per_page=12&page=1`, (j) => ({ coins: j.length, category: id }));
+  }
+
   async tokenPools(mint: string) {
     return this.get<PoolsResponse>(`/onchain/networks/solana/tokens/${mint}/pools?page=1`, (j) => ({
       top: topPool(j),

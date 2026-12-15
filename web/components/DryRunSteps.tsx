@@ -41,13 +41,13 @@ export function DryRunSteps({ steps, symbol }: { steps: Steps; symbol: string })
       <section className="card-line">
         <h3 className="text-xl font-bold">Step: a similar coin</h3>
         {similar?.pick ? (
-          <p className="mt-1">If this wallet were set up for a similar-coin buy back, the pick for {symbol} would be <strong>{similar.pick.symbol}</strong>: category {nice(similar.pick.category)}, CoinGecko safety score {similar.pick.gtScore != null ? Math.round(similar.pick.gtScore) : "not given"} out of 100, pool depth {usd(similar.pick.reserveUsd, 0)}. This dry run still sells and buys back {symbol} itself.</p>
+          <p className="mt-1">If this wallet were set up for a similar-coin buy back, the pick for {symbol} would be <strong>{similar.pick.symbol}</strong>: {similar.pick.matched ? <>it shares the CoinGecko category <strong>{similar.pick.matched}</strong> with {symbol}</> : <>category {nice(similar.pick.category)}</>}, CoinGecko safety score {similar.pick.gtScore != null ? Math.round(similar.pick.gtScore) : "not given"} out of 100, pool depth {usd(similar.pick.reserveUsd, 0)}. This dry run still sells and buys back {symbol} itself.</p>
         ) : similar?.error ? <p className="mt-1 text-muted">{similar.error}</p> : (
           <div className="mt-1 text-muted">
-            <p>{noSimilarText(symbol, similar?.categories, similar?.rejected).line}</p>
-            {noSimilarText(symbol, similar?.categories, similar?.rejected).items.length ? (
+            <p>{noSimilarText(symbol, similar?.categories, similar?.rejected, similar?.own).line}</p>
+            {noSimilarText(symbol, similar?.categories, similar?.rejected, similar?.own).items.length ? (
               <ul className="mt-1 list-disc pl-6" data-similar-rejected>
-                {noSimilarText(symbol, similar?.categories, similar?.rejected).items.map((t) => <li key={t}>{t}</li>)}
+                {noSimilarText(symbol, similar?.categories, similar?.rejected, similar?.own).items.map((t) => <li key={t}>{t}</li>)}
               </ul>
             ) : null}
           </div>

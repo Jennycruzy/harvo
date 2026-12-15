@@ -16,7 +16,7 @@ import type { ResetLookup } from "./costreset.js";
 
 export interface DryRunSteps {
   /** Best similar coin (same CoinGecko category, passing the token check, deepest pool). Null when none was found or it could not be read. */
-  similar: { pick: Similar | null; refs: CgRef[]; error?: string; categories?: string[]; /** The three deepest coins that were looked at and set aside, with the check that stopped each. */ rejected?: Rejected[] } | null;
+  similar: { pick: Similar | null; refs: CgRef[]; error?: string; categories?: string[]; /** The coin's own CoinGecko category names. */ own?: string[]; /** The three deepest coins that were looked at and set aside, with the check that stopped each. */ rejected?: Rejected[] } | null;
   /** The dip in the last 24 hours and the typical daily range, from CoinGecko hourly candles. */
   dip: { window: DipWindow; pool: string; refs: CgRef[]; error?: string } | null;
 }
@@ -104,7 +104,7 @@ async function stepsFor(cg: CgClient, picked: PortfolioRow | null): Promise<DryR
   if (!picked) return { similar: null, dip: null };
   const [similar, dip] = await Promise.all([
     findSimilar(cg, picked.mint, { max: 3, categories: 2 })
-      .then((r) => ({ pick: [...r.twins].sort((a, b) => b.reserveUsd - a.reserveUsd)[0] ?? null, refs: r.refs, categories: r.categories, rejected: [...r.rejected].sort((a, b) => b.reserveUsd - a.reserveUsd).slice(0, 3) }))
+      .then((r) => ({ pick: [...r.twins].sort((a, b) => b.reserveUsd - a.reserveUsd)[0] ?? null, refs: r.refs, categories: r.categories, own: r.own, rejected: [...r.rejected].sort((a, b) => b.reserveUsd - a.reserveUsd).slice(0, 3) }))
       .catch(() => ({ pick: null, refs: [] as CgRef[], error: "CoinGecko did not answer for the similar-coin search." })),
     (async () => {
       const pools = await cg.tokenPools(picked.mint);
