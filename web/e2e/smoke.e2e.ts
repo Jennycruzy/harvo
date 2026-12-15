@@ -267,9 +267,19 @@ for (const width of [375, 390, 768, 1440]) {
     }
   });
 }
-test("setup shows the live grant on the demo wallet without a wallet connected", async ({ page }) => {
+test("setup names the wallet whose grant is shown, and a real holder is never called the demo wallet", async ({ page }) => {
   await page.goto("/app/setup");
-  await expect(page.getByRole("heading", { name: "Live grant on the demo wallet" })).toBeVisible();
+  const h = page.getByRole("heading", { name: /^Live grant: / });
+  await expect(h).toBeVisible();
+  const text = (await h.textContent()) ?? "";
+  expect(text).toMatch(/A real holder's wallet \(signed in Phantom on 14 Dec\)|Demo wallet \(set up by the team\)/);
+  const body = (await page.locator("main").textContent()) ?? "";
+  if (/6eZV/.test(body)) expect(body).not.toMatch(/demo wallet[^.]{0,80}6eZV/i);
+});
+
+test("setup shows the live grant without a wallet connected", async ({ page }) => {
+  await page.goto("/app/setup");
+  await expect(page.getByRole("heading", { name: /^Live grant: / })).toBeVisible();
   await expect(page.getByText(/Connect wallet to make your own/)).toBeVisible();
   await expect(page.getByText(/budget left [\d.,]+ |Budget used up|signed for [\d.,]+ /).first()).toBeVisible();
   await noSideScroll(page);

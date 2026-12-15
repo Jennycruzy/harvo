@@ -1,16 +1,18 @@
 import { grantView, type BudgetState } from "@agent/grantview";
 import { TopUpButton } from "./TopUp";
 import type { OwnerFile } from "@agent/owners";
+import { walletLabel } from "@agent/wallets";
 import { short, solscanAcct, solscanTx, units } from "@/lib/format";
 
-/** The demo owner's current grant, read from the public record. Read only. */
+/** The live owner's current grant, read from the public record. Read only. */
 export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?: Record<string, BudgetState | null> }) {
   if (!file) return null;
   const g = grantView(file, chain);
   const watched = g.rows.map((r) => r.mint);
+  const who = walletLabel(g.owner);
   return (
     <section className="card" aria-labelledby="live-grant">
-      <h2 id="live-grant" className="text-xl font-bold">Live grant on the demo wallet</h2>
+      <h2 id="live-grant" className="text-xl font-bold">Live grant: {who.label}</h2>
       <p className="mt-1 text-muted">This is what the agent is allowed to do right now for <a href={solscanAcct(g.owner)} target="_blank" rel="noreferrer">{short(g.owner)}</a>. It is read from the public record, and nothing here can be changed from this page.</p>
       <dl className="num mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
         <div><dt className="text-sm text-muted">Acts when a coin is down</dt><dd className="text-xl font-extrabold">{g.thresholdPct}% or more</dd></div>
@@ -31,7 +33,7 @@ export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm text-muted">Signed by the owner in <a href={solscanTx(g.grantSig)} target="_blank" rel="noreferrer">this transaction</a>. Settings hash <span className="num">{short(g.hash)}</span>.</p>
+      <p className="mt-3 text-sm text-muted">Signed by the owner in <a href={solscanTx(who.grantSig ?? g.grantSig)} target="_blank" rel="noreferrer">this transaction</a>. Settings hash <span className="num">{short(g.hash)}</span>.</p>
     </section>
   );
 }
