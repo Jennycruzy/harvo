@@ -1,3 +1,4 @@
+import { unitsShort } from "@agent/units";
 import { pctText } from "@agent/pct";
 export const usd = (n: number | string | null | undefined, dp = 2): string => {
   const v = Number(n);
@@ -7,8 +8,7 @@ export const usd = (n: number | string | null | undefined, dp = 2): string => {
   return (v < 0 ? "-" : "") + "$" + abs.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 
-export const units = (n: number): string =>
-  n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 });
+export const units = (n: number): string => unitsShort(n);
 
 export const short = (a: string): string => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 export const solscanTx = (sig: string) => `https://solscan.io/tx/${sig}`;

@@ -1,3 +1,4 @@
+import { unitsShort } from "./units.js";
 export interface PlainCheck {
   /** Short plain name of the check. */
   title: string;
@@ -6,7 +7,7 @@ export interface PlainCheck {
 }
 
 const trim = (n: number, dp: number): string => n.toLocaleString("en-US", { maximumFractionDigits: dp, minimumFractionDigits: 0 });
-const coins = (raw: string, decimals: number | null): string => (decimals === null ? raw : trim(Number(raw) / 10 ** decimals, Math.min(decimals, 6)));
+const coins = (raw: string, decimals: number | null): string => (decimals === null ? raw : unitsShort(Number(raw) / 10 ** decimals));
 const sol = (lamports: string): string => `${trim(Number(lamports) / 1e9, 6)} SOL`;
 
 const TITLES: Record<string, string> = {

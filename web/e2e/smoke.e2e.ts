@@ -643,3 +643,14 @@ test("every coin in the landing picture is the picked, passing coin of the saved
   await expect(hero.getByText(result.picked.symbol, { exact: true }).first()).toBeVisible();
   await expect(hero.getByText("WETH")).toHaveCount(0);
 });
+
+test("amounts on cards and run pages show at most two decimals; the full figures stay under All the numbers", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  const lead = page.locator("section.card-line").first();
+  expect(await lead.locator("dl").first().innerText()).not.toMatch(/\d\.\d{3,}/);
+  await expect(lead.getByText("3,860.02 real").first()).toBeVisible();
+  await lead.getByText("All the numbers for this coin").click();
+  await expect(lead.getByText(/3,860\.024983 real/)).toBeVisible();
+  await page.goto("/app/runs");
+  expect(await page.locator("article").first().innerText()).not.toMatch(/Sold [\d,]+\.\d{3,}/);
+});

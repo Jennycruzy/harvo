@@ -1,3 +1,4 @@
+import { unitsShort } from "./units.js";
 export interface PreviewCoin {
   symbol: string;
   mint: string;
@@ -19,7 +20,7 @@ export function signPreview(coins: PreviewCoin[], multiple: number): PreviewRow[
   return coins.map((c) => ({ symbol: c.symbol, mint: c.mint, capUnits: c.units * multiple, capUsd: c.units * multiple * c.priceUsd }));
 }
 
-const unitsText = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 });
+const unitsText = unitsShort;
 const usdText = (n: number): string => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** "1,000 WIF (about $1,234.56)" */

@@ -6,7 +6,7 @@ const run59 = { symbol: "real", code: "HARVESTED", numbers: { units: 3860.024983
 
 describe("soldSentence", () => {
   it("shows the value sold next to the loss booked, as in run 59", () => {
-    expect(soldSentence(run59)).toBe("Sold 3,860 real worth $0.07, loss booked $5.53 against cost, and bought it back in the same transaction");
+    expect(soldSentence(run59)).toBe("Sold 3,860.02 real worth $0.07, loss booked $5.53 against cost, and bought it back in the same transaction");
     expect(valueSold(run59)).toBeCloseTo(0.069294, 6);
   });
   it("leaves out the worth when the run does not carry it", () => {

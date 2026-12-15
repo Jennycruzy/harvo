@@ -1,3 +1,4 @@
+import { unitsShort } from "./units.js";
 import { pctText } from "./pct.js";
 import { displaySentence } from "./decide.js";
 import { numbersAllowed, modelText, type Fact, type ModelOptions } from "./note.js";
@@ -29,7 +30,7 @@ export function money(n: number): string {
 }
 
 /** Coin amounts: 3,860.02 and 0.000123. */
-export const amount = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 2 : 6 });
+export const amount = (n: number): string => unitsShort(n);
 
 const pct = (n: number): string => pctText(n);
 

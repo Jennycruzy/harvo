@@ -15,7 +15,7 @@ import { ReasonBlock } from "./ReasonBlock";
 import { runKind, TIMER_NOTE } from "@agent/runkind";
 import { TopUpHint } from "./TopUp";
 import { PlainCheckText } from "./PlainCheckText";
-import { exact, pct2, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
+import { exact, pct2, units, rawUnits, short, solscanTx, usd, utcStamp } from "@/lib/format";
 
 const labelFor = (endpoint: string): string => {
   if (endpoint.includes("/pnl")) return "Wallet profit and loss (average cost)";
@@ -63,9 +63,9 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         </details>
       ) : null}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-        {harvested && sold !== null ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
+        {harvested && sold !== null ? <Pair k="Sold" v={`${units(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {harvested && valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
-        {harvested && bought !== null ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : n.avgCostUsd != null ? <Pair k="Average cost" v={usd(n.avgCostUsd, 4)} /> : null}
+        {harvested && bought !== null ? <Pair k="Bought back" v={`${units(bought)} ${c.symbol}`} /> : n.avgCostUsd != null ? <Pair k="Average cost" v={usd(n.avgCostUsd, 4)} /> : null}
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={pctText(Math.abs(Number(n.lossPct)))} /> : <Pair k="Down" v={pctText(Number(n.lossPct))} />) : null}
         {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>

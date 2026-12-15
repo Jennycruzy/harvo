@@ -1,3 +1,4 @@
+import { unitsShort } from "./units.js";
 import { isTestHarvest } from "./decide.js";
 import type { CoinRecord } from "./record.js";
 
@@ -7,7 +8,7 @@ export const soldMoney = (n: number): string => {
   return `$${n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 };
 
-const unitsText = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : n >= 1 ? 2 : 6 });
+const unitsText = unitsShort;
 
 /** What the coins sold were worth when sold, from the run's own number. Null when the run does not carry it. */
 export const valueSold = (c: Pick<CoinRecord, "numbers">): number | null => (c.numbers.valueUsd != null && Number.isFinite(Number(c.numbers.valueUsd)) ? Number(c.numbers.valueUsd) : null);
