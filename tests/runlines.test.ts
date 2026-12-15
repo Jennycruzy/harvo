@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksOf, isQuiet, quietLine } from "../agent/runlines.js";
+import { blocksOf, dayLineText, isQuiet, listBlocks, quietLine } from "../agent/runlines.js";
 import type { RunFile } from "../agent/record.js";
 
 const run = (n: number, slot: string, codes: string[], extra: object = {}): RunFile =>
@@ -52,5 +52,29 @@ describe("quietWord", () => {
     const { quietWord } = await import("../agent/runlines.js");
     expect(quietWord([run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"]), run(2, "2026-12-14T10:30:00Z", ["NOTHING_TO_DO"])])).toBe("nothing to do");
     expect(quietWord([run(1, "2026-12-14T10:00:00Z", ["NOTHING_TO_DO"]), run(2, "2026-12-14T10:30:00Z", ["ALREADY_TODAY"])])).toBe("nothing sent");
+  });
+});
+
+describe("listBlocks", () => {
+  const quietDay = (day: string, count: number, start: number) => Array.from({ length: count }, (_, i) => run(start - i, `${day}T${String(23 - i).padStart(2, "0")}:00:00Z`, ["NOTHING_TO_DO"]));
+  const base = [...quietDay("2026-12-15", 3, 200), ...quietDay("2026-12-14", 3, 190)];
+
+  it("keeps today and yesterday in full and folds older days to one line each", () => {
+    const runs = [...base, ...quietDay("2026-12-13", 40, 180), ...quietDay("2026-12-12", 40, 130)];
+    const out = listBlocks(runs);
+    expect(out.map((b) => b.kind)).toEqual(["quiet", "quiet", "day", "day"]);
+    expect(out.filter((b) => b.kind === "day").map((b) => dayLineText(b as never))).toEqual(["13 Dec: 40 checks, 0 harvests", "12 Dec: 40 checks, 0 harvests"]);
+  });
+  it("keeps a harvest card after the line for its day", () => {
+    const harvest = run(150, "2026-12-12T09:00:00Z", ["HARVESTED"]);
+    const out = listBlocks([...base, ...quietDay("2026-12-13", 2, 180), harvest, ...quietDay("2026-12-12", 2, 140)]);
+    expect(out.map((b) => b.kind)).toEqual(["quiet", "quiet", "day", "day", "run"]);
+    expect(dayLineText(out[3] as never)).toBe("12 Dec: 3 checks, 1 harvest");
+  });
+  it("adds only a line per extra quiet day, however many checks they hold", () => {
+    const before = listBlocks([...base, ...quietDay("2026-12-13", 48, 180)]);
+    const more = listBlocks([...base, ...quietDay("2026-12-13", 48, 180), ...quietDay("2026-12-12", 48, 130), ...quietDay("2026-12-11", 48, 80), ...quietDay("2026-12-10", 48, 30)]);
+    expect(more.length - before.length).toBe(3);
+    expect(more.every((b) => b.kind !== "run")).toBe(true);
   });
 });

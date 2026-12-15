@@ -75,10 +75,11 @@ test("the runs page folds quiet checks and stays short on a phone", async ({ pag
   await expect(page.getByRole("heading", { name: "Every run" })).toBeVisible();
   const groups = page.locator("[data-quiet-group]");
   expect(await groups.count()).toBeGreaterThan(0);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(height).toBeLessThan(8000);
+  await groups.first().locator("summary").click();
   await expect(groups.first().getByText(/checked \d+ coins?, nothing (to do|sent)/).first()).toBeVisible();
   await expect(groups.first().getByRole("link", { name: /receipt/ }).first()).toBeVisible();
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(height).toBeLessThan(9000);
   await noSideScroll(page);
 });
 
@@ -976,4 +977,18 @@ test("the landing menu uses the same words as the app menu for the same pages", 
   }
   await expect(nav.getByRole("link", { name: "Limits and safety" })).toHaveAttribute("href", "#limits");
   await expect(page.locator("footer").getByRole("link", { name: "Limits and safety" })).toBeVisible();
+});
+
+test("older days on the runs page are one line each and link to that day", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/app/runs");
+  const lines = page.locator("[data-day-line]");
+  expect(await lines.count()).toBeGreaterThan(0);
+  await expect(lines.first()).toHaveText(/^\d{1,2} \w{3}: \d+ checks?, \d+ harvests?$/);
+  const box = await lines.first().boundingBox();
+  expect(box!.height).toBeLessThan(80);
+  await lines.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/app\/runs\?day=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole("heading", { name: /^Every run on \d{4}-\d{2}-\d{2}$/ })).toBeVisible();
+  expect(await page.locator("[data-day-line]").count()).toBe(0);
 });

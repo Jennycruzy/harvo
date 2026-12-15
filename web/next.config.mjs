@@ -22,6 +22,7 @@ const nextConfig = {
     // beforeFiles: the plain /app/runs and /app/replay pages exist, so these must be tried before them.
     return { beforeFiles: [
       { source: "/app/runs", has: [{ type: "query", key: "f", value: "(?<f>harvested|skipped|failed|missed)" }], destination: "/app/runs/by/:f" },
+      { source: "/app/runs", has: [{ type: "query", key: "day", value: "(?<day>\\d{4}-\\d{2}-\\d{2})" }], destination: "/app/runs/day/:day" },
       { source: "/app/replay", has: [{ type: "query", key: "run", value: "setup" }], destination: "/app/replay/setup" },
     ] };
   },

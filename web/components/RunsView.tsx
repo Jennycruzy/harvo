@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Page } from "@/components/Shell";
 import { RunCard } from "@/components/RunCard";
 import { QuietRuns } from "@/components/QuietRuns";
-import { blocksOf } from "@agent/runlines";
+import { blocksOf, dayLineText, listBlocks } from "@agent/runlines";
 import { TIMER_NOTE } from "@agent/runkind";
 import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
@@ -29,7 +29,7 @@ const filters = [
 ] as const;
 
 /** The runs page for one filter. Both routes that show it are cached and refreshed in the background. */
-export async function RunsView({ f = "all" }: { f?: string }) {
+export async function RunsView({ f = "all", day }: { f?: string; day?: string }) {
   const runs = (await loadAllRuns(300)).reverse();
   const index = await loadIndex().catch(() => ({ runs: [] }));
   const coins = runs.flatMap((r) => r.owners.flatMap((o) => o.coins));
@@ -49,16 +49,18 @@ export async function RunsView({ f = "all" }: { f?: string }) {
     if (f === "skipped") return !r.alerts?.includes("MISSED") && cs.length > 0 && !cs.some((c) => c.code === "HARVESTED");
     return true;
   };
-  const shown = runs.filter(keep);
+  const shown = runs.filter(keep).filter((r) => !day || r.slot.startsWith(day));
   const lossText = lossTotalText(loss);
   const states = await statesFor(shown).catch(() => ({}));
-  const blocks = blocksOf(shown);
+  // One day asked for by address shows in full; the main list keeps two days in full and folds older days to a line each.
+  const blocks = day ? blocksOf(shown) : listBlocks(shown);
   // The long budget explanation is shown once, on the first card that has it; the others get the short line.
   const firstBudget = blocks.flatMap((b) => (b.kind === "run" ? [b.run] : [])).find((r) => r.owners.some((o) => o.coins.some((c) => c.code === "BUDGET_SPENT")))?.n;
+  // On the main list every group stays folded, so the page does not grow as the day fills; a day page opens its first group.
   const firstQuiet = blocks.findIndex((b) => b.kind === "quiet");
 
   return (
-    <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
+    <Page title={day ? `Every run on ${day}` : "Every run"} lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
       {runs[0] ? <p className="mb-4 font-semibold" data-testid="agent-status">{agentStatus(runs[0])}</p> : null}
       <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
         {[
@@ -95,7 +97,7 @@ export async function RunsView({ f = "all" }: { f?: string }) {
       <p className="mt-2 text-sm text-muted">{TIMER_NOTE} A run whose receipt did not land the first time was posted again by a later run, and verify says so.</p>
       <p className="mt-2 text-sm text-muted">The CSV has one row per harvest that landed: units sold, proceeds, cost basis, loss, units bought back, the new basis and the date the new holding period starts. It is for your records. It is not a tax form.</p>
       <div className="mt-6 space-y-4">
-        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} budgetNote={b.run.n === firstBudget} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} receipts={receipts} />))}
+        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "day" ? <p key={b.day} className="card-line" data-day-line><Link href={`/app/runs?day=${b.day}`} className="font-semibold">{dayLineText(b)}</Link></p> : b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} budgetNote={b.run.n === firstBudget} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={Boolean(day) && i === firstQuiet} receipts={receipts} />))}
       </div>
       <div className="mt-8"><Attribution /></div>
     </Page>
