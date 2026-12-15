@@ -9,6 +9,6 @@ export const SAMPLE_WALLETS: Array<{ label: string; address: string; bookedUsd: 
 
 /** The biggest sample wallet's coins below cost (units, average cost total, value now, loss), read on 2026-12-15.
  * Shown on the landing page as a labelled simulation: nothing is sent. The address is not shown. */
-export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number; nowUsd: number; lossUsd: number }> = [
-  { symbol: "Bonk", units: 483326497.84, paidUsd: 5874.93, nowUsd: 877.067, lossUsd: 4997.87 },
+export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number; nowUsd: number; lossUsd: number; heldUnits?: number; boughtBackUnits?: number; keptUnits?: number; costPct?: number }> = [
+  { symbol: "Bonk", units: 483326497.84, paidUsd: 5874.93, nowUsd: 877.067, lossUsd: 4997.87, heldUnits: 1139951171.04, boughtBackUnits: 481084268.1, keptUnits: 1137708941.31, costPct: 0.463916 },
 ];

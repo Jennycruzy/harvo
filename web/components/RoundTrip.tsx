@@ -2,11 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { HERO_COINS, SAMPLES_PICKED } from "@/lib/samples";
 import { count } from "@agent/plural";
+import { unitsCompact } from "@agent/units";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const readOn = new Date(`${SAMPLES_PICKED}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A coin amount short enough for a small box, never broken across lines, with the full figure as its title. */
+const Amt = ({ n }: { n: number }) => <span className="nowrap tabular-nums" title={fmt(n)}>{unitsCompact(n)}</span>;
 
 const ratio = (c: (typeof HERO_COINS)[number]) => Math.max(0.015, c.nowUsd / c.paidUsd);
 
@@ -16,6 +20,7 @@ const ratio = (c: (typeof HERO_COINS)[number]) => Math.max(0.015, c.nowUsd / c.p
  */
 export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
   const first = HERO_COINS[0]!;
+  const c0 = first;
   const finalTotal = HERO_COINS.reduce((s, c) => s + c.lossUsd, 0);
   const [i, setI] = useState(0);
   const [look, setLook] = useState<"in" | "out">("in");
@@ -64,7 +69,7 @@ export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
   const swap = `transition-[opacity,transform,filter] duration-300 ease-[var(--ease-out)] ${look === "out" ? "opacity-0 translate-y-2 blur-[3px]" : ""}`;
   return (
     <div>
-    <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: ${count(HERO_COINS.length, "coin")} below cost, ${usd(finalTotal)} of losses it would book, every coin kept.`}>
+    <div className="field p-6 sm:p-9" role="img" aria-label={`Simulation on a real wallet: ${count(HERO_COINS.length, "coin")} below cost, ${usd(finalTotal)} of losses it would book, every coin kept, and the round trip costs ${c0.costPct !== undefined ? `${c0.costPct.toFixed(2)}%` : "a small fee"}.`}>
       <div className="flex items-start justify-between gap-3 text-[13px] font-medium">
         <span className="opacity-85">A real wallet, read {readOn}. Simulated, nothing sent.</span>
         <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">Simulation</span>
@@ -74,7 +79,7 @@ export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[conic-gradient(from_200deg,#FFB547,#FF6B4A,#FFB547)] text-sm font-black text-white">{c.symbol.slice(0, 2).toUpperCase()}</span>
           <div>
             <p className="text-xl font-extrabold tracking-tight">{c.symbol}</p>
-            <p className="text-sm text-muted">{fmt(c.units)} coins in this wallet</p>
+            <p className="text-sm text-muted"><Amt n={c.heldUnits ?? c.units} /> coins in this wallet</p>
           </div>
         </div>
         <div className={`mt-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2.5 text-sm ${swap}`}>
@@ -84,14 +89,18 @@ export function RoundTrip({ realRun = null }: { realRun?: number | null }) {
           <b>{usd(c.nowUsd)}</b>
         </div>
         <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line px-4 py-3.5">
-          <div className="min-w-0 flex-1 text-sm"><b className="block text-[15px]">Sell</b>{fmt(c.units)} {c.symbol}</div>
-          <div className="relative h-6 w-16 shrink-0"><span ref={tok} className="absolute left-0 top-0.5 size-5 rounded-full bg-cobalt shadow-[0_0_0_4px_var(--cobalt-soft)]" /></div>
-          <div className="min-w-0 flex-1 text-right text-sm"><b className="block text-[15px]">Buy back</b>{fmt(c.units)} {c.symbol}</div>
+          <div className="min-w-0 flex-1 text-sm"><b className="block text-[15px]">Sell</b><Amt n={c.units} /> {c.symbol}</div>
+          <div className="relative h-6 w-10 shrink-0 sm:w-16"><span ref={tok} className="absolute left-0 top-0.5 size-5 rounded-full bg-cobalt shadow-[0_0_0_4px_var(--cobalt-soft)]" /></div>
+          <div className="min-w-0 flex-1 text-right text-sm"><b className="block text-[15px]">Buy back</b><Amt n={c.boughtBackUnits ?? c.units} /> {c.symbol}</div>
         </div>
-        <p className="mt-2 text-xs text-muted">One Solana transaction. Both steps happen together, or neither does.</p>
+        <p className="mt-2 text-xs text-muted">
+          {c.heldUnits !== undefined && c.heldUnits > c.units ? <>Sells <Amt n={c.units} /> of <Amt n={c.heldUnits} /> {c.symbol} (capped by pool depth). </> : null}
+          {c.costPct !== undefined ? <>Buys back <Amt n={c.boughtBackUnits ?? c.units} /> after a {c.costPct.toFixed(2)}% round trip cost. </> : null}
+          One Solana transaction: both steps happen together, or neither does.
+        </p>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="cell"><small className="block text-[13px] text-muted">Loss it would book (simulated)</small><strong className="nowrap block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[30px]">{usd(loss)}</strong></div>
-          <div className="cell"><small className="block text-[13px] text-muted">Still in your wallet</small><strong className="nowrap block text-[20px] font-black tracking-tight text-cobalt sm:text-[30px]">{fmt(c.units)}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">Loss it would book (simulated)</small><strong className="nowrap tabular-nums block text-[20px] font-black tracking-tight text-[var(--red)] sm:text-[30px]">{usd(loss)}</strong></div>
+          <div className="cell"><small className="block text-[13px] text-muted">In your wallet after</small><strong className="nowrap block text-[20px] font-black tracking-tight text-cobalt sm:text-[30px]"><Amt n={c.keptUnits ?? c.heldUnits ?? c.units} /></strong></div>
         </div>
       </div>
       <div className="mt-5 flex items-baseline justify-between gap-3">

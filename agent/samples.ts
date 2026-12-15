@@ -17,6 +17,11 @@ export interface SampleRow {
   paidUsd: number;
   nowUsd: number;
   lossUsd: number;
+  /** Only on the landing picture's coin, from the saved dry run: what the wallet holds, what comes back after the round trip's cost, what is left, and that cost. */
+  heldUnits?: number;
+  boughtBackUnits?: number;
+  keptUnits?: number;
+  costPct?: number;
 }
 
 export interface SamplePick {
@@ -65,8 +70,8 @@ ${picks.map((p, i) => `  { label: "Sample wallet ${i + 1}", address: "${p.addres
 
 /** The biggest sample wallet's coins below cost (units, average cost total, value now, loss), read on ${picked}.
  * Shown on the landing page as a labelled simulation: nothing is sent. The address is not shown. */
-export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number; nowUsd: number; lossUsd: number }> = [
-${hero.map((c) => `  { symbol: ${JSON.stringify(c.symbol)}, units: ${r2(c.units)}, paidUsd: ${r2(c.paidUsd)}, nowUsd: ${r4(c.nowUsd)}, lossUsd: ${r2(c.lossUsd)} },`).join("\n")}
+export const HERO_COINS: Array<{ symbol: string; units: number; paidUsd: number; nowUsd: number; lossUsd: number; heldUnits?: number; boughtBackUnits?: number; keptUnits?: number; costPct?: number }> = [
+${hero.map((c) => `  { symbol: ${JSON.stringify(c.symbol)}, units: ${r2(c.units)}, paidUsd: ${r2(c.paidUsd)}, nowUsd: ${r4(c.nowUsd)}, lossUsd: ${r2(c.lossUsd)}${c.heldUnits !== undefined ? `, heldUnits: ${r2(c.heldUnits)}, boughtBackUnits: ${r2(c.boughtBackUnits ?? c.units)}, keptUnits: ${r2(c.keptUnits ?? c.heldUnits)}, costPct: ${r4(c.costPct ?? 0)}` : ""} },`).join("\n")}
 ];
 `;
 }
@@ -85,7 +90,14 @@ export function heroFromResult(r: DryRunResult): SampleRow[] {
   const value = Number(n.valueUsd);
   const loss = Number(n.lossUsd);
   if (![units, avg, value, loss].every(Number.isFinite)) return [];
-  return [{ symbol: r.picked.symbol, units, paidUsd: units * avg, nowUsd: value, lossUsd: loss }];
+  const row: SampleRow = { symbol: r.picked.symbol, units, paidUsd: units * avg, nowUsd: value, lossUsd: loss };
+  // What the same simulation says came back and what is left, so the picture can show the cost of the round trip.
+  const scale = 10 ** r.picked.decimals;
+  const back = Number(r.harvest?.quote?.leg2?.out);
+  const kept = Number(r.harvest?.after?.ownerUnits);
+  const cost = Number(r.harvest?.quote?.costPct);
+  if ([back, kept, cost].every(Number.isFinite)) Object.assign(row, { heldUnits: r.picked.units, boughtBackUnits: back / scale, keptUnits: kept / scale, costPct: cost });
+  return [row];
 }
 
 /** A sample pick built from one saved dry-run result, so the hero, the runs-page line and the dry-run page agree. */

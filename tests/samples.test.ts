@@ -64,3 +64,21 @@ describe("the landing picture is the saved dry run", () => {
     expect(pickFromResult("x", first).hero).toHaveLength(1);
   });
 });
+
+describe("the landing picture says what the simulation says about the round trip", () => {
+  const first = saved[SAMPLE_WALLETS[0]!.address]!;
+  const hero = HERO_COINS[0]!;
+  it("sold, held, bought back and kept all come from the saved dry run", () => {
+    const scale = 10 ** first.picked!.decimals;
+    expect(hero.heldUnits).toBeCloseTo(first.picked!.units, 1);
+    expect(hero.units).toBeCloseTo(Number(first.outcome!.numbers.units), 1);
+    expect(hero.boughtBackUnits).toBeCloseTo(Number(first.harvest!.quote!.leg2!.out) / scale, 1);
+    expect(hero.keptUnits).toBeCloseTo(Number(first.harvest!.after!.ownerUnits) / scale, 1);
+    expect(hero.costPct).toBeCloseTo(first.harvest!.quote!.costPct, 4);
+  });
+  it("what comes back is less than what was sold by about the cost, and the sale is capped below what is held", () => {
+    expect(hero.boughtBackUnits!).toBeLessThan(hero.units);
+    expect(1 - hero.boughtBackUnits! / hero.units).toBeCloseTo(hero.costPct! / 100, 3);
+    expect(hero.units).toBeLessThan(hero.heldUnits!);
+  });
+});

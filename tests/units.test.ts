@@ -46,3 +46,18 @@ describe("dollar amounts have thousands commas", () => {
     expect(templateReason(c, []).text).toContain("$7,129.79");
   });
 });
+
+describe("unitsCompact", () => {
+  it("writes big amounts short and leaves small ones alone", async () => {
+    const { unitsCompact } = await import("../agent/units.js");
+    expect(unitsCompact(483326497.84)).toBe("483.3M");
+    expect(unitsCompact(1139951171.04)).toBe("1.14B");
+    expect(unitsCompact(1137708941.31)).toBe("1.14B");
+    expect(unitsCompact(12_500_000_000_000)).toBe("12.5T");
+    expect(unitsCompact(250_000)).toBe("250K");
+    expect(unitsCompact(99_999.5)).toBe("99,999.5");
+    expect(unitsCompact(3860.024983)).toBe("3,860.02");
+    expect(unitsCompact(0.000123456)).toBe("0.0001235");
+    expect(unitsCompact(NaN)).toBe("unknown");
+  });
+});
