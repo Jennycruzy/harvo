@@ -6,6 +6,20 @@ You sign one capped permission, it does the rest in single transactions on your 
 
 **Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
 
+## Quick start for judges
+
+**No clone needed:** open [/app/verify](https://useharvo.vercel.app/app/verify) and press **Check every run**. Your browser recomputes every run's hash and the chain that links them, and reads each receipt on Solana.
+
+**Or from a clone, three commands** (Node 22, no keys, nothing is sent):
+
+```bash
+git clone https://github.com/Jennycruzy/harvo.git && cd harvo && npm ci
+npm test                                                  # unit tests
+DATA_REPO=Jennycruzy/harvo-record npm run verify          # recomputes every run hash and reads each receipt on chain
+```
+
+`npm run verify` uses the public Solana RPC, which may answer "429 Too Many Requests" and retry; it still finishes. Set `SOLANA_RPC_URL` to your own endpoint to make it faster. To simulate a harvest on any wallet: `npm run dry-run -- <wallet address>` (asks the hosted app, so it needs no keys).
+
 ![Landing page: a simulated harvest on a real wallet, labelled as a simulation](docs/landing.png)
 
 ## Proof: a real loss booked by the agent on its own
