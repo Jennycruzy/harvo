@@ -836,3 +836,24 @@ test("the warm route asks for the cached pages", async ({ request }) => {
   expect(body.warmed.map((w) => w.path)).toEqual(expect.arrayContaining(["/", "/app", "/app/runs", "/app/replay"]));
   expect(body.warmed.every((w) => w.ok)).toBe(true);
 });
+
+test("a harvest opens with the loss, how far below cost, and the coin kept, before the value sold", async ({ page }) => {
+  const order = async (root: ReturnType<typeof page.locator>) => {
+    const labels = await root.locator("[data-key-numbers] small, [data-key-numbers] dt").allInnerTexts();
+    return labels.map((l) => l.trim());
+  };
+  for (const path of ["/app/runs/59", "/app/replay"]) {
+    await page.goto(path);
+    const keys = await order(page.locator("main"));
+    expect(keys.slice(0, 3), path).toEqual(["Loss booked", "Below cost", "Coin kept"]);
+    expect(keys.indexOf("Value sold"), path).toBeGreaterThan(2);
+    await expect(page.locator("[data-key-numbers]").first()).toContainText("$5.53");
+    await expect(page.locator("[data-key-numbers]").first()).toContainText("98.76%");
+    await expect(page.locator("[data-key-numbers]").first()).toContainText("3,840.75 real");
+  }
+  await page.goto("/");
+  const real = page.getByTestId("hero-real");
+  const keys = await real.locator("[data-key-numbers] small").allInnerTexts();
+  expect(keys.slice(0, 3)).toEqual(["Loss booked", "Below cost", "Coin kept"]);
+  await expect(real).toContainText("3,840.75 real");
+});

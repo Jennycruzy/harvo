@@ -63,6 +63,18 @@ export function CoinStory({ run, c, decimals, state = null, watched = [] }: { ru
           <ReasonBlock reason={c.reason} />
         </details>
       ) : null}
+      {harvested && !isTest ? (
+        // A harvest opens with the loss, how far below cost the coin was, and the coin kept; the value sold comes after.
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4" data-key-numbers>
+          <Pair k="Loss booked" v={usd(n.lossUsd)} />
+          {n.lossPct != null && Number(n.lossPct) >= 0 ? <Pair k="Below cost" v={pctText(Number(n.lossPct))} /> : null}
+          {after !== null || bought !== null ? <Pair k="Coin kept" v={`${units((after ?? bought)!)} ${c.symbol}`} /> : null}
+          {valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
+          {sold !== null ? <Pair k="Sold" v={`${units(sold)} ${c.symbol}`} /> : null}
+          {bought !== null ? <Pair k="Bought back" v={`${units(bought)} ${c.symbol}`} /> : null}
+          {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : null}
+        </dl>
+      ) : (
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
         {harvested && sold !== null ? <Pair k="Sold" v={`${units(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {harvested && valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
@@ -70,6 +82,7 @@ export function CoinStory({ run, c, decimals, state = null, watched = [] }: { ru
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={pctText(Math.abs(Number(n.lossPct)))} /> : <Pair k="Down" v={pctText(Number(n.lossPct))} />) : null}
         {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
+      )}
       {c.quote ? <p className="num text-sm text-muted" data-venues>{venueLine(c.quote)}</p> : null}
       {c.tx ? (
         state === "did_not_land" ? (
