@@ -10,54 +10,43 @@ import { RoundTrip } from "@/components/RoundTrip";
 import { PackModes } from "@/components/PackModes";
 import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
-import { loadIndex, loadRun } from "@/lib/server/data";
+import { loadSnapshot } from "@/lib/server/data";
 import { landingRange } from "@/lib/server/range";
 import { holderHarvestRun } from "@/lib/server/holder";
 import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
-import { harvestCounts, testNote } from "@agent/receipts";
+import { counters, testNote } from "@agent/receipts";
 import { latestLandedHarvest } from "@agent/landed";
-import { loadAllRuns } from "@/lib/server/data";
 import type { IndexEntry } from "@agent/record";
 import type { HarvestState } from "@agent/landed";
 
 export const dynamic = "force-dynamic";
 
-const harvestCounts2 = (entries: IndexEntry[]) => {
-  const c = harvestCounts(entries);
-  return { harvests: c.real, tests: c.tests };
-};
-
-/** Runs anchored on chain by their own memo or a repair memo. Falls back to the recorded memos if the runs cannot be read. */
-async function anchoredRuns(): Promise<number> {
-  try {
-    const r = await receiptsFor(await loadAllRuns(1000));
-    return [...r.values()].filter((x) => x.kind !== "none").length;
-  } catch {
-    return 0;
-  }
-}
-
 async function latest() {
   try {
-    const idx = await loadIndex();
-    const lastHarvest = [...idx.runs].reverse().find((r) => r.harvested > 0);
-    const lastRun = idx.runs.at(-1);
+    // Every counter comes from this one snapshot of the index and the run files read with it.
+    const snap = await loadSnapshot();
+    const lastHarvestN = [...snap.index].reverse().find((r) => r.harvested > 0)?.n;
+    const lastHarvest = snap.runs.find((r) => r.n === lastHarvestN);
+    const lastRun = snap.runs.at(-1);
     // "The real harvest" is the newest landed one on a real holder's wallet; the demo wallet's harvests are not it.
-    const holderRun = await holderHarvestRun();
-    const harvest = holderRun ?? (lastHarvest ? await loadRun(lastHarvest.n) : null);
-    const check = lastRun ? await loadRun(lastRun.n) : null;
+    const [holderRun, receipts] = await Promise.all([holderHarvestRun(), receiptsFor(snap.runs).catch(() => new Map())]);
+    const harvest = holderRun ?? lastHarvest ?? null;
+    const check = lastRun ?? null;
+    const c = counters(snap.index, snap.runs, receipts);
     return {
       states: await statesFor([harvest, check].filter((r): r is NonNullable<typeof r> => r !== null)).catch(() => ({} as Record<string, HarvestState>)),
-      runs: idx.runs,
-      ...harvestCounts2(idx.runs),
-      realRun: holderRun?.n ?? latestLandedHarvest(idx.runs)?.n ?? null,
-      receipts: await anchoredRuns(),
+      runs: snap.index,
+      runCount: c.runs,
+      harvests: c.harvests,
+      tests: c.tests,
+      realRun: holderRun?.n ?? latestLandedHarvest(snap.index)?.n ?? null,
+      receipts: c.anchored,
       harvest,
       check,
     };
   } catch {
-    return { realRun: null as number | null, states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
+    return { realRun: null as number | null, states: {} as Record<string, HarvestState>, runs: [] as IndexEntry[], runCount: 0, harvests: 0, tests: 0, receipts: 0, harvest: null, check: null };
   }
 }
 
@@ -74,8 +63,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const { runs, harvest, check, harvests, tests, receipts, states, realRun } = await latest();
-  const range = await landingRange().catch(() => null);
+  const [{ runs, runCount, harvest, check, harvests, tests, receipts, states, realRun }, range] = await Promise.all([latest(), landingRange().catch(() => null)]);
   return (
     <>
       <LandingHeader />
@@ -107,11 +95,11 @@ export default async function Landing() {
                 <p className="mt-4 max-w-xl text-lg text-white/85">One bar per check over the last day, read live from the public record. Click any bar to see the CoinGecko numbers behind it.</p>
               </div>
               <dl className="num grid grid-cols-3 gap-6 sm:gap-10">
-                {[["Checks", runs.length], [harvests === 1 ? "Harvest" : "Harvests", harvests], ["Receipts", receipts]].map(([k, v]) => (
+                {[["Checks", runCount], [harvests === 1 ? "Harvest" : "Harvests", harvests], ["Receipts", receipts]].map(([k, v]) => (
                   <div key={String(k)}>
                     <dt className="text-sm text-white/80">{k}</dt>
                     <dd className="text-4xl font-black tracking-tight sm:text-5xl">{v}</dd>
-                    {k === "Receipts" ? <p className="mt-1 text-xs text-white/80">of {runs.length} runs</p> : null}
+                    {k === "Receipts" ? <p className="mt-1 text-xs text-white/80">of {runCount} runs</p> : null}
                     {/^Harvests?$/.test(String(k)) && testNote(tests) ? <p className="mt-1 text-xs text-white/80">{testNote(tests)}</p> : null}
                   </div>
                 ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { harvestCounts, receiptOf, receiptsOf, receiptSigs, repairsIn, testNote } from "../agent/receipts.js";
+import { counters, harvestCounts, receiptOf, receiptsOf, receiptSigs, repairsIn, testNote } from "../agent/receipts.js";
 import type { RunFile } from "../agent/record.js";
 
 const f = (n: number, hash: string, memoSig: string | null, memoRepairs?: Array<{ n: number; hash: string; sig: string }>) => ({ n, hash, memoSig, memoRepairs }) as unknown as RunFile;
@@ -40,5 +40,23 @@ describe("harvest counts", () => {
   });
   it("uses the recorded test count when the entry has one", () => {
     expect(harvestCounts([{ harvested: 2, lossUsd: 3, tests: 1 }])).toEqual({ real: 1, tests: 1 });
+  });
+});
+
+describe("counters from one snapshot", () => {
+  const entry = (n: number) => ({ n, harvested: 0, lossUsd: 0 });
+  const run = (n: number) => ({ n, hash: "h", memoSig: `s${n}`, owners: [] }) as unknown as RunFile;
+  it("never counts more receipts than runs, even when the index is longer than the files read", () => {
+    const runs = [run(1), run(2)];
+    const receipts = receiptsOf(runs);
+    const c = counters([entry(1), entry(2), entry(3)], runs, receipts);
+    expect(c.runs).toBe(2);
+    expect(c.anchored).toBeLessThanOrEqual(c.runs);
+    expect(c.anchored).toBe(2);
+  });
+  it("ignores receipts of runs that are not in the snapshot", () => {
+    const runs = [run(1)];
+    const receipts = receiptsOf([run(1), run(2)]);
+    expect(counters([entry(1)], runs, receipts)).toMatchObject({ runs: 1, anchored: 1 });
   });
 });
