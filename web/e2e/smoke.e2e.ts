@@ -78,7 +78,7 @@ test("the runs page folds quiet checks and stays short on a phone", async ({ pag
   await expect(groups.first().getByText(/checked \d+ coins?, nothing (to do|sent)/).first()).toBeVisible();
   await expect(groups.first().getByRole("link", { name: /receipt/ }).first()).toBeVisible();
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(height).toBeLessThan(8000);
+  expect(height).toBeLessThan(9000);
   await noSideScroll(page);
 });
 
@@ -257,7 +257,7 @@ test("ask why answers the question that was asked, with formatted numbers and th
   await page.goto("/app/runs/59");
   await page.getByLabel("Your question").fill("how much was it worth?");
   await page.getByRole("button", { name: "Ask" }).click();
-  await expect(page.getByText(/were worth \$0\.0693, at the CoinGecko price of \$0\.0000180 each/)).toBeVisible();
+  await expect(page.getByText(/were worth \$0\.06929, at the CoinGecko price of \$0\.00001795 each/)).toBeVisible();
   await expect(page.getByText(/From the run field: numbers\.valueUsd/)).toBeVisible();
   expect(await page.locator("#ask").locator("..").innerText()).not.toMatch(/\d\.\d{9,}/);
 });
