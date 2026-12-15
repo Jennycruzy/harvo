@@ -879,3 +879,26 @@ test("ask why says what it can answer, and shows the chips, for a question about
   await expect(page.getByRole("list", { name: "Suggested questions" }).getByRole("button")).toHaveCount(4);
   await expect(page.getByText(/From the run field/)).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`on the runs page at ${width}px each reason sits inside its own wallet group`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/app/runs");
+    const cards = page.locator("article", { hasText: /Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/ });
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(0);
+    for (let i = 0; i < Math.min(n, 4); i++) {
+      const card = cards.nth(i);
+      const groups = card.locator("section.wallet-group");
+      const withHarvest = groups.filter({ hasText: /Sold [\d,.]+ \S+ worth/ });
+      // The reason of the harvested coin is in the group that holds the harvest, and in no other group.
+      const reasonsIn = async (g: ReturnType<typeof groups.nth>) => g.locator("p", { hasText: /^(Why\.|[A-Za-z0-9]+\.)\s/ }).filter({ hasText: /Explained by AI|Written from template/ }).count();
+      expect(await reasonsIn(withHarvest.first())).toBeGreaterThan(0);
+      const gc = await groups.count();
+      for (let k = 0; k < gc; k++) {
+        const g = groups.nth(k);
+        if ((await g.filter({ hasText: /Sold [\d,.]+ \S+ worth/ }).count()) === 0) expect(await reasonsIn(g), `group ${k} of card ${i}`).toBe(0);
+      }
+    }
+  });
+}
