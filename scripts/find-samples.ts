@@ -14,7 +14,7 @@ import { dryRun } from "../agent/dryrun.js";
 import { loadEnvFile } from "../agent/env.js";
 import { connection } from "../agent/rpc.js";
 import { count } from "../agent/plural.js";
-import { parseModels } from "../agent/note.js";
+import { reasonOptionsFromEnv } from "../agent/reason.js";
 import { KEPT_COINS, heroFromResult, pickFromResult, rankSamples, samplesFile, type SamplePick } from "../agent/samples.js";
 
 loadEnvFile(process.env.HARVO_ENV ?? ".env");
@@ -32,7 +32,7 @@ if (!key) {
 }
 const cg = new CgClient(key);
 /** Free OpenRouter models write the plain-English reason when OPENROUTER_API_KEY is set in the environment; otherwise the template does. The key is read from the environment only and is never written anywhere. */
-const explain = process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 25_000 } : undefined;
+const explain = reasonOptionsFromEnv(process.env);
 const RESULTS = new URL("../web/lib/sample-results.json", import.meta.url);
 /** The saved dry-run results are keyed by wallet address. */
 const saveResults = (m: Record<string, DryRunResult>) => writeFileSync(RESULTS, JSON.stringify(m) + "\n");

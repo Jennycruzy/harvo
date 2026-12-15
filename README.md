@@ -202,6 +202,8 @@ npx playwright test      # uses Chrome; needs the app running on port 3100
 
 Environment variables are listed in `.env.example`. Keys stay on the server: the front end only calls this app's own API routes.
 
+The sample wallets are found and their saved dry runs written by `npm run find-samples`. `npm run find-samples -- --refresh-cache` simulates the saved sample wallets again; with `OPENROUTER_API_KEY` in the environment (or in the `.env` file named by `HARVO_ENV`) a free model writes each reason, otherwise a fixed template does. The key is read from the environment and never written to a file.
+
 Scripts for the demo wallet are in `scripts/live/`. Each one simulates by default and sends only with `--send`.
 
 ## Limits and safety

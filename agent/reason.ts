@@ -1,6 +1,6 @@
 import { pctText } from "./pct.js";
 import { displaySentence } from "./decide.js";
-import { modelText, numbersAllowed, type Fact } from "./note.js";
+import { modelText, numbersAllowed, parseModels, type Fact } from "./note.js";
 import type { CoinRecord } from "./record.js";
 
 /** A short plain-English reason for one coin's outcome. It explains a decision that rules already made. */
@@ -103,3 +103,8 @@ export function budgetedReasons(o: ReasonOptions | undefined, budgetMs: number, 
 
 /** True when the record holds a reason with words in it. An empty one shows no label and no toggle. */
 export const hasReason = (r?: Reason | null): r is Reason => Boolean(r && typeof r.text === "string" && r.text.trim());
+
+/** Free-model options for the reason, from environment variables only. Without OPENROUTER_API_KEY the fixed template is used. The key is never written anywhere. */
+export function reasonOptionsFromEnv(env: Record<string, string | undefined>, timeoutMs = 25_000): ReasonOptions | undefined {
+  return env.OPENROUTER_API_KEY ? { apiKey: env.OPENROUTER_API_KEY, models: parseModels(env.NOTE_MODEL), timeoutMs } : undefined;
+}

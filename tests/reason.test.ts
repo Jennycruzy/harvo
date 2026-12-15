@@ -104,3 +104,19 @@ describe("hasReason", () => {
     expect(hasReason({ text: "It was sold.", source: "template" })).toBe(true);
   });
 });
+
+import { reasonOptionsFromEnv } from "../agent/reason.js";
+describe("reasonOptionsFromEnv", () => {
+  it("uses the template when no key is set", () => {
+    expect(reasonOptionsFromEnv({})).toBeUndefined();
+  });
+  it("uses only free models by default and takes the key from the environment", () => {
+    const o = reasonOptionsFromEnv({ OPENROUTER_API_KEY: "k-test" })!;
+    expect(o.apiKey).toBe("k-test");
+    expect(o.models.length).toBeGreaterThan(0);
+    expect(o.models.every((m) => m.endsWith(":free"))).toBe(true);
+  });
+  it("lets NOTE_MODEL choose the models", () => {
+    expect(reasonOptionsFromEnv({ OPENROUTER_API_KEY: "k", NOTE_MODEL: "a:free, b:free" })!.models).toEqual(["a:free", "b:free"]);
+  });
+});
