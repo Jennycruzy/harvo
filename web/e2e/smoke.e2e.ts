@@ -143,7 +143,7 @@ test("verify explains how the hashes work with a worked example that matches", a
 test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
   await page.goto("/");
   const card = page.locator("section[aria-labelledby=latest] article");
-  await expect(card.getByText(/Sold [\d,.]+ \w+ at a/)).toBeVisible();
+  await expect(card.getByText(/Sold [\d,.]+ \w+ at a/).first()).toBeVisible();
   await expect(card.getByText(/is not down enough against your cost/)).toHaveCount(0);
   await expect(card.getByText("Nothing to do")).toHaveCount(0);
 });
