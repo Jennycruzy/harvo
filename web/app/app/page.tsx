@@ -3,7 +3,7 @@ import { PortfolioView } from "@/components/Portfolio";
 import { OwnWork } from "@/components/OwnWork";
 import { Permissions } from "@/components/Permissions";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default function AppHome() {
   return (

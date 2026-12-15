@@ -11,7 +11,10 @@ import { receiptsFor } from "@/lib/server/receipts";
 import { decimalsFor } from "@/lib/server/decimals";
 import { statesFor } from "@/lib/server/landing";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+
+/** No run is built ahead; each is built the first time it is asked for, then served from the cache and refreshed in the background. */
+export const generateStaticParams = () => [];
 
 export default async function RunDetail({ params }: { params: Promise<{ n: string }> }) {
   const { n } = await params;

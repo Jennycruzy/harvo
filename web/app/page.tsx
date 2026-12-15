@@ -22,7 +22,7 @@ import { latestLandedHarvest } from "@agent/landed";
 import type { IndexEntry, RunFile } from "@agent/record";
 import type { HarvestState } from "@agent/landed";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 async function latest() {
   try {

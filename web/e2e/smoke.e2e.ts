@@ -114,11 +114,11 @@ test("the landing counter holds still when motion is reduced", async ({ page }) 
 test("a run card explains the harvested coin once and folds the other coins behind a toggle", async ({ page }) => {
   await page.goto("/app/runs");
   const card = page.locator("article", { hasText: /Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/ }).first();
-  await expect(card.getByText(/Explained by AI from the recorded numbers|Written from template/).filter({ visible: true })).toHaveCount(1);
+  await expect(card.getByText(/Explained by AI now, from the recorded numbers|Explained by AI from the recorded numbers|Written from template/).filter({ visible: true })).toHaveCount(1);
   const toggle = card.getByText("Why for the other coins");
   await expect(toggle).toBeVisible();
   await toggle.click();
-  await expect(card.locator("details p").first()).toBeVisible();
+  await expect(card.locator("details", { has: page.getByText("Why for the other coins") }).locator("p").first()).toBeVisible();
   await expect(page.locator("[title*=':free']").first()).toHaveAttribute("title", /:free$/);
 });
 
@@ -806,4 +806,30 @@ test("a template reason on a landed harvest is explained again on view when a ke
     }
   }
   await noSideScroll(page);
+});
+
+test("the main pages are served from the cache and refreshed in the background", async ({ request }) => {
+  for (const path of ["/", "/app", "/app/runs", "/app/runs/59", "/app/replay", "/app/runs?f=harvested", "/app/replay?run=setup"]) {
+    await request.get(path);
+    const t0 = Date.now();
+    const res = await request.get(path);
+    expect(res.ok(), path).toBe(true);
+    expect(Date.now() - t0, `${path} warm`).toBeLessThan(1500);
+    expect(res.headers()["cache-control"] ?? "", path).toMatch(/s-maxage=60/);
+  }
+});
+
+test("the filtered runs list and the setup replay keep their addresses and their content", async ({ page }) => {
+  await page.goto("/app/runs?f=harvested");
+  await expect(page.getByRole("link", { name: "Harvested" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/app/replay?run=setup");
+  await expect(page.getByText(/Run 1 is the setup-day test/)).toBeVisible();
+});
+
+test("the warm route asks for the cached pages", async ({ request }) => {
+  const res = await request.get("/api/warm");
+  expect(res.ok()).toBe(true);
+  const body = (await res.json()) as { warmed: Array<{ path: string; ok: boolean }> };
+  expect(body.warmed.map((w) => w.path)).toEqual(expect.arrayContaining(["/", "/app", "/app/runs", "/app/replay"]));
+  expect(body.warmed.every((w) => w.ok)).toBe(true);
 });

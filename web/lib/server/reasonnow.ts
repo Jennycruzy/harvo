@@ -11,6 +11,7 @@ function options(): ReasonOptions | undefined {
   return apiKey && models.length ? { apiKey, models, timeoutMs: 20_000 } : undefined;
 }
 
+const WAIT_MS = 12_000;
 let ex: ReturnType<typeof explainer> | null = null;
 let keyed = false;
 
@@ -22,5 +23,6 @@ export function explainNow(...args: Parameters<ReturnType<typeof explainer>>): R
     ex = explainer(o);
     keyed = true;
   }
-  return ex(...args);
+  // A cached page must not wait for a slow model: after this long the stored reason shows, and the answer, once it arrives, is kept for the next refresh.
+  return Promise.race([ex(...args), new Promise<null>((r) => setTimeout(() => r(null), WAIT_MS))]);
 }
