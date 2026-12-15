@@ -4,7 +4,7 @@ import { json } from "@/lib/server/http";
 const PAGES = ["/", "/app", "/app/runs", "/app/replay"];
 
 /**
- * Asks for the cached pages so each is refreshed in the background before a visitor needs it. A cron calls this every 10 minutes.
+ * Asks for the cached pages so each is refreshed in the background before a visitor needs it. The agent server calls this every 10 minutes; Vercel calls it once a day as a backup.
  * It reads only public pages of this site and returns how long each took.
  */
 export async function GET(req: Request) {
