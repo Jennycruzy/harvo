@@ -8,6 +8,7 @@ import { RunStory } from "@/components/RunStory";
 import { Attribution } from "@/components/Attribution";
 import { loadAllRuns, loadIndex, loadRun } from "@/lib/server/data";
 import { receiptsFor } from "@/lib/server/receipts";
+import { holderHarvestRun } from "@/lib/server/holder";
 import { statesFor } from "@/lib/server/landing";
 import { utcStamp } from "@/lib/format";
 import { decimalsFor } from "@/lib/server/decimals";
@@ -26,6 +27,8 @@ const bundled = (name: string): RunFile | null => {
 async function recorded(setup: boolean): Promise<RunFile | null> {
   if (setup) return bundled("setup-test.json");
   try {
+    const holder = await holderHarvestRun();
+    if (holder) return holder;
     const pick = latestLandedHarvest((await loadIndex()).runs);
     const live = pick ? await loadRun(pick.n) : null;
     if (live) return live;
@@ -40,7 +43,7 @@ export default async function Replay({ searchParams }: { searchParams: Promise<{
   const run = await recorded(setup);
   const isSetup = run ? run.n <= 8 : false;
   return (
-    <Page title="Replay a recorded run" lead={isSetup ? "The setup-day test, step by step, with the numbers the agent saw." : "The latest real harvest, step by step, with the numbers the agent saw."}>
+    <Page title="Replay a recorded run" lead={isSetup ? "The setup-day test, step by step, with the numbers the agent saw." : "The latest real harvest on a real holder's wallet, step by step, with the numbers the agent saw."}>
       {run ? (
         <>
           <p className="banner banner-rec">RECORDED {utcStamp(run.slot)}. This is a saved run, not live data.</p>
@@ -48,7 +51,7 @@ export default async function Replay({ searchParams }: { searchParams: Promise<{
             {isSetup ? (
               <>Run {run.n} is the setup-day test: it was started by hand to prove the flow and booked no loss. <Link href="/app/replay">Replay the latest real harvest</Link>.</>
             ) : (
-              <>Run {run.n}, the latest harvest that landed on chain. <Link href="/app/replay?run=setup">Replay the setup-day test</Link> (run 1, started by hand, no loss booked).</>
+              <>Run {run.n}, the latest harvest that landed on chain for a real holder's wallet. <Link href="/app/replay?run=setup">Replay the setup-day test</Link> (run 1, started by hand, no loss booked).</>
             )}
           </p>
           <ol className="mt-6 grid gap-3 sm:grid-cols-5" aria-label="Steps of a run">

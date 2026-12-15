@@ -504,3 +504,14 @@ test("the landing picture is the biggest sample wallet, dated, and the sample bu
   await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/passed/i).first()).toBeVisible();
 });
+
+test("the real harvest means the same run on the landing hero, the Latest harvest card and Replay, and it is a real holder's", async ({ page }) => {
+  await page.goto("/");
+  const link = page.getByRole("link", { name: /^See the real harvest \(run \d+\)$/ });
+  const n = (await link.textContent())!.match(/run (\d+)/)![1]!;
+  await expect(page.locator("section[aria-labelledby=latest]").getByRole("link", { name: new RegExp(`^Run ${n}, `) }).first()).toBeVisible();
+  await page.goto("/app/replay");
+  await expect(page.getByText(new RegExp(`Run ${n}, the latest harvest that landed on chain for a real holder's wallet`))).toBeVisible();
+  const rec = await (await page.request.get(`https://raw.githubusercontent.com/Jennycruzy/harvo-record/data/runs/index.json`)).json();
+  expect(rec.runs.some((r: { n: number }) => r.n === Number(n))).toBe(true);
+});

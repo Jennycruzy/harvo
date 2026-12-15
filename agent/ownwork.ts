@@ -1,6 +1,7 @@
 import { count } from "./plural.js";
 import { isTestHarvest } from "./decide.js";
 import { FIRST_TIMED_RUN } from "./runkind.js";
+import { isHolderWallet } from "./wallets.js";
 import type { HarvestState } from "./landed.js";
 import type { RunFile } from "./record.js";
 
@@ -39,4 +40,11 @@ export function ownWorkText(w: OwnWork): string {
   const times = `${n} ${n === 1 ? "time" : "times"}`;
   const holder = w.realHolders === 0 ? "" : w.wallets === 1 ? ", a real holder" : `, ${w.realHolders === 1 ? "one" : w.realHolders} of them a real holder${w.realHolders === 1 ? "" : "s"}`;
   return `Harvested on its own: ${times} for ${count(w.wallets, "wallet")}${holder}`;
+}
+
+/** The newest run with a landed, loss-booking harvest on a real holder's wallet. The demo wallet's harvests do not count as "the real harvest". */
+export function latestHolderHarvest(runs: RunFile[], states: Record<string, HarvestState>): RunFile | null {
+  const landed = (c: RunFile["owners"][number]["coins"][number]) =>
+    c.code === "HARVESTED" && !isTestHarvest(c) && Boolean(c.tx) && Number(c.numbers.lossUsd ?? 0) > 0 && (states[c.tx!.signature] === "landed" || (states[c.tx!.signature] === undefined && c.tx!.status === "CONFIRMED"));
+  return [...runs].sort((a, b) => b.n - a.n).find((r) => r.owners.some((o) => isHolderWallet(o.owner) && o.coins.some(landed))) ?? null;
 }

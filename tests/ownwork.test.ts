@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ownWork, ownWorkText } from "../agent/ownwork.js";
+import { latestHolderHarvest, ownWork, ownWorkText } from "../agent/ownwork.js";
 import { TEST_HARVEST_NOTE } from "../agent/decide.js";
 import type { RunFile } from "../agent/record.js";
 
@@ -34,5 +34,18 @@ describe("ownWork", () => {
   it("trusts a confirmed record when the chain was not asked", () => {
     const c = ownWork([run(20, [["H", [coin("REAL", "x", 2, {}, "CONFIRMED")]]])], {});
     expect(c.coins).toHaveLength(1);
+  });
+});
+
+describe("latestHolderHarvest", () => {
+  const rs = [
+    run(59, [["6eZVgMDo36XBA3uDZXFWUYLEHKYUnLrtL5w48mxk2GqK", [coin("REAL", "h59", 5.5)]]]),
+    run(66, [["BUNwbMn4zG1eU6HHDxPmEPT2ue2EY5PazimFFqiRzeTK", [coin("POPCAT", "d66", 0.07)]]]),
+  ];
+  it("skips the demo wallet's newer harvest and finds the holder's", () => {
+    expect(latestHolderHarvest(rs, { h59: "landed", d66: "landed" })?.n).toBe(59);
+  });
+  it("skips a holder harvest that did not land", () => {
+    expect(latestHolderHarvest(rs, { h59: "did_not_land", d66: "landed" })).toBeNull();
   });
 });

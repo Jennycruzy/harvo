@@ -10,6 +10,7 @@ import { RunCard } from "@/components/RunCard";
 import { SAMPLE_WALLETS } from "@/lib/samples";
 import { loadIndex, loadRun } from "@/lib/server/data";
 import { landingRange } from "@/lib/server/range";
+import { holderHarvestRun } from "@/lib/server/holder";
 import { statesFor } from "@/lib/server/landing";
 import { receiptsFor } from "@/lib/server/receipts";
 import { harvestCounts, testNote } from "@agent/receipts";
@@ -40,13 +41,15 @@ async function latest() {
     const idx = await loadIndex();
     const lastHarvest = [...idx.runs].reverse().find((r) => r.harvested > 0);
     const lastRun = idx.runs.at(-1);
-    const harvest = lastHarvest ? await loadRun(lastHarvest.n) : null;
+    // "The real harvest" is the newest landed one on a real holder's wallet; the demo wallet's harvests are not it.
+    const holderRun = await holderHarvestRun();
+    const harvest = holderRun ?? (lastHarvest ? await loadRun(lastHarvest.n) : null);
     const check = lastRun ? await loadRun(lastRun.n) : null;
     return {
       states: await statesFor([harvest, check].filter((r): r is NonNullable<typeof r> => r !== null)).catch(() => ({} as Record<string, HarvestState>)),
       runs: idx.runs,
       ...harvestCounts2(idx.runs),
-      realRun: latestLandedHarvest(idx.runs)?.n ?? null,
+      realRun: holderRun?.n ?? latestLandedHarvest(idx.runs)?.n ?? null,
       receipts: await anchoredRuns(),
       harvest,
       check,
