@@ -563,7 +563,7 @@ test("a wallet that is not a saved sample lists the steps as they happen, the fi
 
 test("a harvest card and a run page say which venue each leg used", async ({ page }) => {
   await page.goto("/app/runs/59");
-  await expect(page.locator("[data-venues]").first()).toHaveText(/^Sold on .+, bought back on .+ \((the same venue: Jupiter found no other route for the buy back|a different venue)\)\.$/);
+  await expect(page.locator("[data-venues]").first()).toHaveText(/^Sold on .+, bought back on .+ \((same venue: no other route|different venue)\)\.$/);
   await page.goto("/");
   await expect(page.locator("section[aria-labelledby=latest] [data-venues]").first()).toContainText(/Sold on .+, bought back on/);
 });
@@ -585,4 +585,26 @@ test("the landing page says why it checks every 30 minutes, in the steps and in 
   const why = /lower price before 31 Dec, which books a bigger loss; nothing is sent unless every check passes\./;
   await expect(page.locator("#how").locator("..").locator("..").getByText(why)).toBeVisible();
   await expect(page.locator("#limits").getByText(why)).toBeVisible();
+});
+
+for (const width of [375, 390, 1440]) {
+  test(`the app nav stays on one row at ${width} px, and the footer sits at the bottom of a short page`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/app");
+    const tops = await page.getByRole("navigation", { name: "Main" }).getByRole("link").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops.map((t) => Math.round(t / 6))).size).toBe(1);
+    await noSideScroll(page);
+    const gap = await page.evaluate(() => {
+      const f = document.querySelector("footer")!.getBoundingClientRect();
+      return Math.round(window.innerHeight - f.bottom);
+    });
+    expect(Math.max(0, gap)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("percents are shown with at most two decimals", async ({ page }) => {
+  for (const path of ["/app/runs/59", "/app/runs", "/app/replay"]) {
+    await page.goto(path);
+    expect(await page.locator("main").innerText()).not.toMatch(/\d+\.\d{3,}%/);
+  }
 });

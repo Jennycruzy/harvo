@@ -8,5 +8,5 @@ export function venueLine(q: Pick<Quote, "leg1" | "leg2" | "sameVenue">): string
   if (!q.leg2) return `Sold on ${sell}.`;
   const buy = q.leg2.venues.length ? q.leg2.venues.join(" + ") : "an unnamed venue";
   const same = q.sameVenue || sell === buy;
-  return `Sold on ${sell}, bought back on ${buy}${same ? " (the same venue: Jupiter found no other route for the buy back)" : " (a different venue)"}.`;
+  return `Sold on ${sell}, bought back on ${buy}${same ? " (same venue: no other route)" : " (different venue)"}.`;
 }

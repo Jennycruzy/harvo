@@ -3,12 +3,13 @@ import { Attribution } from "./Attribution";
 import { BlinkLinks } from "./BlinkLinks";
 import { Logo } from "./Logo";
 
+/** `short` is the label on a phone, so all six links stay on one row; the link keeps its full name for screen readers. */
 const nav = [
-  { href: "/app", label: "Portfolio" },
-  { href: "/app/runs", label: "Every run" },
-  { href: "/app/dry-run", label: "Try a wallet" },
-  { href: "/app/replay", label: "Replay" },
-  { href: "/app/verify", label: "Verify" },
+  { href: "/app", label: "Portfolio", short: "Portfolio" },
+  { href: "/app/runs", label: "Every run", short: "Runs" },
+  { href: "/app/dry-run", label: "Try a wallet", short: "Try it" },
+  { href: "/app/replay", label: "Replay", short: "Replay" },
+  { href: "/app/verify", label: "Verify", short: "Verify" },
 ];
 
 export function Header({ onField = false }: { onField?: boolean }) {
@@ -20,13 +21,14 @@ export function Header({ onField = false }: { onField?: boolean }) {
           <Logo ink={onField ? "#fff" : "#1636E8"} fg={onField ? "#1636E8" : "#fff"} />
           Harvo
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-medium whitespace-nowrap max-sm:w-full">
+        <nav aria-label="Main" className="flex items-center gap-x-3 text-[13.5px] font-medium whitespace-nowrap max-sm:w-full max-sm:justify-between sm:gap-x-5 sm:text-[15px]">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} className={`py-2 no-underline opacity-80 transition-opacity hover:opacity-100 ${ink}`}>
-              {n.label}
+            <Link key={n.href} href={n.href} aria-label={n.label} className={`py-2 no-underline opacity-80 transition-opacity hover:opacity-100 ${ink}`}>
+              <span className="sm:hidden" aria-hidden="true">{n.short}</span>
+              <span className="max-sm:hidden" aria-hidden="true">{n.label}</span>
             </Link>
           ))}
-          <Link href="/app/setup" className={onField ? "btn btn-light min-h-[40px] px-4 text-[15px]" : "btn min-h-[40px] px-4 text-[15px]"}>
+          <Link href="/app/setup" className={onField ? "btn btn-light min-h-[40px] px-3 text-[13.5px] sm:px-4 sm:text-[15px]" : "btn min-h-[40px] px-3 text-[13.5px] sm:px-4 sm:text-[15px]"}>
             Set up
           </Link>
         </nav>
@@ -73,7 +75,7 @@ export function Footer() {
           <p>Not tax advice. Rules differ by country and may change.</p>
           <Attribution />
           <BlinkLinks compact />
-          <p><Link href="/#limits">Limits and safety</Link></p>
+          <p><Link href="/#limits">Limits and safety</Link> ·</p>
         </div>
       </div>
     </footer>
@@ -83,7 +85,7 @@ export function Footer() {
 /** App pages: a cobalt band with the title, then the work on the ice ground. */
 export function Page({ title, lead, children }: { title: string; lead?: string; children: React.ReactNode }) {
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <div className="field rounded-none rounded-b-[36px] pb-10">
         <Header onField />
         <div className="mx-auto max-w-[1240px] px-5 pt-6 sm:px-10 sm:pt-10">
@@ -91,8 +93,8 @@ export function Page({ title, lead, children }: { title: string; lead?: string; 
           {lead ? <p className="mt-3 max-w-2xl text-lg text-white/85">{lead}</p> : null}
         </div>
       </div>
-      <main id="main" className="mx-auto max-w-[1240px] px-5 pt-10 sm:px-10">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 pt-10 sm:px-10">{children}</main>
       <Footer />
-    </>
+    </div>
   );
 }

@@ -66,10 +66,10 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
               </ul>
             ) : null}
             {mine.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" watched={mine.map((c) => c.mint)} /> : null}
-            <ReasonSet coins={mine} harvested={mineHarvested} showOthers={!harvestOnly} states={states} />
           </section>
         );
       }) : null}
+      {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} /> : null}
       {run.note && !(harvestOnly && isOlderNote(run.note)) ? (
         <p className="mt-3 rounded-2xl bg-white p-3 text-sm">
           <strong>Daily note.</strong> {run.note.text}

@@ -1,4 +1,5 @@
 "use client";
+import { pctText } from "@agent/pct";
 import { useWallet } from "@solana/wallet-adapter-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -47,7 +48,7 @@ export function CoinCard({ r, budgetSpent = false, watched = [] }: { r: P["rows"
         <span className={`chip ${r.eligible ? "chip-green" : "chip-grey"}`} title="CoinGecko's token check: no way for the issuer to freeze accounts, a trust score of 40 or more, and a deep enough pool. The issuer may keep the right to mint more only when CoinGecko lists the coin, its trust score is 70 or more and its pool holds $1M or more.">{r.eligible ? "Passes the token check" : "Fails the token check"}</span>
       </div>
       <p className="num nowrap mt-4 text-[34px] font-black leading-none tracking-tight text-[var(--red)]">-{usd(r.lossUsd)}</p>
-      <p className="num mt-1 text-muted">{r.lossPct}% below your average cost</p>
+      <p className="num mt-1 text-muted">{pctText(r.lossPct)} below your average cost</p>
       <div className="num mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-sm" aria-hidden="true">
         <span>You paid</span><span className="bar"><i /></span><b>{usd(Number(r.valueUsd) + Number(r.lossUsd))}</b>
         <span>Worth now</span><span className="bar now"><i style={{ width: `${Math.max(1.5, (100 * Number(r.valueUsd)) / Math.max(1e-9, Number(r.valueUsd) + Number(r.lossUsd)))}%` }} /></span><b>{usd(r.valueUsd)}</b>

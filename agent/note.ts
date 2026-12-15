@@ -131,8 +131,8 @@ export function runFacts(run: RunFile): Fact[] {
       out.push(`${c.symbol}: ${displaySentence(c)}`);
       const n = c.numbers;
       if (n.priceUsd != null && n.avgCostUsd != null) out.push(`${c.symbol} price was ${Number(n.priceUsd)} and average cost was ${Number(n.avgCostUsd)}.`);
-      if (n.lossPct != null) out.push(`${c.symbol} was ${Number(n.lossPct)}% below cost.`);
-      if (c.quote) out.push(`${c.symbol} swap price gap was ${c.quote.gapPct}% and cost was ${c.quote.costPct}%.`);
+      if (n.lossPct != null) out.push(`${c.symbol} was ${pctText(Number(n.lossPct))} below cost.`);
+      if (c.quote && Number.isFinite(Number(c.quote.gapPct)) && Number.isFinite(Number(c.quote.costPct))) out.push(`${c.symbol} swap price gap was ${pctText(Number(c.quote.gapPct))} and cost was ${pctText(Number(c.quote.costPct))}.`);
     }
   if (run.alerts?.length) out.push(run.alerts.join(". "));
   return out.map((text, i) => ({ id: i + 1, text }));

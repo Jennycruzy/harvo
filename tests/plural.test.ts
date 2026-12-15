@@ -27,3 +27,16 @@ describe("no (s) in the words people read", () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe("percents have at most two decimals", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      if (n === "node_modules" || n === ".next" || n.startsWith(".")) return [];
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(n) ? [p] : [];
+    });
+  it("no component prints a raw loss, gap or cost percent", () => {
+    const bad = walk(join(__dirname, "..", "web", "components")).filter((f) => /\{[^}]*\.(lossPct|gapPct|costPct)\}%/.test(readFileSync(f, "utf8")));
+    expect(bad).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
 "use client";
+import { pctText } from "@agent/pct";
 import { useWallet } from "@solana/wallet-adapter-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -131,7 +132,7 @@ function Inner({ live }: { live?: ReactNode }) {
                 <li key={r.mint} className="card-line">
                   <label className="flex cursor-pointer items-center gap-3">
                     <input type="checkbox" className="h-6 w-6" checked={!!picked[r.mint]} onChange={(e) => setPicked((p) => ({ ...p, [r.mint]: e.target.checked }))} />
-                    <span className="flex-1"><strong>{r.symbol}</strong> <span className="num text-muted">{units(r.units)} held, down {usd(r.lossUsd)} ({r.lossPct}%)</span></span>
+                    <span className="flex-1"><strong>{r.symbol}</strong> <span className="num text-muted">{units(r.units)} held, down {usd(r.lossUsd)} ({pctText(r.lossPct)})</span></span>
                   </label>
                   {picked[r.mint] && needsTwin ? (
                     <div className="mt-3 pl-9">

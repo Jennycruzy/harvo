@@ -1,4 +1,5 @@
 import { soldMoney, valueSold } from "@agent/sold";
+import { pctText } from "@agent/pct";
 import { venueLine } from "@agent/venues";
 import { walletLabel } from "@agent/wallets";
 import { WalletHead } from "./WalletHead";
@@ -64,7 +65,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         {harvested && sold !== null ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {harvested && valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
         {harvested && bought !== null ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : n.avgCostUsd != null ? <Pair k="Average cost" v={usd(n.avgCostUsd, 4)} /> : null}
-        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
+        {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={pctText(Math.abs(Number(n.lossPct)))} /> : <Pair k="Down" v={pctText(Number(n.lossPct))} />) : null}
         {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
       {c.quote ? <p className="num text-sm text-muted" data-venues>{venueLine(c.quote)}</p> : null}
@@ -85,7 +86,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         {after !== null ? <Pair k="You hold after" v={`${exact(after)} ${c.symbol}`} /> : null}
         {n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
         {n.avgCostUsd != null ? <Pair k="Average cost" v={<>{usd(n.avgCostUsd, 4)}{n.costSource ? <span className="block text-xs font-normal text-muted">{String(n.costSource)}</span> : null}</>} /> : null}
-        {n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
+        {n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={pctText(Math.abs(Number(n.lossPct)))} /> : <Pair k="Down" v={pctText(Number(n.lossPct))} />) : null}
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : null}
         {n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
