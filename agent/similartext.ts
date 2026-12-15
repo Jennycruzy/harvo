@@ -1,4 +1,5 @@
-import { isBroadCategory, type Rejected } from "./similar.js";
+import { isBroadCategory } from "./categories.js";
+import type { Rejected } from "./similar.js";
 
 /** What to say when no similar coin was found: why there is none, and which check stopped the deepest candidates. */
 export function noSimilarText(symbol: string, categories: string[] | undefined, rejected: Rejected[] | undefined, own?: string[]): { line: string; items: string[] } {
