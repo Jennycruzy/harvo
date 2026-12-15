@@ -1,4 +1,5 @@
 import { pctText } from "./pct.js";
+import { dollarFigure } from "./units.js";
 import { displaySentence } from "./decide.js";
 import { modelText, numbersAllowed, parseModels, type Fact } from "./note.js";
 import type { CoinRecord } from "./record.js";
@@ -18,7 +19,7 @@ export interface ReasonOptions {
   timeoutMs?: number;
 }
 
-const usd = (n: number) => (Math.abs(n) >= 1 ? n.toFixed(2) : String(Number(n.toPrecision(3))));
+const usd = dollarFigure;
 
 /** The numbered facts a reason may use, all taken from the coin's own record. */
 type Explained = Pick<CoinRecord, "symbol" | "code" | "sentence" | "numbers" | "quote" | "checks">;

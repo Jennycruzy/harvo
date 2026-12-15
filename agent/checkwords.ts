@@ -1,4 +1,4 @@
-import { unitsShort } from "./units.js";
+import { dollarFigure, unitsShort } from "./units.js";
 export interface PlainCheck {
   /** Short plain name of the check. */
   title: string;
@@ -32,7 +32,7 @@ export function plainCheck(name: string, pass: boolean, detail: string, decimals
         const [a, b, c] = [m[1]!, m[2]!, m[3]!].map((x) => coins(x, decimals));
         return { title, sentence: `You hold ${a} ${symbol} before and ${b} after. At least ${c} had to come back, which is 99% of what was sold.${pass ? "" : " Less than that came back, so nothing is sent."}` };
       }
-      if ((m = detail.match(/^received \$([\d.]+), needs at least \$([\d.]+)$/))) return { title, sentence: `The coin you end up with is worth $${m[1]} and at least $${m[2]} had to come back (99% of what was sold).${pass ? "" : " Less than that came back, so nothing is sent."}` };
+      if ((m = detail.match(/^received \$([\d.]+), needs at least \$([\d.]+)$/))) return { title, sentence: `The coin you end up with is worth $${dollarFigure(Number(m[1]))} and at least $${dollarFigure(Number(m[2]))} had to come back (99% of what was sold).${pass ? "" : " Less than that came back, so nothing is sent."}` };
       return { title, sentence: pass ? "At least 99% of the value came back." : `Less than 99% of the value came back, so nothing is sent. ${detail}` };
     case "owner_sol":
       if ((m = detail.match(/^owner SOL (\d+) -> (\d+) lamports$/))) {

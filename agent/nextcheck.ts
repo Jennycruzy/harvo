@@ -1,3 +1,4 @@
+import { dollarFigure } from "./units.js";
 const SLOT_MINUTES = 30;
 
 /** The next half hour mark after `now`, as HH:MM in UTC. The agent runs on those marks. */
@@ -10,6 +11,6 @@ export function nextCheck(now: Date = new Date()): string {
 /** What to show for the loss total: the amount, or a plain sentence while nothing has been booked. */
 export function lossTotalText(totalUsd: number, now: Date = new Date()): { value: string; note: string | null } {
   return totalUsd > 0
-    ? { value: `$${totalUsd.toFixed(2)}`, note: null }
+    ? { value: `$${dollarFigure(totalUsd)}`, note: null }
     : { value: "None yet", note: `No loss booked yet — next check ${nextCheck(now)} UTC` };
 }

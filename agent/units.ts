@@ -6,3 +6,13 @@ export function unitsShort(n: number): string {
   if (abs === 0) return "0";
   return Number(n.toPrecision(4)).toLocaleString("en-US", { maximumFractionDigits: 20 });
 }
+
+/** A dollar figure without the sign, with thousands commas: 7,129.79, and enough digits to read a small price: 0.0000180. */
+export function dollarFigure(n: number): string {
+  if (!Number.isFinite(n)) return "unknown";
+  const abs = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  if (abs >= 1) return `${sign}${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs === 0) return "0.00";
+  return `${sign}${abs.toFixed(Math.min(10, -Math.floor(Math.log10(abs)) + 2))}`;
+}

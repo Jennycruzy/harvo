@@ -1,4 +1,5 @@
 import { pctText } from "./pct.js";
+import { dollarFigure } from "./units.js";
 import { displaySentence, isTestHarvest } from "./decide.js";
 import type { RunFile } from "./record.js";
 
@@ -23,7 +24,7 @@ export const isOlderNote = (n: { v?: number } | null | undefined): boolean => Bo
 
 export const OLDER_NOTE_LABEL = "Older note, written before a counting fix; see the runs for that day.";
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number) => `$${dollarFigure(n)}`;
 const times = (n: number): string => `${n} ${n === 1 ? "time" : "times"}`;
 
 /** Numbered facts for the last stretch of runs. Every figure comes from the run files. */

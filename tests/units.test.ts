@@ -27,3 +27,22 @@ describe("amounts in words", () => {
     expect(c.sentence).not.toMatch(/\d\.\d{3,}/);
   });
 });
+
+import { dollarFigure } from "../agent/units.js";
+import { reasonFacts, templateReason } from "../agent/reason.js";
+
+describe("dollar amounts have thousands commas", () => {
+  it("dollarFigure groups thousands and keeps small prices readable", () => {
+    expect(dollarFigure(7129.78563)).toBe("7,129.79");
+    expect(dollarFigure(173518.0554)).toBe("173,518.06");
+    expect(dollarFigure(1.7951781394598855e-5)).toBe("0.0000180");
+    expect(dollarFigure(0)).toBe("0.00");
+  });
+  it("the facts given to the model and the template reason both use them", () => {
+    const c = { symbol: "Bonk", code: "WOULD_HARVEST", sentence: "x", numbers: { lossUsd: 7129.78563, priceUsd: 1.7e-6, avgCostUsd: 1.6459849e-5, poolReserveUsd: 173518.0554, lossPct: 89.15 }, quote: undefined, checks: [] } as never;
+    const facts = reasonFacts(c).map((f) => f.text).join(" ");
+    expect(facts).toContain("$7,129.79");
+    expect(facts).not.toMatch(/\$\d{4,}\.\d\d/);
+    expect(templateReason(c, []).text).toContain("$7,129.79");
+  });
+});
