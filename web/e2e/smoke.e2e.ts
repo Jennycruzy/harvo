@@ -815,7 +815,10 @@ test("the main pages are served from the cache and refreshed in the background",
     const res = await request.get(path);
     expect(res.ok(), path).toBe(true);
     expect(Date.now() - t0, `${path} warm`).toBeLessThan(1500);
-    expect(res.headers()["cache-control"] ?? "", path).toMatch(/s-maxage=60/);
+    // Self-hosted Next sends s-maxage=60; Vercel sends max-age=0 to clients and shows its cache in x-vercel-cache.
+    const h = res.headers();
+    const cached = /s-maxage=60/.test(h["cache-control"] ?? "") || /^(HIT|STALE|PRERENDER)$/i.test(h["x-vercel-cache"] ?? "");
+    expect(cached, `${path}: cache-control "${h["cache-control"]}", x-vercel-cache "${h["x-vercel-cache"]}"`).toBe(true);
   }
 });
 
