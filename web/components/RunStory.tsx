@@ -1,3 +1,4 @@
+import { soldMoney, valueSold } from "@agent/sold";
 import { walletLabel } from "@agent/wallets";
 import { WalletHead } from "./WalletHead";
 import { displaySentence, isTestHarvest } from "@agent/decide";
@@ -58,8 +59,9 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
           <ReasonBlock reason={c.reason} />
         </details>
       ) : null}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
         {harvested && sold !== null ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : n.priceUsd != null ? <Pair k="Price (CoinGecko)" v={usd(n.priceUsd, 4)} /> : null}
+        {harvested && valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
         {harvested && bought !== null ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : n.avgCostUsd != null ? <Pair k="Average cost" v={usd(n.avgCostUsd, 4)} /> : null}
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
         {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
@@ -75,6 +77,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         <summary className="cursor-pointer font-semibold">All the numbers for this coin</summary>
       <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {sold !== null && harvested ? <Pair k="Sold" v={`${exact(sold)} ${c.symbol}`} /> : null}
+        {harvested && valueSold(c) !== null ? <Pair k="Value sold" v={soldMoney(valueSold(c)!)} /> : null}
         {bought !== null && harvested ? <Pair k="Bought back" v={`${exact(bought)} ${c.symbol}`} /> : null}
         {before !== null ? <Pair k="You hold before" v={`${exact(before)} ${c.symbol}`} /> : null}
         {after !== null ? <Pair k="You hold after" v={`${exact(after)} ${c.symbol}`} /> : null}

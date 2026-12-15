@@ -107,7 +107,7 @@ test("the landing counter holds still when motion is reduced", async ({ page }) 
 
 test("a run card explains the harvested coin once and folds the other coins behind a toggle", async ({ page }) => {
   await page.goto("/app/runs");
-  const card = page.locator("article", { hasText: /Sold [\d,.]+ \w+ at a/ }).first();
+  const card = page.locator("article", { hasText: /Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/ }).first();
   await expect(card.getByText(/Explained by AI from the recorded numbers|Written from template/).filter({ visible: true })).toHaveCount(1);
   const toggle = card.getByText("Why for the other coins");
   await expect(toggle).toBeVisible();
@@ -143,7 +143,7 @@ test("verify explains how the hashes work with a worked example that matches", a
 test("the latest harvest card on the landing page shows the harvested coin and its reason only", async ({ page }) => {
   await page.goto("/");
   const card = page.locator("section[aria-labelledby=latest] article");
-  await expect(card.getByText(/Sold [\d,.]+ \w+ at a/).first()).toBeVisible();
+  await expect(card.getByText(/Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/).first()).toBeVisible();
   await expect(card.getByText(/is not down enough against your cost/)).toHaveCount(0);
   await expect(card.getByText("Nothing to do")).toHaveCount(0);
 });
@@ -526,4 +526,13 @@ test("a run page and a run card group the coins under one header per wallet", as
   await expect(holder.getByText(/POPCAT|FARTCOIN|\bWIF\b/)).toHaveCount(0);
   await page.goto("/app/runs");
   await expect(page.locator("h3[data-wallet=holder]").first()).toBeVisible();
+});
+
+test("harvests show the value sold next to the loss booked, and the runs page says what a sample wallet would book", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  await expect(page.getByText("Value sold").first()).toBeVisible();
+  await expect(page.getByText("Loss booked").first()).toBeVisible();
+  await page.goto("/app/runs");
+  await expect(page.getByText(/Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked \$[\d,.]+ against cost/).first()).toBeVisible();
+  await expect(page.getByTestId("sample-line")).toHaveText(/^Real wallets so far are small; on sample wallet 1 the same checks would book \$[\d,]+\.\d\d \(simulated\)\.$/);
 });

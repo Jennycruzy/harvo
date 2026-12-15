@@ -30,7 +30,8 @@ describe("samplesFile", () => {
   const text = samplesFile([a, pick("WalletTwo", "JUP", 400), pick("WalletThree", "PYTH", 300)], "2026-12-15");
   it("records the date and the three wallets", () => {
     expect(text).toContain('SAMPLES_PICKED = "2026-12-15"');
-    expect(text).toContain('label: "Sample wallet 3", address: "WalletThree"');
+    expect(text).toContain('label: "Sample wallet 3", address: "WalletThree", bookedUsd: 300 }');
+    expect(text).toContain('bookedUsd: 7000 }');
   });
   it("uses the biggest wallet's simulated rows for the landing picture", () => {
     expect(text).toContain('{ symbol: "Bonk", units: 5, paidUsd: 80, nowUsd: 9, lossUsd: 71 }');

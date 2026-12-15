@@ -1,3 +1,5 @@
+import { usd } from "@/lib/format";
+import { SAMPLE_WALLETS } from "@/lib/samples";
 import Link from "next/link";
 import { Page } from "@/components/Shell";
 import { RunCard } from "@/components/RunCard";
@@ -69,6 +71,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ f
           </div>
         ))}
       </dl>
+      <p className="mt-3 text-sm" data-testid="sample-line">Real wallets so far are small; on {SAMPLE_WALLETS[0]!.label.toLowerCase()} the same checks would book {usd(SAMPLE_WALLETS[0]!.bookedUsd)} (simulated).</p>
       <section aria-label="The last day of checks" className="field mt-6 p-6 sm:p-9">
         <h2 className="text-2xl font-black tracking-tight">The last day, one bar per check</h2>
         <div className="mt-8"><DayStrip runs={index.runs} /></div>

@@ -7,6 +7,7 @@ import { landingSentence, type HarvestState } from "@agent/landed";
 import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
 import { pctText } from "@agent/pct";
 import { walletLabel } from "@agent/wallets";
+import { soldSentence } from "@agent/sold";
 import { Chip } from "./Chip";
 import { WalletHead } from "./WalletHead";
 import { ReasonSet } from "./ReasonBlock";
@@ -37,9 +38,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
             <WalletHead owner={o.owner} compact className="mt-2" />
             {mineHarvested.map((c) => (
               <p key={c.mint} className="mt-1 text-lg">
-                {isTestHarvest(c) || c.numbers.units == null
-                  ? `Test harvest: sold ${c.symbol} and bought it back in one transaction to prove the flow; no loss booked.`
-                  : `Sold ${units(Number(c.numbers.units))} ${c.symbol} at a ${usd(c.numbers.lossUsd)} loss and bought it back in the same transaction`}
+                {soldSentence(c)}
                 {c.quote ? ` · cost ${pctText(Number(c.quote.costPct))}` : ""}
                 {c.tx ? (
                   <>

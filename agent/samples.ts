@@ -57,8 +57,8 @@ export function samplesFile(picks: SamplePick[], picked: string): string {
   return `/** Public wallets whose dry run passed every check with the biggest loss, found by scripts/find-samples.ts reading CoinGecko wallet data on ${picked}. Read only. Labels are neutral because the coin the simulation picks can change as prices move. */
 export const SAMPLES_PICKED = "${picked}";
 
-export const SAMPLE_WALLETS: Array<{ label: string; address: string }> = [
-${picks.map((p, i) => `  { label: "Sample wallet ${i + 1}", address: "${p.address}" },`).join("\n")}
+export const SAMPLE_WALLETS: Array<{ label: string; address: string; bookedUsd: number }> = [
+${picks.map((p, i) => `  { label: "Sample wallet ${i + 1}", address: "${p.address}", bookedUsd: ${r2(p.lossUsd)} },`).join("\n")}
 ];
 
 /** The biggest sample wallet's coins below cost (units, average cost total, value now, loss), read on ${picked}.
