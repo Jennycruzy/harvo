@@ -1,3 +1,5 @@
+import { walletLabel } from "@agent/wallets";
+import { WalletHead } from "./WalletHead";
 import { displaySentence, isTestHarvest } from "@agent/decide";
 import type { RunFile, CoinRecord } from "@agent/record";
 import { landingSentence, type HarvestState } from "@agent/landed";
@@ -146,7 +148,12 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
         <span className="num">{utcStamp(run.slot)}</span>
       </div>
       {run.alerts?.filter((a) => a !== TEST_NOTE && a !== "manual harvest").length ? <p className="card">{run.alerts.filter((a) => a !== TEST_NOTE && a !== "manual harvest").join(" · ")}</p> : null}
-      {run.owners.flatMap((o) => o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />))}
+      {run.owners.map((o) => (
+        <section key={o.owner} className="wallet-group space-y-6" aria-label={walletLabel(o.owner).label}>
+          <WalletHead owner={o.owner} className="" />
+          {o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />)}
+        </section>
+      ))}
       <section className="card">
         <h3 className="text-lg font-bold">Receipt chain</h3>
         <p className="num mt-1 break-all text-sm">Run {run.n} hash <code>{run.hash}</code></p>

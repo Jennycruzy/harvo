@@ -509,9 +509,21 @@ test("the real harvest means the same run on the landing hero, the Latest harves
   await page.goto("/");
   const link = page.getByRole("link", { name: /^See the real harvest \(run \d+\)$/ });
   const n = (await link.textContent())!.match(/run (\d+)/)![1]!;
-  await expect(page.locator("section[aria-labelledby=latest]").getByRole("link", { name: new RegExp(`^Run ${n}, `) }).first()).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=latest] a[href=\"/app/runs/" + n + "\"]").first()).toBeVisible();
   await page.goto("/app/replay");
   await expect(page.getByText(new RegExp(`Run ${n}, the latest harvest that landed on chain for a real holder's wallet`))).toBeVisible();
   const rec = await (await page.request.get(`https://raw.githubusercontent.com/Jennycruzy/harvo-record/data/runs/index.json`)).json();
   expect(rec.runs.some((r: { n: number }) => r.n === Number(n))).toBe(true);
+});
+
+test("a run page and a run card group the coins under one header per wallet", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  const holder = page.locator("section.wallet-group", { has: page.locator("h3[data-wallet=holder]") });
+  const demo = page.locator("section.wallet-group", { has: page.locator("h3[data-wallet=demo]") });
+  await expect(holder.locator("h3[data-wallet=holder]")).toContainText("A real holder's wallet (signed in Phantom on 14 Dec)");
+  await expect(holder.getByText(/\breal\b/i).first()).toBeVisible();
+  await expect(demo.locator("h3[data-wallet=demo]")).toContainText("Demo wallet (set up by the team)");
+  await expect(holder.getByText(/POPCAT|FARTCOIN|\bWIF\b/)).toHaveCount(0);
+  await page.goto("/app/runs");
+  await expect(page.locator("h3[data-wallet=holder]").first()).toBeVisible();
 });
