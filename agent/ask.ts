@@ -46,7 +46,7 @@ const RULES: Array<[Topic, RegExp]> = [
   ["worth", /worth|value|how much (was|is|were) it|price/],
   ["cost", /cost basis|average cost|avg cost|paid|bought for|cost to (me|us|the owner)|basis/],
   ["loss", /loss|lost|down|below cost/],
-  ["fee", /fee|round.?trip|slippage|cost of (the )?(trade|swap|harvest)|trade cost|charge|spread/],
+  ["fee", /fee|round.?trip|slippage|cost of (the )?(trade|swap|harvest)|trade cost|charge|spread|\bsol\b|lamports|\bgas\b/],
   ["when", /\bwhen\b|what time|date|how long ago/],
   ["why", /\bwhy\b|reason|explain|how come/],
 ];
@@ -54,7 +54,13 @@ const RULES: Array<[Topic, RegExp]> = [
 /** Every kind of question in the text, in the order asked, at most MAX_TOPICS. A sale-price question is not also a worth question, and "why not" is not also "why". */
 export function topicsOf(question: string): Topic[] {
   const q = question.toLowerCase();
-  const hits = RULES.map(([t, re]) => [t, q.search(re)] as const).filter(([, at]) => at >= 0);
+  // A topic with two rules counts once, at its first place in the question.
+  const first = new Map<Topic, number>();
+  for (const [t, re] of RULES) {
+    const at = q.search(re);
+    if (at >= 0 && (!first.has(t) || at < first.get(t)!)) first.set(t, at);
+  }
+  const hits = [...first.entries()];
   const has = (t: Topic) => hits.some(([x]) => x === t);
   const out = hits
     .filter(([t]) => !(t === "why" && has("whynot")) && !(t === "worth" && has("proceeds")) && !(t === "cost" && has("fee") && /what did|how much did/.test(q)))
@@ -86,6 +92,16 @@ const CHECK_WORDS: Record<string, string> = {
   agent_cost: "the agent's own cost stayed under its limit",
 };
 
+/** The network fee the agent paid, in lamports, from the simulation's own check ("agent paid 25000 lamports, limit 2000000"). Null when the record does not have it. */
+function networkFee(c: CoinRecord): number | null {
+  const d = c.checks?.find((k) => k.name === "agent_cost")?.detail ?? "";
+  const m = /agent paid (\d+) lamports/.exec(d);
+  return m ? Number(m[1]) : null;
+}
+
+/** Lamports as SOL without trailing zeros: 25000 is 0.000025. */
+const solText = (lamports: number): string => String(Number((lamports / 1e9).toFixed(9)));
+
 /** The answer to one question, from the run file only. Every number comes from a recorded field. */
 function answerOne(run: RunFile, question: string, topic: Topic): Answer {
   const c = coinFor(run, question);
@@ -115,8 +131,14 @@ function answerOne(run: RunFile, question: string, topic: Topic): Answer {
     const p = num(n.lossPct);
     return a(`${sym} was ${p !== null ? `${pct(p)} below its average cost` : "below its average cost"}${loss !== null ? `, which is a ${money(loss)} loss on the amount sold` : ""}${sold ? "" : ", but nothing was sold in this run"}.`, "numbers.lossPct" + (loss !== null ? ", numbers.lossUsd" : ""));
   }
-  if (topic === "fee" && c.quote) {
-    return a(`The round trip cost ${pct(c.quote.costPct)}, and the swap price was ${pct(c.quote.gapPct)} away from CoinGecko's price. The agent paid the network fee itself.`, "quote.costPct, quote.gapPct");
+  if (topic === "fee" && (c.quote || networkFee(c) !== null)) {
+    const lamports = networkFee(c);
+    const asksSol = /\bsol\b|lamports|network fee|\bgas\b|transaction fee/i.test(question);
+    const feeText = lamports !== null
+      ? `The agent paid the network fee itself: ${solText(lamports)} SOL (${lamports.toLocaleString("en-US")} lamports).`
+      : asksSol ? "The network fee in SOL is not in this run's record." : "The agent paid the network fee itself.";
+    const cost = c.quote ? `The round trip cost ${pct(c.quote.costPct)}, and the swap price was ${pct(c.quote.gapPct)} away from CoinGecko's price. ` : "";
+    return a(`${cost}${feeText}`, [...(c.quote ? ["quote.costPct", "quote.gapPct"] : []), ...(lamports !== null ? ["checks.agent_cost"] : [])].join(", "));
   }
   if (topic === "kept") {
     const dec = num(n.amountRaw) !== null && units !== null && units > 0 ? Math.round(Math.log10(Number(n.amountRaw) / units)) : null;

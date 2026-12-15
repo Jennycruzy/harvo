@@ -50,8 +50,8 @@ describe("questions on run 59", () => {
   });
   it("fee: round trip cost and price gap", () => {
     const a = ask("what was the fee?");
-    expect(a.text).toBe("The round trip cost 0.50%, and the swap price was 0.03% away from CoinGecko's price. The agent paid the network fee itself.");
-    expect(a.field).toBe("quote.costPct, quote.gapPct");
+    expect(a.text).toBe("The round trip cost 0.50%, and the swap price was 0.03% away from CoinGecko's price. The agent paid the network fee itself: 0.000025 SOL (25,000 lamports).");
+    expect(a.field).toBe("quote.costPct, quote.gapPct, checks.agent_cost");
   });
   it("when: the run time in UTC", () => expect(ask("when was this?").text).toBe("Run 59 checked real on 2026-12-14 19:30 UTC."));
   it("checks: how many passed, in plain words", () => {
@@ -128,5 +128,25 @@ describe("the four suggested questions on run 59", () => {
     expect(a.topics).toEqual(["kept"]);
     expect(a.text).toBe("You held 3,860.02 real before and 3,840.75 real after. The harvest sold 3,860.02 real and bought back 3,840.75 real in the same transaction, so you kept the coin.");
     expect(a.field).toBe("before.ownerUnits, after.ownerUnits, numbers.units");
+  });
+});
+
+describe("the network fee in SOL", () => {
+  it("is answered from the simulation's own cost check when the record has it", () => {
+    const a = ask("what did it cost, and how much SOL was the fee?");
+    expect(a.topics).toEqual(["fee"]);
+    expect(a.text).toContain("0.000025 SOL (25,000 lamports)");
+    expect(a.text).not.toContain("not in this run's record");
+  });
+  it("a SOL-only question is a fee question", () => {
+    expect(ask("how much SOL did it use?").topics).toEqual(["fee"]);
+    expect(ask("how much SOL did it use?").text).toContain("0.000025 SOL");
+  });
+  it("says which part the record does not hold, only when it truly does not", () => {
+    const bare = JSON.parse(JSON.stringify(run59)) as RunFile;
+    for (const o of bare.owners) for (const c of o.coins) c.checks = (c.checks ?? []).filter((k) => k.name !== "agent_cost");
+    const a = answerFromFields(bare, "what was the fee in SOL?");
+    expect(a.text).toContain("The round trip cost 0.50%");
+    expect(a.text).toContain("The network fee in SOL is not in this run's record.");
   });
 });
