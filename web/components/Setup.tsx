@@ -12,7 +12,7 @@ import { CostResetNotes } from "./CostResetNotes";
 import { TopUpHint, useBudget } from "./TopUp";
 import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
-import { capText, phantomLine, signPreview } from "@agent/signpreview";
+import { capText, phantomLine, signPreview, worstCaseText } from "@agent/signpreview";
 import { short, units, usd } from "@/lib/format";
 import type { Built } from "@/lib/server/grant";
 
@@ -189,6 +189,7 @@ function Inner({ live }: { live?: ReactNode }) {
                         <dt className="text-sm text-muted">Token</dt><dd className="num font-bold">{r.symbol} <a className="text-sm font-normal" href={`https://solscan.io/token/${r.mint}`} target="_blank" rel="noreferrer">{short(r.mint)} ↗</a></dd>
                         <dt className="text-sm text-muted">Cap</dt><dd className="num text-xl font-bold">{capText(r)}</dd>
                       </dl>
+                      <p className="mt-2 text-sm text-muted" data-testid="worst-case">{worstCaseText(r.symbol, r.capUnits, r.capUnits > 0 ? r.capUsd / r.capUnits : null)}</p>
                     </li>
                   ))}
                 </ul>

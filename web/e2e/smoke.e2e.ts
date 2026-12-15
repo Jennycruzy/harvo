@@ -935,3 +935,16 @@ for (const width of [390, 1440]) {
     if (width === 390) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(8000);
   });
 }
+
+test("the live grant says the worst case per coin in plain words", async ({ page }) => {
+  await page.goto("/app/setup");
+  const grant = page.locator("section[aria-labelledby=live-grant]");
+  await expect(grant).toBeVisible();
+  const lines = grant.getByTestId("worst-case");
+  const used = await grant.locator("[data-budget-used-up]").count();
+  const rows = await grant.locator("ul > li").count();
+  // A coin whose budget is used up has no worst case; every other coin says it.
+  expect(await lines.count()).toBe(rows - used);
+  if (rows - used > 0) await expect(lines.first()).toContainText(/^Worst case if the agent key were stolen: at most [\d,.]+ \S+( \(about \$[\d,]+\.\d\d now\))?, and you can revoke in one tap\.$/);
+  await noSideScroll(page);
+});

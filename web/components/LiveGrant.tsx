@@ -3,10 +3,11 @@ import { TopUpButton } from "./TopUp";
 import type { OwnerFile } from "@agent/owners";
 import { walletLabel } from "@agent/wallets";
 import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
+import { worstCaseText } from "@agent/signpreview";
 import { short, solscanAcct, solscanTx, units } from "@/lib/format";
 
 /** The live owner's current grant, read from the public record. Read only. */
-export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?: Record<string, BudgetState | null> }) {
+export function LiveGrant({ file, chain = {}, prices = {} }: { file: OwnerFile | null; chain?: Record<string, BudgetState | null>; prices?: Record<string, number> }) {
   if (!file) return null;
   const g = grantView(file, chain);
   const watched = g.rows.map((r) => r.mint);
@@ -30,6 +31,7 @@ export function LiveGrant({ file, chain = {} }: { file: OwnerFile | null; chain?
             {r.budget?.kind === "replaced" ? <span className="font-semibold">Another app now holds the permission on this coin</span> : null}
             {!r.budget ? <span className="num text-muted">signed for {units(r.budgetUnits)} {r.symbol}; what is left could not be read just now</span> : null}
             {r.budget?.kind === "used_up" ? <span className="block"><span className="text-sm">{TOPUP_LINE} {BUDGET_WHY}</span><br /><TopUpButton watched={watched} /></span> : null}
+            {r.budget?.kind === "used_up" || r.budget?.kind === "replaced" ? null : <span className="block text-sm text-muted" data-testid="worst-case">{worstCaseText(r.symbol, r.budget?.kind === "active" ? r.budget.leftUnits : r.budgetUnits, prices[r.mint])}</span>}
             <span className="block text-sm">{r.packLabel}{r.twinMint ? <> · similar coin <a href={solscanAcct(r.twinMint)} target="_blank" rel="noreferrer">{short(r.twinMint)}</a></> : null}</span>
           </li>
         ))}

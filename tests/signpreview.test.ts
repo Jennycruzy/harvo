@@ -21,3 +21,12 @@ describe("signPreview", () => {
     expect(phantomLine(signPreview(coins, 1))).toContain("capped at 1,000 WIF (about $1,234.60) and 500,000 BONK (about $5.00),");
   });
 });
+
+describe("worstCaseText", () => {
+  it("names the cap, what it is worth now, and the one-tap revoke, without alarm", async () => {
+    const { worstCaseText } = await import("../agent/signpreview.js");
+    expect(worstCaseText("WIF", 1000, 0.5)).toBe("Worst case if the agent key were stolen: at most 1,000 WIF (about $500.00 now), and you can revoke in one tap.");
+    expect(worstCaseText("WIF", 1000, null)).toBe("Worst case if the agent key were stolen: at most 1,000 WIF, and you can revoke in one tap.");
+    expect(worstCaseText("WIF", 1000, 0.5)).not.toMatch(/!|danger|warning|lose everything/i);
+  });
+});
