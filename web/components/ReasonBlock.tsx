@@ -1,5 +1,6 @@
 import { hasReason, reasonLabel, type Reason } from "@agent/reason";
 import type { CoinRecord } from "@agent/record";
+import type { ReactNode } from "react";
 
 /** The plain-English reason for an outcome, with how it was written. Shown only when the record has one with words in it. */
 export function ReasonBlock({ reason, symbol, folded = false }: { reason?: Reason | null; symbol?: string; folded?: boolean }) {
@@ -26,14 +27,14 @@ export function ReasonBlock({ reason, symbol, folded = false }: { reason?: Reaso
 export const mainCoin = (coins: CoinRecord[], harvested: CoinRecord[]): CoinRecord | undefined => harvested[0] ?? coins[0];
 
 /** One explanation for the card, and the other coins' behind a toggle. */
-export function ReasonSet({ coins, harvested, showOthers = true, states = {} }: { coins: CoinRecord[]; harvested: CoinRecord[]; showOthers?: boolean; states?: Record<string, string> }) {
+export function ReasonSet({ coins, harvested, showOthers = true, states = {}, renderMain }: { coins: CoinRecord[]; harvested: CoinRecord[]; showOthers?: boolean; states?: Record<string, string>; renderMain?: (c: CoinRecord, folded: boolean) => ReactNode }) {
   const folded = (c: CoinRecord) => Boolean(c.tx && states[c.tx.signature] === "did_not_land");
   const main = mainCoin(coins, harvested);
   const others = coins.filter((c) => c !== main && hasReason(c.reason));
   if (!main) return null;
   return (
     <>
-      <ReasonBlock reason={main.reason} folded={folded(main)} />
+      {renderMain ? renderMain(main, folded(main)) : <ReasonBlock reason={main.reason} folded={folded(main)} />}
       {showOthers && others.length > 0 ? (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer font-semibold">Why for the other coins</summary>

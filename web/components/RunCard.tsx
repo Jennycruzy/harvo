@@ -12,6 +12,7 @@ import { venueLine } from "@agent/venues";
 import { Chip } from "./Chip";
 import { WalletHead } from "./WalletHead";
 import { ReasonSet } from "./ReasonBlock";
+import { ReasonView } from "./ReasonNow";
 import { TopUpHint } from "./TopUp";
 
 /** One recorded run, in plain words. Every figure comes from the run file. */
@@ -65,11 +66,11 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
                 ))}
               </ul>
             ) : null}
-            {mine.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" watched={mine.map((c) => c.mint)} /> : null}
+            {mine.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" noLine watched={mine.map((c) => c.mint)} /> : null}
           </section>
         );
       }) : null}
-      {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} /> : null}
+      {!missed ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} renderMain={(c, folded) => <ReasonView run={run.n} coin={c} folded={folded} />} /> : null}
       {run.note && !(harvestOnly && isOlderNote(run.note)) ? (
         <p className="mt-3 rounded-2xl bg-white p-3 text-sm">
           <strong>Daily note.</strong> {run.note.text}

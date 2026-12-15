@@ -12,6 +12,7 @@ import { Chip } from "./Chip";
 import { fieldText } from "@agent/fieldtext";
 import { hasReason } from "@agent/reason";
 import { ReasonBlock } from "./ReasonBlock";
+import { ReasonView } from "./ReasonNow";
 import { runKind, TIMER_NOTE } from "@agent/runkind";
 import { TopUpHint } from "./TopUp";
 import { PlainCheckText } from "./PlainCheckText";
@@ -37,7 +38,7 @@ function Pair({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-export function CoinStory({ c, decimals, state = null, watched = [] }: { c: CoinRecord; decimals: number | null; state?: HarvestState | null; watched?: string[] }) {
+export function CoinStory({ run, c, decimals, state = null, watched = [] }: { run: number; c: CoinRecord; decimals: number | null; state?: HarvestState | null; watched?: string[] }) {
   const n = c.numbers;
   const isTest = isTestHarvest(c);
   const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
@@ -55,7 +56,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
       <p>{sentence}</p>
       {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} noLine /> : null}
       {c.tx ? (
-        <ReasonBlock reason={c.reason} folded={state === "did_not_land"} />
+        <ReasonView run={run} coin={c} folded={state === "did_not_land"} />
       ) : hasReason(c.reason) ? (
         <details className="text-sm">
           <summary className="cursor-pointer font-semibold">Why, in words</summary>
@@ -158,7 +159,7 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
       {run.owners.map((o) => (
         <section key={o.owner} className="wallet-group space-y-6" aria-label={walletLabel(o.owner).label}>
           <WalletHead owner={o.owner} className="" />
-          {o.coins.map((c) => <CoinStory key={o.owner + c.mint} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />)}
+          {o.coins.map((c) => <CoinStory key={o.owner + c.mint} run={run.n} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />)}
         </section>
       ))}
       {run.watched ? (

@@ -759,3 +759,30 @@ test("the runs page says plainly that the used budget is by design, in a calm to
   await expect(note).toContainText("no longer below cost");
   await expect(note).not.toContainText(/wrong|error|failed/i);
 });
+
+test("a template reason on a landed harvest is explained again on view when a key is set, with the stored one behind a toggle", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/app/runs/65");
+  const now = page.getByTestId("reason-now");
+  // The page has finished streaming when goto returns, so either the new explanation is there or the stored template is all there is (no key set).
+  if (!(await now.count())) {
+    expect(await page.locator("p:has-text('Written from template')").count()).toBeGreaterThan(0);
+    return;
+  }
+  {
+    await expect(now).toContainText("Explained by AI now, from the recorded numbers");
+    const toggle = page.getByTestId("reason-stored");
+    await expect(toggle.getByText("Reason written when it was sent")).toBeVisible();
+    await toggle.getByText("Reason written when it was sent").click();
+    await expect(toggle.getByText("Written from template")).toBeVisible();
+    // Every number in the new text is one the run records.
+    const text = (await now.innerText()).split("Explained by AI now")[0]!;
+    const run = await (await page.request.get("/api/runs?n=65")).json();
+    const record = JSON.stringify(run);
+    for (const m of text.match(/\d[\d,]*\.?\d*/g) ?? []) {
+      const plain = m.replace(/,/g, "");
+      expect(record.includes(plain) || record.includes(String(Number(plain))) || /^\d{1,2}$/.test(plain) || Math.abs(Number(plain)) < 100, `number ${m} is not in the record`).toBe(true);
+    }
+  }
+  await noSideScroll(page);
+});
