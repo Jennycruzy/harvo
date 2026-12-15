@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { amount, answerFromFields, answerQuestion, money, topicOf } from "../agent/ask.js";
+import { numbersAllowed } from "../agent/note.js";
 import type { RunFile } from "../agent/record.js";
 
 const run59 = JSON.parse(readFileSync(join(__dirname, "..", "web", "public", "replay", "latest.json"), "utf8")) as RunFile;
@@ -79,5 +80,53 @@ describe("model phrasing", () => {
     const a = await answerQuestion(run59, "how much was it worth?", { apiKey: "k", model: "a/b:free", doFetch: reply("It was worth $0.07.") as never });
     expect(a.source).toBe("template");
     expect(a.text).toContain("$0.0693");
+  });
+});
+
+describe("two-part questions on run 59", () => {
+  it("answers both parts of the judge's question, in the order asked", () => {
+    const a = ask("why did it sell real and how much did the holder keep?");
+    expect(a.topics).toEqual(["why", "kept"]);
+    expect(a.text).toContain("You held 3,860.02 real before and 3,840.75 real after.");
+    expect(a.text.indexOf("You held")).toBeGreaterThan(a.text.indexOf(run59.owners.flatMap((o) => o.coins).find((c) => c.code === "HARVESTED")!.reason!.text.slice(0, 30)));
+    expect(a.field).toContain("reason.text");
+    expect(a.field).toContain("before.ownerUnits");
+  });
+  it("covers at most three parts", () => {
+    const a = ask("what was it worth, what was the loss, what was the fee and when did it happen?");
+    expect(a.topics).toHaveLength(3);
+    expect(a.topics).toEqual(["worth", "loss", "fee"]);
+  });
+  it("does not split one question into two", () => {
+    expect(ask("why not another coin?").topics).toEqual(["whynot"]);
+    expect(ask("what were the proceeds of the sale price").topics).toEqual(["proceeds"]);
+  });
+  it("every number in a joined answer is one the single answers carry", () => {
+    const joined = ask("how much was it worth and what was the cost basis?");
+    const one = [ask("how much was it worth?").text, ask("what was the cost basis?").text].join(" ");
+    expect(joined.text).toBe(one);
+    expect(numbersAllowed(joined.text, [{ id: 1, text: one }]).ok).toBe(true);
+  });
+});
+
+describe("the four suggested questions on run 59", () => {
+  it("Why this coin?", () => {
+    const a = ask("Why this coin?");
+    expect(a.topics).toEqual(["why"]);
+    expect(a.field).toBe("reason.text");
+  });
+  it("What was it worth?", () => {
+    expect(ask("What was it worth?").text).toBe("The 3,860.02 real that were sold were worth $0.0693, at the CoinGecko price of $0.0000180 each.");
+  });
+  it("What did it cost? is the round trip cost, with the price gap", () => {
+    const a = ask("What did it cost?");
+    expect(a.topics).toEqual(["fee"]);
+    expect(a.text).toMatch(/^The round trip cost 0\.50%, and the swap price was 0\.03% away from CoinGecko's price\./);
+  });
+  it("What did I keep?", () => {
+    const a = ask("What did I keep?");
+    expect(a.topics).toEqual(["kept"]);
+    expect(a.text).toBe("You held 3,860.02 real before and 3,840.75 real after. The harvest sold 3,860.02 real and bought back 3,840.75 real in the same transaction, so you kept the coin.");
+    expect(a.field).toBe("before.ownerUnits, after.ownerUnits, numbers.units");
   });
 });

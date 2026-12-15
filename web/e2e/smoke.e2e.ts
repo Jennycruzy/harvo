@@ -567,3 +567,15 @@ test("a harvest card and a run page say which venue each leg used", async ({ pag
   await page.goto("/");
   await expect(page.locator("section[aria-labelledby=latest] [data-venues]").first()).toContainText(/Sold on .+, bought back on/);
 });
+
+test("ask why has four suggested questions and answers a two-part question in full", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  const chips = page.getByRole("list", { name: "Suggested questions" }).getByRole("button");
+  await expect(chips).toHaveText(["Why this coin?", "What was it worth?", "What did it cost?", "What did I keep?"]);
+  await chips.nth(3).click();
+  await expect(page.getByText(/You held [\d,.]+ real before and [\d,.]+ real after/)).toBeVisible();
+  await page.getByLabel("Your question").fill("why did it sell real and how much did the holder keep?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(/You held [\d,.]+ real before/)).toBeVisible();
+  await expect(page.getByText(/From the run field: .*reason\.text.*before\.ownerUnits/)).toBeVisible();
+});

@@ -4,13 +4,16 @@ import { numbersAllowed, modelText, type Fact, type ModelOptions } from "./note.
 import type { CoinRecord, RunFile } from "./record.js";
 
 /** A question the run file can answer, and the fields it is answered from. */
-export type Topic = "worth" | "proceeds" | "cost" | "loss" | "fee" | "why" | "whynot" | "when" | "checks" | "other";
+export type Topic = "worth" | "proceeds" | "cost" | "loss" | "fee" | "kept" | "why" | "whynot" | "when" | "checks" | "other";
 
 export interface Answer {
   text: string;
   /** The run fields the answer was taken from, named as they appear in the record. */
   field: string;
+  /** The first topic asked about. */
   topic: Topic;
+  /** Every topic answered, in the order asked; a two-part question has two. */
+  topics: Topic[];
   source: "template" | "model";
   model?: string;
 }
@@ -30,23 +33,38 @@ export const amount = (n: number): string => n.toLocaleString("en-US", { maximum
 
 const pct = (n: number): string => pctText(n);
 
+/** The most topics one answer covers. */
+export const MAX_TOPICS = 3;
+
 const RULES: Array<[Topic, RegExp]> = [
+  ["fee", /what did (it|this|that|the harvest|the trade) cost|how much did (it|this|that|the harvest|the trade) cost/],
+  ["kept", /\bkept\b|\bkeep\b|still (hold|have|own)|left with|hold after|did i (end up|get) (with|back)|bought back/],
   ["whynot", /why (not|didn'?t|did it not|was .* (skipped|not))|not (another|the other|harvest)|other coin|skipped|nothing to do/],
   ["checks", /\bchecks?\b|simulat|verif|safe|passed/],
   ["proceeds", /proceeds|received|got back|sale price|sold for/],
   ["worth", /worth|value|how much (was|is|were) it|price/],
   ["cost", /cost basis|average cost|avg cost|paid|bought for|cost to (me|us|the owner)|basis/],
-  ["loss", /loss|lost|down|below cost|how much did/],
+  ["loss", /loss|lost|down|below cost/],
   ["fee", /fee|round.?trip|slippage|cost of (the )?(trade|swap|harvest)|trade cost|charge|spread/],
   ["when", /\bwhen\b|what time|date|how long ago/],
   ["why", /\bwhy\b|reason|explain|how come/],
 ];
 
-/** Which kind of question this is. The first rule that matches wins. */
-export function topicOf(question: string): Topic {
+/** Every kind of question in the text, in the order asked, at most MAX_TOPICS. A sale-price question is not also a worth question, and "why not" is not also "why". */
+export function topicsOf(question: string): Topic[] {
   const q = question.toLowerCase();
-  return RULES.find(([, re]) => re.test(q))?.[0] ?? "other";
+  const hits = RULES.map(([t, re]) => [t, q.search(re)] as const).filter(([, at]) => at >= 0);
+  const has = (t: Topic) => hits.some(([x]) => x === t);
+  const out = hits
+    .filter(([t]) => !(t === "why" && has("whynot")) && !(t === "worth" && has("proceeds")) && !(t === "cost" && has("fee") && /what did|how much did/.test(q)))
+    .sort((a, b) => a[1] - b[1])
+    .map(([t]) => t)
+    .slice(0, MAX_TOPICS);
+  return out.length ? out : ["other"];
 }
+
+/** The first kind of question in the text. */
+export const topicOf = (question: string): Topic => topicsOf(question)[0]!;
 
 const num = (v: unknown): number | null => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -68,11 +86,10 @@ const CHECK_WORDS: Record<string, string> = {
 };
 
 /** The answer to one question, from the run file only. Every number comes from a recorded field. */
-export function answerFromFields(run: RunFile, question: string): Answer {
-  const topic = topicOf(question);
+function answerOne(run: RunFile, question: string, topic: Topic): Answer {
   const c = coinFor(run, question);
   const when = `${run.slot.slice(0, 10)} ${run.slot.slice(11, 16)} UTC`;
-  if (!c) return { text: "This run has nothing recorded.", field: "owners", topic, source: "template" };
+  if (!c) return { text: "This run has nothing recorded.", field: "owners", topic, topics: [topic], source: "template" };
   const n = c.numbers;
   const sym = c.symbol;
   const units = num(n.units);
@@ -81,7 +98,7 @@ export function answerFromFields(run: RunFile, question: string): Answer {
   const value = num(n.valueUsd);
   const loss = num(n.lossUsd);
   const sold = c.code === "HARVESTED" || c.code === "PENDING";
-  const a = (text: string, field: string): Answer => ({ text, field, topic, source: "template" });
+  const a = (text: string, field: string): Answer => ({ text, field, topic, topics: [topic], source: "template" });
 
   if ((topic === "worth" || topic === "proceeds") && value !== null) {
     const priceBit = price !== null ? `, at the CoinGecko price of ${money(price)} each` : "";
@@ -99,6 +116,17 @@ export function answerFromFields(run: RunFile, question: string): Answer {
   }
   if (topic === "fee" && c.quote) {
     return a(`The round trip cost ${pct(c.quote.costPct)}, and the swap price was ${pct(c.quote.gapPct)} away from CoinGecko's price. The agent paid the network fee itself.`, "quote.costPct, quote.gapPct");
+  }
+  if (topic === "kept") {
+    const dec = num(n.amountRaw) !== null && units !== null && units > 0 ? Math.round(Math.log10(Number(n.amountRaw) / units)) : null;
+    const raw = (v: string | undefined) => (v !== undefined && dec !== null ? Number(v) / 10 ** dec : null);
+    const before = raw(c.before?.ownerUnits);
+    const after = raw(c.after?.ownerUnits);
+    if (before !== null && after !== null && units !== null) {
+      const bought = after - (before - units);
+      return a(`You held ${amount(before)} ${sym} before and ${amount(after)} ${sym} after. The harvest sold ${amount(units)} ${sym} and bought back ${amount(bought)} ${sym} in the same transaction, so you kept the coin.`, "before.ownerUnits, after.ownerUnits, numbers.units");
+    }
+    return a(sold ? `${sym} was sold and bought back in the same transaction, so you kept the coin. The run does not record the balance before and after.` : `Nothing was sold in this run, so you kept all of your ${sym}.`, "code");
   }
   if (topic === "when") return a(`Run ${run.n} checked ${sym} on ${when}.`, "slot");
   if (topic === "checks") {
@@ -118,6 +146,15 @@ export function answerFromFields(run: RunFile, question: string): Answer {
     return a(lead, c.reason ? "reason.text" : "sentence");
   }
   return a(`${sym}: ${displaySentence(c)}${p2(c)}`, "sentence");
+}
+
+/** The answer to a question, from the run file only. A question with up to three parts gets all of them, joined plainly. */
+export function answerFromFields(run: RunFile, question: string): Answer {
+  const topics = topicsOf(question);
+  const parts = topics.map((t) => answerOne(run, question, t));
+  if (parts.length === 1) return parts[0]!;
+  const fields = [...new Set(parts.flatMap((p) => p.field.split(", ")))].join(", ");
+  return { text: parts.map((p) => p.text).join(" "), field: fields, topic: topics[0]!, topics, source: "template" };
 }
 
 function p2(c: CoinRecord): string {
