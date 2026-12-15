@@ -6,6 +6,13 @@ You sign one capped permission, it does the rest in single transactions on your 
 
 **Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
 
+## 4 clicks for judges
+
+1. [Run 59](https://useharvo.vercel.app/app/runs/59): a real holder's harvest, booked by the agent on its own.
+2. [Its Solscan transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6): the sell and the buy back in one transaction.
+3. [Verify](https://useharvo.vercel.app/app/verify): press **Check every run** to recompute every hash and read every receipt on Solana.
+4. [Dry run on sample wallet 1](https://useharvo.vercel.app/app/dry-run?wallet=4Pz3xn96MqBtRKi5AzACMK1SdNWETPGu8YZvarrxQYcY): the same rules on a bigger public wallet. Simulated, nothing sent.
+
 ## Quick start for judges
 
 **No clone needed:** open [/app/verify](https://useharvo.vercel.app/app/verify) and press **Check every run**. Your browser recomputes every run's hash and the chain that links them, and reads each receipt on Solana.
@@ -83,7 +90,7 @@ on-chain receipts: every run is anchored (by its own memo, or by a repair memo f
 
 1. **Connect and choose.** The app reads your coins and your average cost from CoinGecko and lists the ones below cost.
 2. **Sign once.** One transaction holds a capped permission (an SPL token delegate) for each chosen coin, plus a memo with your settings and their hash. The agent reads that memo from the chain at its next run (within 30 minutes), checks that the owner signed it and that the approvals match, and starts watching. No server or token is involved on the web side. The permission is your harvest budget.
-3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. Over the last 30 days the median gap between a day's high and low was 7.2% for WIF, 6.4% for BONK and 7.4% for POPCAT (CoinGecko daily candles of each coin's deepest pool, read 13 Dec 2026).
+3. **The agent checks every 30 minutes.** When a coin is down past your threshold and every check passes, it sells and buys back in one transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. The landing page and the dry run show the current median daily range of WIF, BONK and POPCAT, worked out live from CoinGecko hourly candles, so the figures are not copied here.
 4. **Every run is public.** Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained on-chain receipt.
 
 The one transaction, in order:
