@@ -1,4 +1,5 @@
 import { soldMoney, valueSold } from "@agent/sold";
+import { venueLine } from "@agent/venues";
 import { walletLabel } from "@agent/wallets";
 import { WalletHead } from "./WalletHead";
 import { displaySentence, isTestHarvest } from "@agent/decide";
@@ -66,6 +67,7 @@ export function CoinStory({ c, decimals, state = null, watched = [] }: { c: Coin
         {harvested || n.lossUsd != null ? <Pair k="Loss booked" v={usd(isTest || !harvested ? 0 : n.lossUsd)} /> : n.lossPct != null ? (Number(n.lossPct) < 0 ? <Pair k="Up on cost" v={`${Math.abs(Number(n.lossPct))}%`} /> : <Pair k="Down" v={`${n.lossPct}%`} />) : null}
         {c.quote ? <Pair k="Round trip cost" v={pct2(c.quote.costPct)} /> : n.poolReserveUsd != null ? <Pair k="Pool reserve" v={usd(n.poolReserveUsd, 0)} /> : null}
       </dl>
+      {c.quote ? <p className="num text-sm text-muted" data-venues>{venueLine(c.quote)}</p> : null}
       {c.tx ? (
         state === "did_not_land" ? (
           <p>Transaction: <code className="break-all text-sm">{c.tx.signature}</code> (not found on chain)</p>

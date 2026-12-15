@@ -8,6 +8,7 @@ import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
 import { pctText } from "@agent/pct";
 import { walletLabel } from "@agent/wallets";
 import { soldSentence } from "@agent/sold";
+import { venueLine } from "@agent/venues";
 import { Chip } from "./Chip";
 import { WalletHead } from "./WalletHead";
 import { ReasonSet } from "./ReasonBlock";
@@ -50,6 +51,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
                 ) : null}
               </p>
             ))}
+            {mineHarvested.filter((c) => c.quote).map((c) => <p key={c.mint + "v"} className="num text-sm text-muted" data-venues>{c.symbol}: {venueLine(c.quote!)}</p>)}
             {!harvested.length ? (
               <ul className="mt-1 space-y-1">
                 {mine.length === 0 ? <li className="text-muted">No coins were being watched in this slot.</li> : null}

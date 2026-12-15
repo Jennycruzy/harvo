@@ -195,7 +195,7 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 - You give the agent a capped permission on chosen coins. It can move at most that cap. It uses it only through a one-step sell and buy back that it simulates and checks before sending. If the agent's key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.
 - A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.
 - In the US the wash-sale rule does not cover crypto today, so buying the same coin back is not blocked by it. A tax adviser may still ask whether a trade had a purpose besides the tax, and a proposed US bill would bring crypto under the rule. In the UK, Canada and Australia same-coin buy back does not book the loss, so choose the 31-day pack there. This is not tax advice.
-- The round trip resets your cost basis with near-zero net volume. The two legs go through different pools where possible, and each trade is capped at 0.5% of pool liquidity.
+- The round trip resets your cost basis with near-zero net volume. The buy back asks Jupiter to avoid the venues the sell used. When Jupiter has no other route, it uses the same venue and the run file records `sameVenue: true`; run 59 sold and bought back on Raydium. Each trade is capped at 0.5% of pool liquidity.
 - Selling uses up the budget and buying back does not restore it, so you may need to top up.
 - The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.
 - Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.

@@ -560,3 +560,10 @@ test("a wallet that is not a saved sample lists the steps as they happen, the fi
   await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId("dry-steps")).toHaveCount(0);
 });
+
+test("a harvest card and a run page say which venue each leg used", async ({ page }) => {
+  await page.goto("/app/runs/59");
+  await expect(page.locator("[data-venues]").first()).toHaveText(/^Sold on .+, bought back on .+ \((the same venue: Jupiter found no other route for the buy back|a different venue)\)\.$/);
+  await page.goto("/");
+  await expect(page.locator("section[aria-labelledby=latest] [data-venues]").first()).toContainText(/Sold on .+, bought back on/);
+});
