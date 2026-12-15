@@ -137,19 +137,23 @@ Your own settings, never advice. The country picker only sets the default.
 
 ## Record so far
 
-From `npm run stats`, on 14 Dec 2026 (21:00 UTC), read from the published run files:
+<!-- stats:start -->
+From `npm run stats`, on 15 Dec 2026 (11:43 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 62 |
-| Harvests | 1 (run 59: a real $5.53 loss on a holder's wallet), plus 1 setup-day test (run 1, no loss booked) |
-| Receipts | 62 of 62 runs anchored on chain (runs 9 and 10 by a repair memo from run 11) |
+| Slots run | 91 |
+| Harvests | 4 harvests that booked a loss, plus 1 setup-day test (no loss booked) |
+| Receipts | 91 of 91 runs anchored on chain (by their own memo or a repair memo from a later run) |
 | Missed slots | 0 |
-| Loss booked | $5.53 |
+| Loss booked | $5.72 |
+
+The live count is on [/app/runs](https://useharvo.vercel.app/app/runs).
+<!-- stats:end -->
 
 ![Every run, with the last day of checks and the harvest in orange](docs/runs.png)
 
-The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch of Jennycruzy/harvo-record>` for the current ones.
+The numbers grow every 30 minutes. Run `npm run stats -- --dir <clone of the data branch of Jennycruzy/harvo-record>` for the current ones, or add `--write-readme` to rewrite the block above.
 
 ## Run it yourself
 
