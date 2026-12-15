@@ -15,6 +15,7 @@ import { Attribution } from "@/components/Attribution";
 import { DayStrip } from "@/components/DayStrip";
 import { loadAllRuns, loadIndex } from "@/lib/server/data";
 import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
+import { agentStatus } from "@agent/agentstatus";
 import { lossTotalText } from "@agent/nextcheck";
 
 export const RUN_FILTERS = ["harvested", "skipped", "failed", "missed"] as const;
@@ -56,6 +57,7 @@ export async function RunsView({ f = "all" }: { f?: string }) {
 
   return (
     <Page title="Every run" lead="Every slot is published, including the ones where nothing happened. Counters come from the run files only.">
+      {runs[0] ? <p className="mb-4 font-semibold" data-testid="agent-status">{agentStatus(runs[0])}</p> : null}
       <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
         {[
           ["Slots run", runs.length - missed],

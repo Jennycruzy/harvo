@@ -857,3 +857,15 @@ test("a harvest opens with the loss, how far below cost, and the coin kept, befo
   expect(keys.slice(0, 3)).toEqual(["Loss booked", "Below cost", "Coin kept"]);
   await expect(real).toContainText("3,840.75 real");
 });
+
+test("the runs page opens with the agent's status from the latest run", async ({ page, request }) => {
+  await page.goto("/app/runs");
+  const line = page.getByTestId("agent-status");
+  await expect(line).toHaveText(/^Watching \d+ coins? on \d+ wallets?\. Next check \d\d:\d\d UTC\.$/);
+  const idx = (await (await request.get("/api/runs")).json()) as { runs: Array<{ slot: string }> };
+  const next = new Date(Date.parse(idx.runs.at(-1)!.slot) + 30 * 60_000).toISOString().slice(11, 16);
+  await expect(line).toContainText(`Next check ${next} UTC`);
+  // It sits above the counters.
+  const y = async (loc: ReturnType<typeof page.locator>) => (await loc.boundingBox())!.y;
+  expect(await y(line)).toBeLessThan(await y(page.locator("dl.num").first()));
+});
