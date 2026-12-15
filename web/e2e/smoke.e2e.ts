@@ -964,3 +964,16 @@ test("the empty dry-run page shows the real harvest and the three sample wallets
   await expect(page.getByTestId("dry-empty")).toHaveCount(0);
   await noSideScroll(page);
 });
+
+test("the landing menu uses the same words as the app menu for the same pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app");
+  const appLinks = await page.getByRole("navigation", { name: "Main" }).getByRole("link").evaluateAll((els) => els.map((e) => ({ href: e.getAttribute("href"), name: e.getAttribute("aria-label") ?? e.textContent!.trim() })));
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "On this page" });
+  for (const a of appLinks.filter((l) => ["/app/runs", "/app/dry-run", "/app/replay", "/app/verify"].includes(l.href!))) {
+    await expect(nav.locator(`a[href="${a.href}"]`)).toHaveText(a.name);
+  }
+  await expect(nav.getByRole("link", { name: "Limits and safety" })).toHaveAttribute("href", "#limits");
+  await expect(page.locator("footer").getByRole("link", { name: "Limits and safety" })).toBeVisible();
+});

@@ -39,10 +39,11 @@ export function Header({ onField = false }: { onField?: boolean }) {
 
 /** The landing page is its own page: in-page links and one way into the app. */
 export function LandingHeader() {
+  // The same words as the app menu for the same pages, then the two sections of this page.
   const links = [
-    { href: "#record", label: "The record" },
+    ...nav.filter((n) => n.href !== "/app").map((n) => ({ href: n.href, label: n.label })),
     { href: "#how", label: "How it works" },
-    { href: "#limits", label: "Limits" },
+    { href: "#limits", label: "Limits and safety" },
   ];
   return (
     <header>
@@ -52,7 +53,7 @@ export function LandingHeader() {
         </Link>
         <nav aria-label="On this page" className="flex items-center gap-x-6 text-[15px] font-medium">
           {links.map((n) => (
-            <a key={n.href} href={n.href} className="hidden py-2 text-ink no-underline opacity-80 transition-opacity hover:opacity-100 md:inline">
+            <a key={n.href} href={n.href} className="hidden py-2 text-ink no-underline opacity-80 transition-opacity hover:opacity-100 lg:inline">
               {n.label}
             </a>
           ))}
