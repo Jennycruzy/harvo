@@ -2,8 +2,12 @@
 // Candidates are wallets that recently swapped the coins people keep, found from CoinGecko pool trades.
 // Each is read for profit and loss, then the top ones go through the same dry run the app uses.
 // Usage: npm run find-samples [-- --min-loss 100 --max-wallets 150 --write]
-// With --write it rewrites web/lib/samples.ts with the three biggest passing wallets and today's date.
+//        npm run find-samples -- --refresh-cache   (simulate the saved sample wallets again, keep the same wallets)
+// With --write it rewrites web/lib/samples.ts with the three biggest passing wallets and today's date,
+// and stores each one's dry-run result in web/lib/sample-results.json so the dry-run page can show it at once.
 import { writeFileSync } from "node:fs";
+import type { DryRunResult } from "../agent/dryrun.js";
+import { SAMPLE_WALLETS } from "../web/lib/samples.js";
 import { CG_BASE } from "../agent/constants.js";
 import { CgClient } from "../agent/cg.js";
 import { dryRun } from "../agent/dryrun.js";
@@ -26,6 +30,22 @@ if (!key) {
   process.exit(2);
 }
 const cg = new CgClient(key);
+const RESULTS = new URL("../web/lib/sample-results.json", import.meta.url);
+/** The saved dry-run results are keyed by wallet address. */
+const saveResults = (m: Record<string, DryRunResult>) => writeFileSync(RESULTS, JSON.stringify(m) + "\n");
+
+if (process.argv.includes("--refresh-cache")) {
+  const out: Record<string, DryRunResult> = {};
+  const conn0 = connection();
+  for (const w of SAMPLE_WALLETS) {
+    out[w.address] = await dryRun(conn0, new CgClient(key), w.address);
+    console.error(`${w.label}: ${out[w.address]!.outcome?.code ?? "no coin"}`);
+  }
+  saveResults(out);
+  console.log("SIMULATED, NOTHING SENT\nweb/lib/sample-results.json written");
+  process.exit(0);
+}
+const results: Record<string, DryRunResult> = {};
 const headers = { "x-cg-pro-api-key": key };
 const get = async (path: string) => {
   const res = await fetch(`${CG_BASE}${path}`, { headers });
@@ -94,6 +114,7 @@ for (const { w } of big.slice(0, dryRuns)) {
       console.error(`${w.slice(0, 6)}: does not pass (${r.outcome?.code ?? "no coin"})`);
       continue;
     }
+    results[w] = r;
     found.push({
       address: w,
       symbol: r.picked.symbol,
@@ -134,5 +155,6 @@ if (picks[0]?.hero) console.log(`landing picture: ${picks[0].hero.map((h) => `${
 if (picks.length < 3) console.log(`Only ${picks.length} wallet(s) passed. Lower --min-loss or raise --max-wallets to look wider.`);
 if (process.argv.includes("--write") && picks.length === 3) {
   writeFileSync(new URL("../web/lib/samples.ts", import.meta.url), samplesFile(picks, new Date().toISOString().slice(0, 10)));
-  console.log("web/lib/samples.ts written");
+  saveResults(Object.fromEntries(picks.map((p) => [p.address, results[p.address]!])));
+  console.log("web/lib/samples.ts and web/lib/sample-results.json written");
 }

@@ -8,25 +8,58 @@ import { ReasonBlock } from "./ReasonBlock";
 import { PlainCheckText } from "./PlainCheckText";
 import { DryRunSteps } from "./DryRunSteps";
 import { CostResetNotes } from "./CostResetNotes";
-import { pct2, units, usd } from "@/lib/format";
+import { pct2, units, usd, utcStamp } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
 
-function Inner({ samples }: { samples: Array<{ label: string; address: string }> }) {
+type Samples = Array<{ label: string; address: string }>;
+
+function Inner({ samples, saved }: { samples: Samples; saved: Record<string, DryRunResult> }) {
   const params = useSearchParams();
   const [addr, setAddr] = useState(params.get("wallet") ?? "");
   const [res, setRes] = useState<DryRunResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<string[]>([]);
+  const [fromSaved, setFromSaved] = useState<string | null>(null);
 
-  async function run(a: string) {
-    setBusy(true);
+  /** A sample wallet shows the result saved by the sample script at once; `live` runs it again now. */
+  async function run(a: string, live = false) {
+    const wallet = a.trim();
     setErr(null);
     setRes(null);
+    setSteps([]);
+    setFromSaved(null);
+    const hit = live ? undefined : saved[wallet];
+    if (hit) {
+      setRes(hit);
+      setFromSaved(hit.at);
+      return;
+    }
+    setBusy(true);
+    setSteps(["Starting a read-only simulation. Nothing will be sent."]);
     try {
-      const r = await fetch(`/api/dry-run?wallet=${encodeURIComponent(a.trim())}`);
-      const j = await r.json();
-      if (!r.ok) setErr(j.error ?? "Could not simulate.");
-      else setRes(j);
+      const r = await fetch(`/api/dry-run/stream?wallet=${encodeURIComponent(wallet)}`);
+      if (!r.ok || !r.body) {
+        const j = await r.json().catch(() => ({}));
+        setErr(j.error ?? "Could not simulate.");
+        return;
+      }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (value) buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = done ? "" : lines.pop() ?? "";
+        for (const line of done ? lines.filter(Boolean) : lines) {
+          const m = JSON.parse(line) as { step?: string; result?: DryRunResult; error?: string };
+          if (m.step) setSteps((x) => (x.includes(m.step!) ? x : [...x, m.step!]));
+          if (m.result) setRes(m.result);
+          if (m.error) setErr(m.error);
+        }
+        if (done) break;
+      }
     } catch {
       setErr("Could not reach the server.");
     } finally {
@@ -59,10 +92,23 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
           ))}
         </p>
       ) : null}
+      {steps.length && !res ? (
+        <ol className="mt-6 space-y-1 text-sm" aria-label="What the simulation is doing" aria-live="polite" data-testid="dry-steps">
+          {steps.map((t, i) => (
+            <li key={t} className={i === steps.length - 1 && busy ? "font-semibold" : "text-muted"}>{i === steps.length - 1 && busy ? "… " : "✓ "}{t}</li>
+          ))}
+        </ol>
+      ) : null}
       {err ? <p className="mt-6 font-semibold text-[var(--red)]" role="alert">{err}</p> : null}
       {res ? (
         <section className="mt-8 space-y-6" aria-live="polite">
           <p className="banner banner-sim">SIMULATED, NOTHING SENT. This is a mainnet simulation. No key was used and no money moved.</p>
+          {fromSaved ? (
+            <p className="text-sm text-muted" data-testid="saved-result">
+              Saved result, simulated {utcStamp(fromSaved)} by the sample script, shown at once.{" "}
+              <button className="btn btn-quiet" type="button" onClick={() => void run(res.wallet, true)}>Run it live again</button>
+            </p>
+          ) : null}
           {!res.picked ? (
             <p className="card">No coin in this wallet is both below its average cost and eligible for the agent. {res.portfolio.rows.length ? "The coins that were checked are listed below with the reason." : "Either nothing is below cost or CoinGecko has no cost for it."}</p>
           ) : (
@@ -124,10 +170,10 @@ function Inner({ samples }: { samples: Array<{ label: string; address: string }>
   );
 }
 
-export function DryRunView({ samples }: { samples: Array<{ label: string; address: string }> }) {
+export function DryRunView({ samples, saved = {} }: { samples: Samples; saved?: Record<string, DryRunResult> }) {
   return (
     <Suspense fallback={null}>
-      <Inner samples={samples} />
+      <Inner samples={samples} saved={saved} />
     </Suspense>
   );
 }

@@ -38,6 +38,19 @@ describe("dry run walk", () => {
     expect(prepared).toEqual(["AAA", "BBB", "CCC"]);
     expect(r.tried.map((t) => t.code)).toEqual(["NO_ROUTE", "PRICE_GAP", "WOULD_HARVEST"]);
   });
+  it("reports each step in order as it starts, in plain words", async () => {
+    results.AAA = { ok: false, code: "NO_ROUTE" };
+    results.BBB = { ok: true };
+    const steps: string[] = [];
+    await dryRun({} as never, cg, "W", undefined, undefined, undefined, (m) => steps.push(m));
+    expect(steps[0]).toMatch(/^Reading your coins and what you paid for them from CoinGecko/);
+    expect(steps[1]).toMatch(/^Found 5 coins below cost/);
+    expect(steps.findIndex((m) => /^AAA: reading its price/.test(m))).toBeLessThan(steps.findIndex((m) => /^AAA: getting the swap route.*7 checks/.test(m)));
+    expect(steps).toContain("AAA: did not pass (NO_ROUTE)");
+    expect(steps).toContain("BBB: every check passed");
+    expect(steps.at(-1)).toBe("Writing the reason in plain words");
+    expect(steps.some((m) => /CCC/.test(m))).toBe(false);
+  });
   it("stops at the cap and shows the biggest loss with its failure when none passes", async () => {
     for (const s of ["AAA", "BBB", "CCC", "DDD", "EEE"]) results[s] = { ok: false, code: "PRICE_GAP" };
     results.AAA = { ok: false, code: "NO_ROUTE" };

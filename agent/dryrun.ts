@@ -53,7 +53,11 @@ export const MAX_DRY_RUN_COINS = 4;
 
 type CoinResult = Pick<DryRunResult, "outcome" | "harvest">;
 
-async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: PortfolioRow): Promise<CoinResult> {
+/** Called as each step of the dry run starts, in plain words, so a page can show progress. */
+export type OnStep = (message: string) => void;
+
+async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: PortfolioRow, onStep: OnStep = () => {}): Promise<CoinResult> {
+  onStep(`${picked.symbol}: reading its price and your cost from CoinGecko`);
   const settings: Settings = { owner: pf.wallet, coins: [], thresholdPct: 5, minLossUsd: 0.5, maxCostPct: 1, country: "US" };
   const coin = { mint: picked.mint, symbol: picked.symbol, decimals: picked.decimals, ata: picked.ata, budget: picked.balanceRaw, pack: "same" as const };
   settings.coins.push(coin);
@@ -72,6 +76,7 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
   });
   if (!s.proceed) return { outcome: { code: s.code, sentence: s.sentence, numbers: s.numbers }, harvest: null };
 
+  onStep(`${picked.symbol}: getting the swap route, then simulating the sell and buy back on mainnet and running the 7 checks`);
   const attempt = await prepareHarvest({
     connection: c, owner: pf.wallet, coin, settings, amountRaw: s.amountRaw, priceUsd: picked.priceUsd, twinPriceUsd: null,
     solUsd: sol, poolReserveUsd: picked.poolReserveUsd!, withApprove: true, memo: "harvo dry run",
@@ -85,10 +90,12 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
  * Read any wallet, walk its eligible coins from the biggest loss down and simulate the real transaction
  * for each, stopping at the first that passes every check. Nothing is sent.
  */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions, resets?: ResetLookup): Promise<DryRunResult> {
-  const w = await walk(c, cg, wallet, onlyMint, resets);
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions, resets?: ResetLookup, onStep: OnStep = () => {}): Promise<DryRunResult> {
+  const w = await walk(c, cg, wallet, onlyMint, resets, onStep);
+  onStep(w.picked ? `Looking for a similar coin and the recent dip for ${w.picked.symbol}` : "No coin to look at further");
   const steps = await stepsFor(cg, w.picked);
   const r = { ...w, steps, refs: cg.refs };
+  onStep("Writing the reason in plain words");
   return { ...r, reason: await reasonFor(r, explain) };
 }
 
@@ -125,8 +132,10 @@ async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOption
   return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
 }
 
-async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, resets?: ResetLookup): Promise<Omit<DryRunResult, "reason" | "steps">> {
+async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, resets?: ResetLookup, onStep: OnStep = () => {}): Promise<Omit<DryRunResult, "reason" | "steps">> {
+  onStep("Reading your coins and what you paid for them from CoinGecko");
   const pf = await portfolio(c, cg, wallet, 8, resets);
+  onStep(`Found ${pf.rows.length} ${pf.rows.length === 1 ? "coin" : "coins"} below cost; checking each coin's safety and pool depth`);
   const base = { simulated: true as const, wallet: pf.wallet, portfolio: pf, at: new Date().toISOString() };
   const queue = pf.rows.filter((r) => r.eligible && (!onlyMint || r.mint === onlyMint)).slice(0, MAX_DRY_RUN_COINS);
   const tried: DryRunTry[] = [];
@@ -134,11 +143,12 @@ async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: stri
   for (const row of queue) {
     let res: CoinResult;
     try {
-      res = await simulateCoin(c, cg, pf, row);
+      res = await simulateCoin(c, cg, pf, row, onStep);
     } catch {
       res = { outcome: { code: "FAILED_RPC", sentence: sentenceFor("FAILED_RPC"), numbers: {} }, harvest: null };
     }
     tried.push({ symbol: row.symbol, mint: row.mint, code: res.outcome!.code, sentence: res.outcome!.sentence });
+    onStep(res.outcome!.code === "WOULD_HARVEST" ? `${row.symbol}: every check passed` : `${row.symbol}: did not pass (${res.outcome!.code})`);
     if (res.outcome!.code === "WOULD_HARVEST") return { ...base, picked: row, canHarvest: true, tried, ...res, refs: cg.refs };
     first ??= { row, res };
   }

@@ -536,3 +536,27 @@ test("harvests show the value sold next to the loss booked, and the runs page sa
   await expect(page.getByText(/Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked \$[\d,.]+ against cost/).first()).toBeVisible();
   await expect(page.getByTestId("sample-line")).toHaveText(/^Real wallets so far are small; on sample wallet 1 the same checks would book \$[\d,]+\.\d\d \(simulated\)\.$/);
 });
+
+test("a sample wallet shows its saved result at once and can be run live again, with the steps listed as they happen", async ({ page }) => {
+  await page.goto("/app/dry-run");
+  await page.getByRole("button", { name: "Sample wallet 1" }).click();
+  await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 2000 });
+  const saved = page.getByTestId("saved-result");
+  await expect(saved).toContainText(/Saved result, simulated \d{4}-\d{2}-\d{2} \d\d:\d\d UTC/);
+  await saved.getByRole("button", { name: "Run it live again" }).click();
+  await expect(page.getByTestId("dry-steps")).toBeVisible({ timeout: 2000 });
+  await expect(page.getByTestId("dry-steps").getByText(/Reading your coins and what you paid for them from CoinGecko/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId("saved-result")).toHaveCount(0);
+  await expect(page.getByText(/It picked|None of these coins/).first()).toBeVisible();
+});
+
+test("a wallet that is not a saved sample lists the steps as they happen, the first one within two seconds", async ({ page }) => {
+  await page.goto("/app/dry-run");
+  await page.getByLabel("Wallet address").fill("6eZVgMDo36XBA3uDZXFWUYLEHKYUnLrtL5w48mxk2GqK");
+  await page.getByRole("button", { name: /Simulate a harvest/ }).click();
+  await expect(page.getByTestId("dry-steps").getByText(/Starting a read-only simulation/)).toBeVisible({ timeout: 2000 });
+  await expect(page.getByTestId("dry-steps").getByText(/Reading your coins and what you paid for them/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("SIMULATED, NOTHING SENT").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId("dry-steps")).toHaveCount(0);
+});
