@@ -11,6 +11,7 @@ import { CostResetNotes } from "./CostResetNotes";
 import { TopUpHint, useBudget } from "./TopUp";
 import { TOPUP_LINE } from "@agent/topup";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
+import { capText, phantomLine, signPreview } from "@agent/signpreview";
 import { short, units, usd } from "@/lib/format";
 import type { Built } from "@/lib/server/grant";
 
@@ -49,6 +50,7 @@ function Inner({ live }: { live?: ReactNode }) {
   }, [chosen, country, nonUsPack, twinList]);
 
   const needsTwin = country !== "US" && nonUsPack === "twin";
+  const preview = signPreview(chosen, multiple);
   const ready = chosen.length > 0 && canSign && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
 
   async function topUp() {
@@ -179,10 +181,20 @@ function Inner({ live }: { live?: ReactNode }) {
             {chosen.length === 0 ? <p className="mt-2 text-muted">Choose a coin to see exactly what the permission allows.</p> : (
               <>
                 <p className="mt-2">You sign one permission. It lets the agent move at most:</p>
-                <ul className="num mt-2 text-xl font-bold">{chosen.map((r) => <li key={r.mint}>{units(r.units * multiple)} {r.symbol}</li>)}</ul>
+                <ul className="mt-2 space-y-3" aria-label="What you sign" data-testid="sign-preview">
+                  {preview.map((r) => (
+                    <li key={r.mint} className="rounded-2xl bg-panel p-3">
+                      <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                        <dt className="text-sm text-muted">Token</dt><dd className="num font-bold">{r.symbol} <a className="text-sm font-normal" href={`https://solscan.io/token/${r.mint}`} target="_blank" rel="noreferrer">{short(r.mint)} ↗</a></dd>
+                        <dt className="text-sm text-muted">Cap</dt><dd className="num text-xl font-bold">{capText(r)}</dd>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-sm"><span className="text-muted">Delegate, the Harvo agent: </span><a className="num break-all" href={`https://solscan.io/account/${AGENT}`} target="_blank" rel="noreferrer">{AGENT}</a></p>
                 {country !== "US" && nonUsPack === "wait31" ? <p className="mt-2 text-muted">Plus a permission on your USDC, about the value of what is sold with a small margin. The agent uses it only for the buy back 31 days after each sale.</p> : null}
                 <p className="mt-3 text-muted">The agent can use it only to sell and buy back in one transaction that it simulates and checks first. It pays the fees. You can revoke it in one tap at any time. Selling uses up the budget, and buying back does not restore it, so you may need to top up.</p>
-                <p className="mt-3 rounded-2xl bg-panel p-3 text-sm"><strong>Your wallet may warn you.</strong> Phantom shows any permission to move a coin later as a red warning, because that is what this is. This one covers only the coin and amount above, goes only to the Harvo agent <span className="num">{short(AGENT)}</span>, and you can revoke it below at any time.</p>
+                <p className="mt-3 rounded-2xl bg-panel p-3 text-sm" data-testid="phantom-line"><strong>Your wallet may warn you.</strong> {phantomLine(preview)}</p>
               </>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3">

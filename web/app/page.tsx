@@ -3,6 +3,7 @@ import { Footer, LandingHeader } from "@/components/Shell";
 import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
+import { WHY_EVERY_30 } from "@agent/cadence";
 import { OwnWork } from "@/components/OwnWork";
 import { RoundTrip } from "@/components/RoundTrip";
 import { PackModes } from "@/components/PackModes";
@@ -62,7 +63,7 @@ async function latest() {
 const steps = (range: string | null) => [
   ["Connect and choose", "Connect your wallet. Harvo reads your coins and your average cost from CoinGecko and lists the ones below cost."],
   ["Sign once", "You sign one capped permission, your harvest budget. It lets the agent move up to that amount of each chosen coin, and nothing more."],
-  ["The agent checks every 30 minutes", `When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it.${range ? ` ${range}` : ""}`],
+  ["The agent checks every 30 minutes", `When a coin is down past your threshold and CoinGecko's checks pass, it sells and buys back in one Solana transaction. The agent pays the fees. Why every 30 minutes? A dip can open and close inside one day, so a once-a-day check would miss it. ${WHY_EVERY_30}${range ? ` ${range}` : ""}`],
   ["Every run is public", "Each run, including the ones where nothing happened, is published with the CoinGecko numbers behind it and a chained receipt on chain. Revoke in one tap."],
 ];
 
@@ -181,6 +182,7 @@ export default async function Landing() {
             <h2 id="lim" className="text-3xl font-black tracking-[-0.03em]">Limits and safety</h2>
             <div className="mt-5"><PackModes /></div>
             <ul className="mt-5 grid gap-x-10 gap-y-4 text-muted md:grid-cols-2">
+              <li>{WHY_EVERY_30.replace("Prices move", "Why every 30 minutes: prices move")}</li>
               <li>You give the agent a capped permission on chosen coins. It can move at most that cap, and only through a one-step sell and buy back that it simulates and checks before sending.</li>
               <li>If the agent&apos;s key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.</li>
               <li>A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.</li>

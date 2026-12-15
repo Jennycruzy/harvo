@@ -579,3 +579,10 @@ test("ask why has four suggested questions and answers a two-part question in fu
   await expect(page.getByText(/You held [\d,.]+ real before/)).toBeVisible();
   await expect(page.getByText(/From the run field: .*reason\.text.*before\.ownerUnits/)).toBeVisible();
 });
+
+test("the landing page says why it checks every 30 minutes, in the steps and in the limits", async ({ page }) => {
+  await page.goto("/");
+  const why = /lower price before 31 Dec, which books a bigger loss; nothing is sent unless every check passes\./;
+  await expect(page.locator("#how").locator("..").locator("..").getByText(why)).toBeVisible();
+  await expect(page.locator("#limits").getByText(why)).toBeVisible();
+});
