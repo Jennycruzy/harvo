@@ -471,3 +471,14 @@ test("the honeypot field is not shown as a bare 'unknown'", async ({ page }) => 
   expect(text).not.toMatch(/isHoneypot:\s*unknown/);
   expect(text).toMatch(/Honeypot flag: CoinGecko gives no honeypot flag for this coin/);
 });
+
+test("the landing page and the app lead with what the agent did on its own, with a link to each run", async ({ page }) => {
+  for (const path of ["/", "/app"]) {
+    await page.goto(path);
+    const line = page.getByTestId("own-work");
+    await expect(line).toContainText(/Harvested on its own: \d+ times? for \d+ wallets?/);
+    const first = line.getByRole("link", { name: /^run \d+$/ }).first();
+    await first.click();
+    await expect(page).toHaveURL(/\/app\/runs\/\d+/);
+  }
+});

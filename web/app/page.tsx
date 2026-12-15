@@ -3,6 +3,7 @@ import { Footer, LandingHeader } from "@/components/Shell";
 import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
+import { OwnWork } from "@/components/OwnWork";
 import { RoundTrip } from "@/components/RoundTrip";
 import { PackModes } from "@/components/PackModes";
 import { RunCard } from "@/components/RunCard";
@@ -82,6 +83,7 @@ export default async function Landing() {
             <p className="mt-6 max-w-[30em] text-[19px] leading-relaxed text-[#2a3160]">
               Harvo is an AI agent on Solana. Every 30 minutes it checks what you paid for each coin against today&apos;s price on CoinGecko. When one is down, it sells and buys it back in one transaction, so the loss counts for tax and the coin stays in your wallet.
             </p>
+            <OwnWork />
             <HeroForm />
             <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
               <span>Read only. No signing to look.</span>
