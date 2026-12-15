@@ -5,8 +5,8 @@ import { needEnv, env } from "./env";
 
 export function rpc(): Connection {
   const url = env("SOLANA_RPC_URL") ?? (env("HELIUS_API_KEY") ? `https://mainnet.helius-rpc.com/?api-key=${env("HELIUS_API_KEY")}` : undefined);
-  if (!url) throw new Error("SOLANA_RPC_URL is not set on the server");
-  return new Connection(url, "confirmed");
+  // With no endpoint set (a fresh clone, or CI), use the public Solana endpoint, as npm run verify does.
+  return new Connection(url ?? "https://api.mainnet-beta.solana.com", "confirmed");
 }
 
 /** A fresh client per request: caches responses only for that request. */
