@@ -196,6 +196,33 @@ test("verify page checks the real record in the browser", async ({ page }) => {
   await expect(page.getByText(/does not link|hash does not match/)).toHaveCount(0);
 });
 
+test("every page answers in under three seconds once warm, and Verify finishes the whole record in under thirty", async ({ request, page }) => {
+  for (const path of ["/", "/app/runs", "/app/runs/59", "/app/replay", "/app/verify"]) {
+    await request.get(path);
+    const t0 = Date.now();
+    const res = await request.get(path);
+    expect(res.ok(), path).toBe(true);
+    expect(Date.now() - t0, `${path} warm`).toBeLessThan(3000);
+  }
+  await page.goto("/app/verify");
+  const t0 = Date.now();
+  await page.getByRole("button", { name: "Check every run" }).click();
+  await expect(page.getByTestId("verify-progress")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Everything checks out\.|Some checks failed\./)).toBeVisible({ timeout: 30_000 });
+  expect(Date.now() - t0).toBeLessThan(30_000);
+  await expect(page.getByText(/does not link|hash does not match/)).toHaveCount(0);
+});
+
+test("the landing counters come from one read: receipts never exceed runs", async ({ page }) => {
+  await page.goto("/");
+  const card = (name: string) => page.locator("dl >> div", { has: page.getByText(name, { exact: true }) }).first();
+  const text = await card("Receipts").innerText();
+  const receipts = Number(text.match(/^\s*Receipts\s*\n+\s*(\d+)/)?.[1]);
+  const runs = Number(text.match(/of (\d+) runs/)?.[1]);
+  expect(Number.isFinite(receipts) && Number.isFinite(runs)).toBe(true);
+  expect(receipts).toBeLessThanOrEqual(runs);
+});
+
 test("ask why answers from the run file only", async ({ page }) => {
   await page.goto("/app/runs/2");
   await page.getByLabel("Your question").fill("why was POPCAT skipped?");

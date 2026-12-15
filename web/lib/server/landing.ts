@@ -1,6 +1,7 @@
 import "server-only";
 import type { RunFile } from "@agent/record";
 import { harvestStates, sigsToCheck, type ChainSeen, type HarvestState } from "@agent/landed";
+import { chunks, mapLimit } from "@agent/pool";
 import { rpc } from "./clients";
 
 const MISSING_FOR_MS = 60_000;
@@ -16,8 +17,8 @@ export async function chainSeen(sigs: string[]): Promise<Map<string, ChainSeen>>
     if (hit && (hit.seen !== "missing" || now - hit.at < MISSING_FOR_MS)) out.set(s, hit.seen);
     else ask.push(s);
   }
-  for (let i = 0; i < ask.length; i += 100) {
-    const batch = ask.slice(i, i + 100);
+  // getSignatureStatuses takes up to 256 signatures a call; a few calls go at once.
+  await mapLimit(chunks(ask, 256), 4, async (batch) => {
     try {
       const res = await rpc().getSignatureStatuses(batch, { searchTransactionHistory: true });
       batch.forEach((s, k) => {
@@ -29,7 +30,7 @@ export async function chainSeen(sigs: string[]): Promise<Map<string, ChainSeen>>
     } catch {
       for (const s of batch) out.set(s, "unknown");
     }
-  }
+  });
   return out;
 }
 
