@@ -1,21 +1,21 @@
-import { hasReason, reasonLabel, type Reason } from "@agent/reason";
+import { hasReason, reasonLabel, withoutStatusRepeat, type Reason } from "@agent/reason";
 import type { CoinRecord } from "@agent/record";
 import type { ReactNode } from "react";
 
 /** The plain-English reason for an outcome, with how it was written. Shown only when the record has one with words in it. */
-export function ReasonBlock({ reason, symbol, folded = false }: { reason?: Reason | null; symbol?: string; folded?: boolean }) {
+export function ReasonBlock({ reason, symbol, folded = false, coin }: { reason?: Reason | null; symbol?: string; folded?: boolean; coin?: CoinRecord }) {
   if (!hasReason(reason)) return null;
   const label = reasonLabel(reason);
   if (folded)
     return (
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer font-semibold">Reason written when it was sent</summary>
-        <ReasonBlock reason={reason} symbol={symbol} />
+        <ReasonBlock reason={reason} symbol={symbol} coin={coin} />
       </details>
     );
   return (
     <p className="mt-2 rounded-2xl bg-white p-3 text-sm">
-      <strong>{symbol ? `${symbol}.` : "Why."}</strong> {reason.text}
+      <strong>{symbol ? `${symbol}.` : "Why."}</strong> {coin ? withoutStatusRepeat(reason, coin) : reason.text}
       <span className="mt-1 block text-muted">
         <span title={label.title}>{label.text}</span>. It explains the decision; the rules made it.
       </span>
@@ -34,11 +34,11 @@ export function ReasonSet({ coins, harvested, showOthers = true, states = {}, re
   if (!main) return null;
   return (
     <>
-      {renderMain ? renderMain(main, folded(main)) : <ReasonBlock reason={main.reason} folded={folded(main)} />}
+      {renderMain ? renderMain(main, folded(main)) : <ReasonBlock reason={main.reason} folded={folded(main)} coin={main} />}
       {showOthers && others.length > 0 ? (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer font-semibold">Why for the other coins</summary>
-          {others.map((c) => <ReasonBlock key={c.mint} reason={c.reason} symbol={c.symbol} folded={folded(c)} />)}
+          {others.map((c) => <ReasonBlock key={c.mint} reason={c.reason} symbol={c.symbol} folded={folded(c)} coin={c} />)}
         </details>
       ) : null}
     </>

@@ -2,6 +2,7 @@ import { pctText } from "./pct.js";
 import { dollarFigure } from "./units.js";
 import { displaySentence, isTestHarvest } from "./decide.js";
 import type { RunFile } from "./record.js";
+import { shortReason, skippedLine } from "./notetext.js";
 
 export interface Fact {
   id: number;
@@ -37,7 +38,7 @@ export function buildFacts(runs: RunFile[]): Fact[] {
   const loss = harvested.reduce((s, c) => s + Number(c.numbers.lossUsd ?? 0), 0);
   const facts: string[] = [`I checked ${times(live.length)} today.`];
   if (missed) facts.push(`${missed} ${missed === 1 ? "slot was" : "slots were"} missed.`);
-  facts.push(harvested.length ? `I harvested ${times(harvested.length)} and booked ${money(loss)} of losses.` : "I harvested 0 times.");
+  if (harvested.length) facts.push(`I harvested ${times(harvested.length)} and booked ${money(loss)} of losses.`);
   if (tests.length) facts.push(`I ran ${tests.length} test ${tests.length === 1 ? "harvest" : "harvests"} to prove the flow; no loss booked.`);
   for (const c of harvested) {
     const cost = c.quote ? ` at a round trip cost of ${pctText(c.quote.costPct)}` : "";
@@ -51,11 +52,17 @@ export function buildFacts(runs: RunFile[]): Fact[] {
     why.set(c.sentence, (why.get(c.sentence) ?? 0) + 1);
     byCoin.set(c.symbol, why);
   }
-  for (const [symbol, why] of [...byCoin].slice(0, 4)) {
+  // Coins skipped the same number of times for the same reason share one line.
+  const lines = new Map<string, { symbols: string[]; n: number; reason: string }>();
+  for (const [symbol, why] of [...byCoin].slice(0, 6)) {
     const total = [...why.values()].reduce((x, y) => x + y, 0);
     const top = [...why].sort((x, y) => y[1] - x[1])[0]![0];
-    facts.push(`${symbol} was skipped ${times(total)}. ${top}`);
+    const key = `${total}|${shortReason(top)}`;
+    const l = lines.get(key) ?? { symbols: [], n: total, reason: top };
+    l.symbols.push(symbol);
+    lines.set(key, l);
   }
+  for (const l of lines.values()) facts.push(skippedLine(l.symbols, l.n, l.reason));
   return facts.map((text, i) => ({ id: i + 1, text }));
 }
 

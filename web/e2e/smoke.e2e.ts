@@ -902,3 +902,22 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test("a stored daily note is shown without 'harvested 0 times' and with skipped coins on one line", async ({ page }) => {
+  await page.goto("/app/runs/86");
+  const note = page.locator("section.card", { has: page.getByRole("heading", { name: "Daily note" }) });
+  test.skip((await note.count()) === 0, "run 86 has no note");
+  const text = await note.innerText();
+  expect(text).not.toMatch(/harvested 0 times/);
+  expect(text).not.toMatch(/(\w+) was skipped 18 times\. The coin is not down enough[\s\S]*\w+ was skipped 18 times\. The coin is not down enough/);
+  expect(text).toMatch(/were skipped 18 times each: not down enough against your cost/);
+});
+
+test("a template reason does not repeat the sentence shown above it", async ({ page }) => {
+  for (const n of [65, 66]) {
+    await page.goto(`/app/runs/${n}`);
+    const text = await page.locator("main").innerText();
+    expect(text, `run ${n}`).not.toMatch(/bought it back in one transaction\.\s+Why\.\s+Sold the coin at a loss and bought it back in one transaction/);
+    expect(text, `run ${n}`).not.toMatch(/Sold the coin at a loss and bought it back in one transaction\.[\s\S]{0,120}Sold the coin at a loss and bought it back in one transaction\./);
+  }
+});

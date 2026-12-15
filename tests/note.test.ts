@@ -65,7 +65,7 @@ describe("test harvests are never described as a loss", () => {
   it("the daily note counts it as a test, not as a harvest that booked a loss", () => {
     const text = buildFacts([run(1, [test])]).map((f) => f.text).join(" ");
     expect(text).toContain("1 test harvest to prove the flow; no loss booked");
-    expect(text).toContain("I harvested 0 times");
+    expect(text).not.toContain("harvested 0");
     expect(text).not.toMatch(/booked \$0\.00 of losses/);
   });
   it("ask why repeats the corrected sentence", async () => {

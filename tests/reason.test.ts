@@ -63,7 +63,8 @@ describe("reason text and request", () => {
   it("does not repeat the outcome label in the template", () => {
     const t = templateReason({ ...coin, code: "SIMULATED" as never, sentence: "SIMULATED, NOTHING SENT. The agent would have sold and bought back this coin." }).text;
     expect(t).not.toMatch(/^SIMULATED/);
-    expect(t).toMatch(/^The agent would have sold/);
+    expect(t).not.toMatch(/^The agent would have sold/);
+    expect(t).toMatch(/^REAL price was/);
   });
   it("asks thinking models for low effort and leaves room for the answer", async () => {
     const f = reply("REAL was 98.8% below its average cost.");

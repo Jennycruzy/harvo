@@ -60,7 +60,7 @@ export function CoinStory({ run, c, decimals, state = null, watched = [] }: { ru
       ) : hasReason(c.reason) ? (
         <details className="text-sm">
           <summary className="cursor-pointer font-semibold">Why, in words</summary>
-          <ReasonBlock reason={c.reason} />
+          <ReasonBlock reason={c.reason} coin={c} />
         </details>
       ) : null}
       {harvested && !isTest ? (

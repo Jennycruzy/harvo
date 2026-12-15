@@ -46,7 +46,8 @@ export function reasonFacts(c: Explained, extra: string[] = []): Fact[] {
 export function templateReason(c: Explained, extra: string[] = []): Reason {
   const facts = reasonFacts(c, extra);
   // The outcome label (for example "SIMULATED, NOTHING SENT.") is shown next to the reason, so the template does not repeat it.
-  const text = facts.map((f) => f.text).join(" ").replace(/^[A-Z][A-Z ,]+\.\s*/, "");
+  // The status sentence is already shown above the reason, so the template starts with the numbers.
+  const text = facts.slice(1).map((f) => f.text).join(" ") || facts.map((f) => f.text).join(" ");
   return { text, source: "template" };
 }
 
@@ -100,6 +101,19 @@ export function budgetedReasons(o: ReasonOptions | undefined, budgetMs: number, 
       spent += now() - start;
     }
   };
+}
+
+/**
+ * A stored template reason from before the status sentence was dropped begins with that sentence word for word, and the page
+ * shows it just above. This returns the text without the repeat. A model's text, or one that does not start with it, is unchanged.
+ */
+export function withoutStatusRepeat(r: Reason, c: Pick<CoinRecord, "code" | "sentence" | "numbers">): string {
+  if (r.source !== "template") return r.text;
+  for (const s of [displaySentence(c), c.sentence]) {
+    const plain = s.replace(/^[A-Z][A-Z ,]+\.\s*/, "").trim();
+    if (plain && r.text.startsWith(plain) && r.text.length > plain.length) return r.text.slice(plain.length).trim();
+  }
+  return r.text;
 }
 
 /** True when the record holds a reason with words in it. An empty one shows no label and no toggle. */

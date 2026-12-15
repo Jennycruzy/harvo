@@ -4,6 +4,7 @@ import type { RunFile } from "@agent/record";
 import { solscanTx, usd, utcStamp, units } from "@/lib/format";
 import { runKind } from "@agent/runkind";
 import { landingSentence, type HarvestState } from "@agent/landed";
+import { tidyNote } from "@agent/notetext";
 import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
 import { pctText } from "@agent/pct";
 import { walletLabel } from "@agent/wallets";
@@ -75,7 +76,7 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
       }) : null}
       {run.note && !(harvestOnly && isOlderNote(run.note)) ? (
         <p className="mt-3 rounded-2xl bg-white p-3 text-sm">
-          <strong>Daily note.</strong> {run.note.text}
+          <strong>Daily note.</strong> {run.note.source === "template" ? tidyNote(run.note.text) : run.note.text}
           {isOlderNote(run.note) ? <span className="mt-1 block text-xs text-muted" data-older-note>{OLDER_NOTE_LABEL}</span> : null}
         </p>
       ) : null}
