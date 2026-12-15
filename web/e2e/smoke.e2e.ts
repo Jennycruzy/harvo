@@ -921,3 +921,17 @@ test("a template reason does not repeat the sentence shown above it", async ({ p
     expect(text, `run ${n}`).not.toMatch(/Sold the coin at a loss and bought it back in one transaction\.[\s\S]{0,120}Sold the coin at a loss and bought it back in one transaction\./);
   }
 });
+
+for (const width of [390, 1440]) {
+  test(`the budget explanation is shown once on the runs page at ${width}px, and the page stays short on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/app/runs");
+    const body = await page.locator("main").innerText();
+    const full = (body.match(/Top up only for a coin that falls again/g) ?? []).length;
+    // Once in the card, plus once in the page-level note under the counters (which the owner decides on).
+    const inCards = await page.locator("article").evaluateAll((els) => els.filter((e) => /Top up only for a coin that falls again/.test((e as HTMLElement).innerText)).length);
+    expect(inCards).toBeLessThanOrEqual(1);
+    expect(full).toBeLessThanOrEqual(2);
+    if (width === 390) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(8000);
+  });
+}

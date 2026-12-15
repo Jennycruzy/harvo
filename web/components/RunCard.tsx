@@ -17,7 +17,7 @@ import { ReasonView } from "./ReasonNow";
 import { TopUpHint } from "./TopUp";
 
 /** One recorded run, in plain words. Every figure comes from the run file. */
-export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFile; states?: Record<string, HarvestState>; harvestOnly?: boolean }) {
+export function RunCard({ run, states = {}, harvestOnly = false, budgetNote = true }: { run: RunFile; states?: Record<string, HarvestState>; harvestOnly?: boolean; budgetNote?: boolean }) {
   const coins = run.owners.flatMap((o) => o.coins);
   const harvested = coins.filter((c) => c.code === "HARVESTED");
   const missed = run.alerts?.includes("MISSED");
@@ -63,14 +63,14 @@ export function RunCard({ run, states = {}, harvestOnly = false }: { run: RunFil
                   <li key={c.mint} className="flex flex-wrap items-center gap-2">
                     <Chip code={c.code} state={c.tx ? states[c.tx.signature] : null} />
                     <span>
-                      <strong>{c.symbol}</strong>: {c.code === "PENDING" && c.tx ? landingSentence(states[c.tx.signature], displaySentence(c)) : displaySentence(c)}
+                      <strong>{c.symbol}</strong>: {c.code === "PENDING" && c.tx ? landingSentence(states[c.tx.signature], displaySentence(c)) : c.code === "BUDGET_SPENT" && !budgetNote ? "Budget used, by design." : displaySentence(c)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : null}
             {main && mine.includes(main) ? <ReasonSet coins={coins} harvested={harvested} showOthers={!harvestOnly} states={states} renderMain={(c, folded) => <ReasonView run={run.n} coin={c} folded={folded} />} /> : null}
-            {mine.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" noLine watched={mine.map((c) => c.mint)} /> : null}
+            {budgetNote && mine.some((c) => c.code === "BUDGET_SPENT") ? <TopUpHint className="mt-3" noLine watched={mine.map((c) => c.mint)} /> : null}
           </section>
         );
       }) : null}

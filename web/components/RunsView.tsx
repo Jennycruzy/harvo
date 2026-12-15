@@ -53,6 +53,8 @@ export async function RunsView({ f = "all" }: { f?: string }) {
   const lossText = lossTotalText(loss);
   const states = await statesFor(shown).catch(() => ({}));
   const blocks = blocksOf(shown);
+  // The long budget explanation is shown once, on the first card that has it; the others get the short line.
+  const firstBudget = blocks.flatMap((b) => (b.kind === "run" ? [b.run] : [])).find((r) => r.owners.some((o) => o.coins.some((c) => c.code === "BUDGET_SPENT")))?.n;
   const firstQuiet = blocks.findIndex((b) => b.kind === "quiet");
 
   return (
@@ -93,7 +95,7 @@ export async function RunsView({ f = "all" }: { f?: string }) {
       <p className="mt-2 text-sm text-muted">{TIMER_NOTE} A run whose receipt did not land the first time was posted again by a later run, and verify says so.</p>
       <p className="mt-2 text-sm text-muted">The CSV has one row per harvest that landed: units sold, proceeds, cost basis, loss, units bought back, the new basis and the date the new holding period starts. It is for your records. It is not a tax form.</p>
       <div className="mt-6 space-y-4">
-        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} receipts={receipts} />))}
+        {shown.length === 0 ? <p className="card">No runs match this filter yet.</p> : blocks.map((b, i) => (b.kind === "run" ? <RunCard key={b.run.n} run={b.run} states={states} budgetNote={b.run.n === firstBudget} /> : <QuietRuns key={`${b.day}-${b.runs[0]!.n}`} day={b.day} runs={b.runs} open={i === firstQuiet} receipts={receipts} />))}
       </div>
       <div className="mt-8"><Attribution /></div>
     </Page>
