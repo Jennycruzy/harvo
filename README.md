@@ -1,33 +1,34 @@
 # Harvo
 
-Harvo is an AI agent that books your crypto losses for tax while you sleep, and you keep every coin.
+**Book the loss. Keep the coin.**
 
-You sign one capped permission, it does the rest in single transactions on your own coins, and every run is public.
+Harvo is an AI agent on Solana that books your crypto losses for tax while you sleep. Every 30 minutes it checks what you paid for each coin (from CoinGecko) against today's price. When a coin is down, it sells it and buys it back in **one transaction**: the loss is booked and the coin never leaves your wallet. You sign one capped permission; the agent does the rest and publishes every run.
 
-**Links:** the app lives in [`web/`](web) (pages: `/`, `/app`, `/app/runs`, `/app/dry-run`, `/app/verify`) · the public record is the `data` branch of [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record) · try any wallet with `npm run dry-run`.
+**What that looks like:** a public wallet holding 1.14 billion Bonk bought higher. Today Harvo's checks would sell about 484 million of it and buy it straight back in one Solana transaction, booking a **$5,024 loss**, with the Bonk still in the wallet (simulated on mainnet, run 98). On 14 December it did this **for real** for a holder who signed once in Phantom: at 19:30 the agent booked the loss on its own ([run 59](https://useharvo.vercel.app/app/runs/59), [transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6)).
+
+**Live app:** https://useharvo.vercel.app · **Every run:** [/app/runs](https://useharvo.vercel.app/app/runs) · **Check it yourself:** [/app/verify](https://useharvo.vercel.app/app/verify) · **Try any wallet:** [/app/dry-run](https://useharvo.vercel.app/app/dry-run) · **Public record:** [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record/tree/data) · **Blinks:** [/actions.json](https://useharvo.vercel.app/actions.json)
+
+## What it has done so far
+
+| | |
+|---|---|
+| Runs published since 13 Dec (on a 30-minute timer from run 9) | 98, **0 missed** |
+| Runs anchored on Solana with a chained hash | every one |
+| Harvests the agent made on its own, on mainnet | 4 coins across 2 wallets, one of them a real holder who signed in Phantom |
+| Public wallets it watches every run (simulated, read only) | 3: Bonk, PYTH and RAY would book **$13,757** today |
+| CoinGecko data behind each decision | 10 endpoints and the WebSocket price stream, each response fingerprinted in the run file |
+| Tests | 427 unit tests, 166 browser tests at phone and desktop sizes, mainnet simulation tests |
+
+Live counts are on [/app/runs](https://useharvo.vercel.app/app/runs); the full stats block is in [Record so far](#record-so-far).
+
+![Harvo landing page: run 59, a real holder's loss booked by the agent on its own](docs/landing.png)
 
 ## 4 clicks for judges
 
-1. [Run 59](https://useharvo.vercel.app/app/runs/59): a real holder's harvest, booked by the agent on its own.
-2. [Its Solscan transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6): the sell and the buy back in one transaction.
-3. [Verify](https://useharvo.vercel.app/app/verify): press **Check every run** to recompute every hash and read every receipt on Solana.
+1. [Run 59](https://useharvo.vercel.app/app/runs/59): a real holder's harvest, booked by the agent on its own, with the AI's reason and every CoinGecko number behind it.
+2. [Its Solscan transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6): the sell and the buy back in one transaction, signed by the agent alone.
+3. [Verify](https://useharvo.vercel.app/app/verify): press **Check every run**. Your browser recomputes every run's hash and reads every receipt on Solana.
 4. [Dry run on sample wallet 1](https://useharvo.vercel.app/app/dry-run?wallet=4Pz3xn96MqBtRKi5AzACMK1SdNWETPGu8YZvarrxQYcY): the same rules on a bigger public wallet. Simulated, nothing sent.
-
-## Quick start for judges
-
-**No clone needed:** open [/app/verify](https://useharvo.vercel.app/app/verify) and press **Check every run**. Your browser recomputes every run's hash and the chain that links them, and reads each receipt on Solana.
-
-**Or from a clone, three commands** (Node 22, no keys, nothing is sent):
-
-```bash
-git clone https://github.com/Jennycruzy/harvo.git && cd harvo && npm ci
-npm test                                                  # unit tests
-DATA_REPO=Jennycruzy/harvo-record npm run verify          # recomputes every run hash and reads each receipt on chain
-```
-
-`npm run verify` uses the public Solana RPC, which may answer "429 Too Many Requests" and retry; it still finishes. Set `SOLANA_RPC_URL` to your own endpoint to make it faster. To simulate a harvest on any wallet: `npm run dry-run -- <wallet address>` (asks the hosted app, so it needs no keys).
-
-![Landing page: a simulated harvest on a real wallet, labelled as a simulation](docs/landing.png)
 
 ## Proof: a real loss booked by the agent on its own
 
@@ -47,11 +48,6 @@ The reason the agent wrote for run 59, from the recorded numbers only:
 
 The holder still holds the coin. They signed once; the agent did the rest.
 
-Also in the record, shown as they happened:
-
-- Run 1 (13 Dec) was a hand-started test harvest of 4.43 WIF on our demo wallet, labelled "test harvest, no loss booked": [transaction](https://solscan.io/tx/51zbaQyHhvRdfYNXy7XUeLLdQ44C4NpYsejyQvV7NiyZsWFX5F1KF7c5TSPJJL9cDLAzmS6FKBLjBd5rBF9Wvtz).
-- Run 58 (19:00) sent the same harvest, but the network never included it ([signature](https://solscan.io/tx/4auovhyA1mrXQkJZ3T6D81XGfnHfRpZEmzi5BRFZ8WAqg4QAQQga9xvdEfCYx1PEU5UVMR8exX3hwoWcurtBJESX) not found). Nothing moved. The agent now re-sends a signed harvest every two seconds until it lands, and run 59 landed.
-
 ![Run 59: the real harvest, with the AI's reason, the checks and every CoinGecko number behind it](docs/run-detail.png)
 
 ## Who it is for
@@ -60,20 +56,19 @@ A self-custody Solana holder who pays US tax and holds long-tail coins that fell
 
 How many people is that? About 1 in 20 active Solana traders is holding a crypto loss of $100 or more right now. We measured it in two samples of wallets that swapped through Jupiter in one week (253 and 240 wallets, 13 Dec 2026): between 1 in 16 and 1 in 27 had a loss that size. They need this every December, and today they do it by hand, coin by coin.
 
-## Try it in 3 minutes, no money, no keys
+## Check it yourself, no money, no keys
 
-1. Open the app, go to **Try it on any wallet**, and press one of the three public sample wallets. Harvo reads the wallet from CoinGecko, picks its biggest harvestable loss and simulates the real transaction on mainnet. The page says **SIMULATED, NOTHING SENT** and lists every check.
-2. Open **Every run**, click a run, and open its transaction and its on-chain receipt on Solscan.
-3. In a terminal:
+**In the browser:** open [/app/verify](https://useharvo.vercel.app/app/verify) and press **Check every run**, or open [Try it on any wallet](https://useharvo.vercel.app/app/dry-run) and press one of the three public sample wallets. Harvo reads the wallet from CoinGecko, picks its biggest harvestable loss and simulates the real transaction on mainnet. The page says **SIMULATED, NOTHING SENT** and lists every check.
+
+**From a clone, three commands** (Node 22, no keys, nothing is sent):
 
 ```bash
-git clone https://github.com/Jennycruzy/harvo.git && cd harvo
-npm ci
-npm test            # unit tests, no keys needed
-DATA_REPO=Jennycruzy/harvo-record npm run verify   # recomputes every run hash and reads each receipt on chain
+git clone https://github.com/Jennycruzy/harvo.git && cd harvo && npm ci
+npm test                                                  # unit tests
+DATA_REPO=Jennycruzy/harvo-record npm run verify          # recomputes every run hash and reads each receipt on chain
 ```
 
-4. `npm run dry-run -- <wallet address>` prints the same simulation in your terminal. By default it asks the hosted app at https://useharvo.vercel.app, so it works from a fresh clone with no keys. Set `HARVO_URL` to use another copy, or set `CG_API_KEY` and `SOLANA_RPC_URL` to call CoinGecko and Solana directly. (Wallet profit and loss is an Analyst-plan endpoint, so a free CoinGecko key will not work for the direct mode.)
+`npm run dry-run -- <wallet address>` prints the same simulation in your terminal. By default it asks the hosted app, so it works from a fresh clone with no keys. Set `HARVO_URL` to use another copy, or set `CG_API_KEY` and `SOLANA_RPC_URL` to call CoinGecko and Solana directly (wallet profit and loss is an Analyst-plan endpoint).
 
 Expected output of `npm run verify` (the two notes appear because the receipt memos of runs 9 and 10 did not land, so run 11 posted them again; the public Solana endpoint rate-limits, so you may also see a few "Retrying" lines, or set `SOLANA_RPC_URL` to your own endpoint):
 
@@ -159,18 +154,24 @@ Your own settings, never advice. The country picker only sets the default.
 ## Record so far
 
 <!-- stats:start -->
-From `npm run stats`, on 15 Dec 2026 (11:43 UTC), read from the published run files:
+From `npm run stats`, on 15 Dec 2026 (15:28 UTC), read from the published run files:
 
 | | |
 |---|---|
-| Slots run | 91 |
+| Slots run | 98 |
 | Harvests | 4 harvests that booked a loss, plus 1 setup-day test (no loss booked) |
-| Receipts | 91 of 91 runs anchored on chain (by their own memo or a repair memo from a later run) |
+| Receipts | 98 of 98 runs anchored on chain (by their own memo or a repair memo from a later run) |
 | Missed slots | 0 |
 | Loss booked | $5.72 |
 
 The live count is on [/app/runs](https://useharvo.vercel.app/app/runs).
 <!-- stats:end -->
+
+Also in the record, as they happened:
+
+- Run 1 (13 Dec) was a hand-started test harvest of 4.43 WIF on our demo wallet, labelled "test harvest, no loss booked": [transaction](https://solscan.io/tx/51zbaQyHhvRdfYNXy7XUeLLdQ44C4NpYsejyQvV7NiyZsWFX5F1KF7c5TSPJJL9cDLAzmS6FKBLjBd5rBF9Wvtz).
+- Run 58 (19:00) sent the same harvest, but the network never included it ([signature](https://solscan.io/tx/4auovhyA1mrXQkJZ3T6D81XGfnHfRpZEmzi5BRFZ8WAqg4QAQQga9xvdEfCYx1PEU5UVMR8exX3hwoWcurtBJESX) not found). Nothing moved. The agent now re-sends a signed harvest every two seconds until it lands, and run 59 landed.
+
 
 ![Every run, with the last day of checks and the harvest in orange](docs/runs.png)
 
@@ -219,8 +220,8 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 - A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.
 - In the US the wash-sale rule does not cover crypto today, so buying the same coin back is not blocked by it. A tax adviser may still ask whether a trade had a purpose besides the tax, and a proposed US bill would bring crypto under the rule. In the UK, Canada and Australia same-coin buy back does not book the loss, so choose the 31-day pack there. This is not tax advice.
 - The round trip resets your cost basis with near-zero net volume. The buy back asks Jupiter to avoid the venues the sell used. When Jupiter has no other route, it uses the same venue and the run file records `sameVenue: true`; run 59 sold and bought back on Raydium. Each trade is capped at 0.5% of pool liquidity.
-- Selling uses up the budget and buying back does not restore it, so you may need to top up.
-- The limit is enforced by the capped permission, the checks on every simulation before sending, and the public record. There is no separate on-chain guard program.
+- One harvest per grant, by design: selling uses the budget, and the harvest resets the coin's cost, so there is nothing left to harvest on it until it falls again. Top up in one tap when it does.
+- The limit is enforced on chain by the SPL token program (the capped permission), by the seven checks on every simulation before sending, and by the public record.
 - Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.
 - The live agent runs for every wallet that granted it. The public record holds our demo wallet and a real holder's wallet.
 - Wallets show any permission to move a coin later as a warning, and Phantom shows it in red. That is what the grant is: one coin, one cap, one agent address, revocable at any time. Phantom adds its own safety checks (Lighthouse) to transactions it signs; Harvo accepts those.
