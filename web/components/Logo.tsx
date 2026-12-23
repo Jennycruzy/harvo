@@ -1,10 +1,16 @@
-/** The round-trip mark: one coin out, the same coin back. */
-export function Logo({ size = 28, ink = "#1636E8", fg = "#fff" }: { size?: number; ink?: string; fg?: string }) {
+/** The Harvo mark: a smiling coin with one arrow out and one arrow back. */
+export function Logo({ size = 36 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <circle cx="14" cy="14" r="13" fill={ink} />
-      <path d="M 8 15.5a6 6 0 0 0 11.3 2.2M 20 12.5A6 6 0 0 0 8.7 10.3" stroke={fg} strokeWidth="2.4" fill="none" strokeLinecap="round" />
-      <path d="M 19.6 20.6l-.3-2.9 2.9-.4M 8.4 7.4l.3 2.9-2.9.4" stroke={fg} strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0 0 1000 1000" aria-hidden="true">
+      <rect width="1000" height="1000" rx="220" fill="#1636E8"/>
+      <path d="M175.8 382.0A345 345 0 0 1 771.9 287.6" stroke="#FFFFFF" strokeWidth="84" fill="none" strokeLinecap="round"/>
+      <polygon points="697.6,340.0 838.6,225.8 841.6,452.0" fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="22" strokeLinejoin="round"/>
+      <path d="M824.2 618.0A345 345 0 0 1 228.1 712.4" stroke="#FF6B4A" strokeWidth="84" fill="none" strokeLinecap="round"/>
+      <polygon points="302.4,660.0 161.4,774.2 158.4,548.0" fill="#FF6B4A" stroke="#FF6B4A" strokeWidth="22" strokeLinejoin="round"/>
+      <circle cx="500" cy="500" r="205" fill="#fff"/>
+      <rect x="418" y="418" width="44" height="92" rx="22" fill="#0B1A6E"/>
+      <rect x="538" y="418" width="44" height="92" rx="22" fill="#0B1A6E"/>
+      <path d="M412 556Q500 640 588 556" stroke="#0B1A6E" strokeWidth="30" fill="none" strokeLinecap="round"/>
     </svg>
   );
 }

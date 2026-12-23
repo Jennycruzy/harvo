@@ -18,7 +18,7 @@ export function Header({ onField = false }: { onField?: boolean }) {
     <header>
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 sm:px-10">
         <Link href="/" className={`flex items-center gap-2.5 text-[22px] font-black tracking-tight no-underline ${ink}`}>
-          <Logo ink={onField ? "#fff" : "#1636E8"} fg={onField ? "#1636E8" : "#fff"} />
+          <Logo />
           Harvo
         </Link>
         <nav aria-label="Main" className="flex items-center gap-x-3 text-[13.5px] font-medium whitespace-nowrap max-sm:w-full max-sm:justify-between sm:gap-x-5 sm:text-[15px]">
@@ -69,7 +69,7 @@ export function Footer() {
     <footer className="field mt-20 rounded-none">
       <div className="mx-auto grid max-w-[1240px] gap-8 px-5 py-12 sm:grid-cols-[1.2fr_1fr] sm:px-10">
         <div>
-          <p className="flex items-center gap-2.5 text-2xl font-black tracking-tight"><Logo ink="#fff" fg="#1636E8" /> Harvo</p>
+          <p className="flex items-center gap-2.5 text-2xl font-black tracking-tight"><Logo /> Harvo</p>
           <p className="mt-3 max-w-md text-[17px] text-white/85">Book the loss. Keep the coin. An AI agent on Solana that checks your coins every 30 minutes.</p>
         </div>
         <div className="space-y-2 text-sm text-white/85 [&_a]:text-white [&_.text-muted]:text-white/85">
