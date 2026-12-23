@@ -1,7 +1,7 @@
 // Simulates a harvest for any wallet. Nothing is sent and no key is used.
 // Usage: npm run dry-run -- <wallet address>
 // With CG_API_KEY and SOLANA_RPC_URL set it reads CoinGecko and simulates directly.
-// Otherwise it asks the hosted app (HARVO_URL, default https://useharvo.vercel.app).
+// Otherwise it asks the hosted app (HARVO_URL, default https://useharvo.com).
 import { CgClient } from "../agent/cg.js";
 import { dryRun, type DryRunResult } from "../agent/dryrun.js";
 import { loadEnvFile } from "../agent/env.js";
@@ -18,7 +18,7 @@ let r: DryRunResult;
 if (process.env.CG_API_KEY && (process.env.SOLANA_RPC_URL || process.env.HELIUS_API_KEY)) {
   r = await dryRun(connection(), new CgClient(process.env.CG_API_KEY), wallet);
 } else {
-  const base = (process.env.HARVO_URL || "https://useharvo.vercel.app").replace(/\/$/, "");
+  const base = (process.env.HARVO_URL || "https://useharvo.com").replace(/\/$/, "");
   const res = await fetch(`${base}/api/dry-run?wallet=${encodeURIComponent(wallet)}`);
   const j = (await res.json()) as DryRunResult & { error?: string };
   if (!res.ok) {

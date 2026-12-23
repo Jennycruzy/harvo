@@ -13,7 +13,7 @@ describe("statsBlock", () => {
     expect(b).toContain("| Loss booked | $5.72 |");
   });
   it("links the live count", () => {
-    expect(b).toContain("(https://useharvo.vercel.app/app/runs)");
+    expect(b).toContain("(https://useharvo.com/app/runs)");
   });
   it("uses the singular for one harvest", () => {
     expect(statsBlock({ ...s, harvests: 1, testHarvests: 0 }, new Date())).toContain("| Harvests | 1 harvest that booked a loss |");

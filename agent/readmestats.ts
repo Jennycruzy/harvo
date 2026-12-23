@@ -21,7 +21,7 @@ export function statsBlock(s: Stats, at: Date): string {
     `| Missed slots | ${s.missed} |`,
     `| Loss booked | ${money(s.lossBookedUsd)} |`,
     "",
-    "The live count is on [/app/runs](https://useharvo.vercel.app/app/runs).",
+    "The live count is on [/app/runs](https://useharvo.com/app/runs).",
     STATS_END,
   ].join("\n");
 }

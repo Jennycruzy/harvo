@@ -4,9 +4,9 @@
 
 Harvo is an AI agent on Solana that books your crypto losses for tax while you sleep. Every 30 minutes it checks what you paid for each coin (from CoinGecko) against today's price. When a coin is down, it sells it and buys it back in **one transaction**: the loss is booked and the coin never leaves your wallet. You sign one capped permission; the agent does the rest and publishes every run.
 
-**What that looks like:** a public wallet holding 1.14 billion Bonk bought higher. Today Harvo's checks would sell about 484 million of it and buy it straight back in one Solana transaction, booking a **$5,024 loss**, with the Bonk still in the wallet (simulated on mainnet, run 98). On 14 December it did this **for real** for a holder who signed once in Phantom: at 19:30 the agent booked the loss on its own ([run 59](https://useharvo.vercel.app/app/runs/59), [transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6)).
+**What that looks like:** a public wallet holding 1.14 billion Bonk bought higher. Today Harvo's checks would sell about 484 million of it and buy it straight back in one Solana transaction, booking a **$5,024 loss**, with the Bonk still in the wallet (simulated on mainnet, run 98). On 14 December it did this **for real** for a holder who signed once in Phantom: at 19:30 the agent booked the loss on its own ([run 59](https://useharvo.com/app/runs/59), [transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6)).
 
-**Demo video (2:55):** https://youtu.be/S2CvtB20-7U · **Live app:** https://useharvo.vercel.app · **Every run:** [/app/runs](https://useharvo.vercel.app/app/runs) · **Check it yourself:** [/app/verify](https://useharvo.vercel.app/app/verify) · **Try any wallet:** [/app/dry-run](https://useharvo.vercel.app/app/dry-run) · **Public record:** [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record/tree/data) · **Blinks:** [/actions.json](https://useharvo.vercel.app/actions.json)
+**Demo video (2:55):** https://youtu.be/S2CvtB20-7U · **Live app:** https://useharvo.com · **Every run:** [/app/runs](https://useharvo.com/app/runs) · **Check it yourself:** [/app/verify](https://useharvo.com/app/verify) · **Try any wallet:** [/app/dry-run](https://useharvo.com/app/dry-run) · **Public record:** [Jennycruzy/harvo-record](https://github.com/Jennycruzy/harvo-record/tree/data) · **Blinks:** [/actions.json](https://useharvo.com/actions.json)
 
 ## What it has done so far
 
@@ -14,21 +14,21 @@ Harvo is an AI agent on Solana that books your crypto losses for tax while you s
 |---|---|
 | Runs published since 13 Dec (on a 30-minute timer from run 9) | 106, **0 missed** |
 | Runs anchored on Solana with a chained hash | every one |
-| Harvests the agent made on its own, on mainnet | **5** across 2 wallets, one of them a real holder who signed in Phantom; the newest at 18:00 UTC on 15 Dec ([run 104](https://useharvo.vercel.app/app/runs/104)) |
+| Harvests the agent made on its own, on mainnet | **5** across 2 wallets, one of them a real holder who signed in Phantom; the newest at 18:00 UTC on 15 Dec ([run 104](https://useharvo.com/app/runs/104)) |
 | Public wallets it watches every run (simulated, read only) | 3: Bonk, PYTH and RAY would book **$13,757** today |
 | CoinGecko data behind each decision | 10 endpoints and the WebSocket price stream, each response fingerprinted in the run file |
 | Tests | 444 unit tests, 198 browser tests at phone and desktop sizes, mainnet simulation tests |
 
-Live counts are on [/app/runs](https://useharvo.vercel.app/app/runs); the full stats block is in [Record so far](#record-so-far).
+Live counts are on [/app/runs](https://useharvo.com/app/runs); the full stats block is in [Record so far](#record-so-far).
 
 ![Harvo landing page: run 59, a real holder's loss booked by the agent on its own](docs/landing.png)
 
 ## 4 clicks for judges
 
-1. [Run 59](https://useharvo.vercel.app/app/runs/59): a real holder's harvest, booked by the agent on its own, with the AI's reason and every CoinGecko number behind it.
+1. [Run 59](https://useharvo.com/app/runs/59): a real holder's harvest, booked by the agent on its own, with the AI's reason and every CoinGecko number behind it.
 2. [Its Solscan transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6): the sell and the buy back in one transaction, signed by the agent alone.
-3. [Verify](https://useharvo.vercel.app/app/verify): press **Check every run**. Your browser recomputes every run's hash and reads every receipt on Solana.
-4. [Dry run on sample wallet 1](https://useharvo.vercel.app/app/dry-run?wallet=4Pz3xn96MqBtRKi5AzACMK1SdNWETPGu8YZvarrxQYcY): the same rules on a bigger public wallet. Simulated, nothing sent.
+3. [Verify](https://useharvo.com/app/verify): press **Check every run**. Your browser recomputes every run's hash and reads every receipt on Solana.
+4. [Dry run on sample wallet 1](https://useharvo.com/app/dry-run?wallet=4Pz3xn96MqBtRKi5AzACMK1SdNWETPGu8YZvarrxQYcY): the same rules on a bigger public wallet. Simulated, nothing sent.
 
 ## Proof: a real loss booked by the agent on its own
 
@@ -39,8 +39,8 @@ On 14 December 2026 a real holder signed one capped permission in Phantom on an 
 | The holder signs one capped permission on the coin `real` (at most 3,860.02), with their settings in a memo | 14 Dec 18:20 | [grant transaction](https://solscan.io/tx/5ahqsHCf8CAQTab1BwhRrYZeVLBWPaFQsjJ3rb92DZwsUwyHZGP2kZMQszMNW74DJgezBqc1TxZ72WcBkFeGFvQX) |
 | The agent reads the grant from the chain and checks the signer, the approval and the settings hash | 14 Dec 19:00 | [`owners/6eZV…2GqK.json`](https://github.com/Jennycruzy/harvo-record/blob/data/owners/6eZVgMDo36XBA3uDZXFWUYLEHKYUnLrtL5w48mxk2GqK.json) in the public record |
 | Run 59: `real` is 98.8% below the holder's CoinGecko average cost and all 7 simulation checks pass. The agent sells 3,860.02 and buys back 3,840.75 in **one transaction**, books a **$5.53 loss**, costs 0.50%, and pays the fee itself | 14 Dec 19:30 | [harvest transaction](https://solscan.io/tx/2hEh34Pr1euBwcSiowvDccDDKuos6ufhUMy9Sz5vYiXQTg6hHnR5FiGeBsUPgQUZHMwY3jDyadseZ5mdvGYZkgF6) |
-| The run is published with the CoinGecko numbers, the check results and the written reason, and its hash is posted on chain | 14 Dec 19:30 | [run file](https://github.com/Jennycruzy/harvo-record/blob/data/runs/2026-12-14/1930.json) · [receipt memo](https://solscan.io/tx/5Fqvmibb6ojLWENsraLsgjRmh4nWCKQZqVx5QGUyDkbeXbSucntRf8PoFuRQLwLYHiqURHti5ZDuiVmAhyxEqpMu) · [run page](https://useharvo.vercel.app/app/runs/59) |
-| Anyone can re-check the whole record | any time | [verify page](https://useharvo.vercel.app/app/verify) or `npm run verify` (below) |
+| The run is published with the CoinGecko numbers, the check results and the written reason, and its hash is posted on chain | 14 Dec 19:30 | [run file](https://github.com/Jennycruzy/harvo-record/blob/data/runs/2026-12-14/1930.json) · [receipt memo](https://solscan.io/tx/5Fqvmibb6ojLWENsraLsgjRmh4nWCKQZqVx5QGUyDkbeXbSucntRf8PoFuRQLwLYHiqURHti5ZDuiVmAhyxEqpMu) · [run page](https://useharvo.com/app/runs/59) |
+| Anyone can re-check the whole record | any time | [verify page](https://useharvo.com/app/verify) or `npm run verify` (below) |
 
 The reason the agent wrote for run 59, from the recorded numbers only:
 
@@ -58,7 +58,7 @@ How many people is that? About 1 in 20 active Solana traders is holding a crypto
 
 ## Check it yourself, no money, no keys
 
-**In the browser:** open [/app/verify](https://useharvo.vercel.app/app/verify) and press **Check every run**, or open [Try it on any wallet](https://useharvo.vercel.app/app/dry-run) and press one of the three public sample wallets. Harvo reads the wallet from CoinGecko, picks its biggest harvestable loss and simulates the real transaction on mainnet. The page says **SIMULATED, NOTHING SENT** and lists every check.
+**In the browser:** open [/app/verify](https://useharvo.com/app/verify) and press **Check every run**, or open [Try it on any wallet](https://useharvo.com/app/dry-run) and press one of the three public sample wallets. Harvo reads the wallet from CoinGecko, picks its biggest harvestable loss and simulates the real transaction on mainnet. The page says **SIMULATED, NOTHING SENT** and lists every check.
 
 **From a clone, three commands** (Node 22, no keys, nothing is sent):
 
@@ -164,7 +164,7 @@ From `npm run stats`, on 15 Dec 2026 (19:08 UTC), read from the published run fi
 | Missed slots | 0 |
 | Loss booked | $5.77 |
 
-The live count is on [/app/runs](https://useharvo.vercel.app/app/runs).
+The live count is on [/app/runs](https://useharvo.com/app/runs).
 <!-- stats:end -->
 
 Also in the record, as they happened:
