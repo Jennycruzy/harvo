@@ -4,6 +4,7 @@ import { Chip } from "@/components/Chip";
 import { DayStrip } from "@/components/DayStrip";
 import { HeroForm } from "@/components/HeroForm";
 import { WHY_EVERY_30 } from "@agent/cadence";
+import { TokenAddress } from "@/components/TokenAddress";
 import { WatchedLine } from "@/components/WatchedLine";
 import { OwnWork } from "@/components/OwnWork";
 import { RoundTrip } from "@/components/RoundTrip";
@@ -81,6 +82,7 @@ export default async function Landing() {
             </p>
             <OwnWork />
             <HeroForm />
+            <TokenAddress />
             <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
               <span>Read only. No signing to look.</span>
               <span>Prices and your cost from <b className="text-ink">CoinGecko</b></span>
