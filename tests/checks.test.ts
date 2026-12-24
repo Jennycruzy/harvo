@@ -172,6 +172,8 @@ describe("runChecks", () => {
   it("fails when the agent pays too much, and allows rent for a new destination account", () => {
     const i = good();
     i.post.set(AGENT, sys(97_000_000n));
+    expect(failing(i)).not.toContain("agent_cost"); // exactly the limit, 0.003 SOL
+    i.post.set(AGENT, sys(96_999_999n));
     expect(failing(i)).toContain("agent_cost");
     expect(failing({ ...i, destAtaCreated: true })).not.toContain("agent_cost");
   });

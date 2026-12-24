@@ -11,6 +11,10 @@ export const revalidate = 300;
 export const metadata: Metadata = { title: "$HARVO burns · Harvo", description: "Every $HARVO buyback and burn, with its transaction on Solana." };
 
 const coins = (n: number) => Math.floor(n).toLocaleString("en-US");
+/** Every $HARVO there was at launch. */
+const STARTING_SUPPLY = 1_000_000_000;
+/** Rounded down, so it never says more than was burned. */
+const share = (n: number) => `${(Math.floor((n / STARTING_SUPPLY) * 10_000) / 100).toFixed(2)}%`;
 const sol = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 3 })} SOL`;
 
 export default async function Burns() {
@@ -28,7 +32,7 @@ export default async function Burns() {
                 <span className="nowrap block text-[clamp(40px,11.5vw,136px)] font-black leading-[0.9] tracking-[-0.05em]" data-testid="burned-total">{coins(total)}</span>
                 <span className="mt-4 block text-2xl font-extrabold sm:text-3xl">$HARVO burned by the team</span>
               </h1>
-              <p className="mt-4 max-w-xl text-lg text-white/85">Removed from the supply for good. {coins(data.supply)} $HARVO remain.</p>
+              <p className="mt-4 max-w-xl text-lg text-white/85"><b className="text-white" data-testid="burned-share">{share(total)} of the starting supply</b>, removed for good. {coins(data.supply)} $HARVO remain.</p>
             </>
           ) : (
             <><h1 id="burned" className="text-4xl font-black sm:text-6xl">$HARVO burns</h1><p className="mt-4 text-lg">Solana did not answer just now, so the burns cannot be shown. Reload in a minute.</p></>

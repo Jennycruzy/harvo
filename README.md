@@ -101,7 +101,7 @@ close the agent's coin account
 memo
 ```
 
-Before it is sent, the transaction is simulated on mainnet and seven checks must pass: no error; at least 99% comes back, or the share the owner approved; your SOL is unchanged; the agent keeps nothing; the only thing leaving your accounts is the one transfer; nothing else is debited and only expected programs run; the agent pays no more than 0.002 SOL. Each leg has at most 0.5% slippage, so two legs still return at least 99%.
+Before it is sent, the transaction is simulated on mainnet and seven checks must pass: no error; at least 99% comes back, or the share the owner approved; your SOL is unchanged; the agent keeps nothing; the only thing leaving your accounts is the one transfer; nothing else is debited and only expected programs run; the agent pays no more than 0.003 SOL. Each leg has at most 0.5% slippage, so two legs still return at least 99%.
 
 ## How CoinGecko API is used
 

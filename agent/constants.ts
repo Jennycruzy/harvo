@@ -23,7 +23,7 @@ export const LIMITS = {
   /** Largest trade as percent of the pool reserve. */
   maxPoolSharePct: 0.5,
   /** Fee plus rent the agent may pay in one harvest, lamports. */
-  maxAgentCostLamports: 2_000_000,
+  maxAgentCostLamports: 3_000_000,
   /** Rent for a new 165-byte token account, paid by the agent when it creates the owner's destination account. */
   newTokenAccountRentLamports: 2_039_280,
   /** Share of the sold value that must come back, percent. */
