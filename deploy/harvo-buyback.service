@@ -1,0 +1,14 @@
+[Unit]
+Description=Harvo: buy HARVO with creator fees and burn it
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=__ENV_FILE__
+ExecStart=/usr/bin/env node --import tsx agent/buyback-cli.ts
+User=__RUN_USER__
+MemoryMax=300M
+TimeoutStartSec=240
+Nice=5

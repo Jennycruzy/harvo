@@ -1,0 +1,9 @@
+[Unit]
+Description=Harvo: look for a buyback every hour, at a minute nobody can plan for
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=50min
+
+[Install]
+WantedBy=timers.target

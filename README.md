@@ -151,6 +151,19 @@ Every permission starts with a cost limit of 1%. Pools for newer coins charge mo
 
 Every harvest that landed, booked a loss and left the coin in the wallet has its own card at `/h/<run>`, drawn as a torn ticket: the loss comes off, the coin stays. The page and its 1200 by 630 picture are made from the run file, so the figures are the recorded ones. A card names no wallet, and one from the demo wallet says so.
 
+## Buyback and burn of $HARVO
+
+Half of the creator fees are for buying $HARVO and burning it. `agent/buyback.ts` does this with a wallet of its own, apart from the agent's, that holds nothing else. It sends nothing until that wallet is named in `agent/constants.ts` and `BUYBACK_LIVE=1` is set.
+
+- It buys an exact number of coins from the coin's own pool and burns all of them in the same transaction.
+- A run spends at most 0.5 SOL, and less when the buy could cost over 2.5% against the pool price. It does not buy when the price is more than 5% above CoinGecko's.
+- Every transaction is simulated first: the supply must fall by exactly the coins bought and the wallet may pay no more than planned.
+- When the coin has a fee split on pump.fun, a run pays the split out first. That instruction is open to anyone and can only send to the wallets written in the split.
+
+The wallet needs about 0.03 SOL to start with, for network fees. A run that cannot pay out or buy as planned ends as failed.
+
+`/burns` lists every burn, read from Solana. Only burns signed by the buyback wallet, and the two signed by hand before it, are counted.
+
 ## Rule packs and country choice
 
 The 31-day pack trades twice, so its cost limit stays at 1% whatever the permission says.
