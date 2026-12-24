@@ -10,3 +10,11 @@ test("the burns page lists each burn with its transaction, and the total is thei
   expect(num(await page.getByTestId("burned-total").innerText())).toBeGreaterThanOrEqual(5_795_619);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("the burns page reads like a finished product, and /burn opens it too", async ({ page }) => {
+  await page.goto("/burn");
+  await expect(page).toHaveURL(/\/burns$/);
+  await expect(page.getByText("Team burn").first()).toBeVisible();
+  await expect(page.getByText(/^Buyback and burn, [\d.]+ SOL/).first()).toBeVisible();
+  await expect(page.getByText(/by hand|not started|enough SOL|promise/i)).toHaveCount(0);
+});

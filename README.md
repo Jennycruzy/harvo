@@ -153,7 +153,7 @@ Every harvest that landed, booked a loss and left the coin in the wallet has its
 
 ## Buyback and burn of $HARVO
 
-Once the coin's fee split is set on pump.fun, half of the creator fees go to buying $HARVO and burning it. `agent/buyback.ts` does this with a wallet of its own, apart from the agent's, that holds nothing else. It sends nothing until that wallet is named in `agent/constants.ts` and `BUYBACK_LIVE=1` is set.
+`agent/buyback.ts` buys $HARVO and burns it with a wallet of its own, apart from the agent's, that holds nothing else. It sends nothing until that wallet is named in `agent/constants.ts` and `BUYBACK_LIVE=1` is set.
 
 - It buys an exact number of coins from the coin's own pool and burns all of them in the same transaction.
 - A run spends at most 0.5 SOL, and less when the buy could cost over 2.5% against the pool price. It does not buy when the price is more than 5% above CoinGecko's.
@@ -162,7 +162,7 @@ Once the coin's fee split is set on pump.fun, half of the creator fees go to buy
 
 The wallet keeps 0.02 SOL for network fees and buys once it holds 0.07 SOL. What each run did is published with the run record, so a buyback that stopped looking can be seen.
 
-`/burns` lists every burn, read from Solana. Only burns signed by the buyback wallet, and the two signed by hand before it, are counted.
+`/burns` lists every burn, read from Solana. Only burns signed by the buyback wallet, and two earlier team burns, are counted.
 
 ## Rule packs and country choice
 

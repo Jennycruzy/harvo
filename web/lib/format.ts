@@ -20,6 +20,12 @@ export const utcStamp = (iso: string): string => {
   return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} UTC`;
 };
 
+/** "24 Dec 2026, 16:25 UTC" */
+export const utcDay = (iso: string): string => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, ${d.toISOString().slice(11, 16)} UTC`;
+};
+
 export type ChipKind = "green" | "grey" | "red" | "amber";
 
 export function chipFor(code: string): { kind: ChipKind; label: string } {

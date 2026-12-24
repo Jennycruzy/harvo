@@ -17,6 +17,9 @@ const nextConfig = {
     config.resolve.extensionAlias = { ".js": [".ts", ".tsx", ".js"] };
     return config;
   },
+  async redirects() {
+    return [{ source: "/burn", destination: "/burns", permanent: false }];
+  },
   /** The filtered runs list and the setup-day replay keep their old addresses but are served from cached pages. */
   async rewrites() {
     // beforeFiles: the plain /app/runs and /app/replay pages exist, so these must be tried before them.
