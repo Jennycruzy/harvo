@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 .env*
 !.env.example
 dist/
@@ -11,3 +11,4 @@ playwright-report/
 .vercel/
 health.json
 tsconfig.tsbuildinfo
+*.key

@@ -33,6 +33,7 @@ if grep -q "^BUYBACK_KEYPAIR_PATH=." "$ENV_FILE"; then
   done
 fi
 systemctl daemon-reload
+[ -f "$UNIT_DIR/harvo-buyback.timer" ] && echo "buyback installed. Start it with: systemctl enable --now harvo-buyback.timer"
 if [ "$START" = "--start" ]; then
   systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer harvo-listen.service
 else

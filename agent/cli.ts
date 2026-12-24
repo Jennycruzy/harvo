@@ -8,6 +8,8 @@ import { CgClient } from "./cg.js";
 import { loadEnvFile, need } from "./env.js";
 import { scanGrants } from "./grants.js";
 import { health } from "./health.js";
+import { publishState, readState, stateProblems, statePath } from "./buybackstate.js";
+import { BUYBACK_WALLET } from "./constants.js";
 import { publishRuns } from "./publish.js";
 import { connection, loadKeypair } from "./rpc.js";
 import { dailyNote, parseModels } from "./note.js";
@@ -60,6 +62,7 @@ async function main() {
       watch: () => watchSamples({ wallets: SAMPLE_WALLETS, budgetMs: 75_000, dry: (address) => dryRun(c, new CgClient(need("CG_API_KEY")), address) }),
       writeNote: (facts) => dailyNote(facts, process.env.OPENROUTER_API_KEY ? { apiKey: process.env.OPENROUTER_API_KEY, models: parseModels(process.env.NOTE_MODEL), timeoutMs: 20_000 } : undefined),
     });
+    try { publishState(dataDir); } catch (e) { console.error(`buyback state not published: ${(e as Error).message}`); }
     const pushed = publishRuns(dataDir, branch, `Add run ${f.n}`, IDENTITY);
     console.log(`run ${f.n} ${f.mode} recorded${pushed ? " and published" : ""}; coins: ${f.owners.flatMap((o) => o.coins.map((x) => `${x.symbol}=${x.code}`)).join(" ") || "none"}`);
   } else if (cmd === "watchdog") {
@@ -70,6 +73,7 @@ async function main() {
     console.log(r.missed ? `missed slot recorded as run ${r.missed.n}` : `last run ${Math.round(r.ageMin ?? 0)} minutes ago`);
   } else if (cmd === "health") {
     const h = await health(c, dataDir, ownersDir);
+    if (BUYBACK_WALLET) h.problems.push(...stateProblems(readState(statePath(dataDir))));
     const out = process.env.HEALTH_FILE ?? "health.json";
     mkdirSync(join(out, ".."), { recursive: true });
     writeFileSync(out, JSON.stringify(h, null, 2) + "\n");

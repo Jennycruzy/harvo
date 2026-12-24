@@ -49,7 +49,8 @@ export default async function Burns() {
           </section>
           <section aria-labelledby="how">
             <h2 id="how" className="text-3xl font-black tracking-tight">How it works</h2>
-            <p className="mt-4 text-muted">When people trade $HARVO, a small creator fee comes to Harvo. Half of it is for buying $HARVO and burning it.</p>
+            <p className="mt-4 text-muted">When people trade $HARVO, a small creator fee comes to Harvo. {data?.split ? "Half of it buys $HARVO and burns it, and pump.fun does not let Harvo change that." : "The plan is for half of it to buy $HARVO and burn it. That has not started yet."}</p>
+            {data?.state ? <p className="mt-3 text-muted" data-testid="buyback-look">It looks about once an hour and buys when there is enough SOL. Last look: {utcStamp(data.state.checkedAt)}.</p> : null}
             {BUYBACK_WALLET ? <p className="mt-3 text-muted">A wallet used for nothing else does this on its own. Every coin it buys is burned in the same transaction. <a href={`https://solscan.io/account/${BUYBACK_WALLET}`} target="_blank" rel="noreferrer">See the wallet ↗</a></p> : null}
             <p className="mt-3 text-muted">The numbers here come straight from Solana. A burn makes fewer coins. It does not promise anything about the price.</p>
             <TokenAddress />

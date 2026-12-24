@@ -40,10 +40,10 @@ export const LIMITS = {
   minListedLossUsd: 1,
 } as const;
 
-/** The wallet that made $HARVO. The buyback never runs on it, because it burns every $HARVO in the wallet it runs on. */
+/** The wallet that made $HARVO. The buyback never runs on it. */
 export const HARVO_CREATOR = "EMDZjuhibSCod2EnhQRW2AJC4Qt77L8oCZeQwvB8Zjvk";
-/** The wallet that buys and burns on its own, used for nothing else. Null until it is set up. */
-export const BUYBACK_WALLET: string | null = null;
+/** The wallet that buys and burns on its own, used for nothing else. */
+export const BUYBACK_WALLET: string | null = "HZfYs41J4ruXav7jY52Rq1NLXLsexxmB982TuprdmUX9";
 /** Burns signed by hand, before the automatic ones. */
 export const HAND_BURNS: string[] = [
   "4yp67JpCeTH7rwDtHagRBM6begW3CtXCKaKEHCArmFHjJ8tdPGsuPeCL6q6NnAs3iMmupC1rwbcczhwQ82xN3FFi",

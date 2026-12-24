@@ -10,7 +10,7 @@ import { mapLimit } from "@agent/pool";
 import { env } from "./env";
 
 /** Run files come from DATA_DIR when set (local or server), otherwise from the data branch on GitHub. */
-async function readText(rel: string): Promise<string | null> {
+export async function readText(rel: string): Promise<string | null> {
   const dir = env("DATA_DIR");
   if (dir) {
     const p = join(dir, rel);

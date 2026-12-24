@@ -1,5 +1,6 @@
 import { createAssociatedTokenAccountIdempotentInstruction, createBurnCheckedInstruction, createCloseAccountInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync, NATIVE_MINT, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { ComputeBudgetProgram, Connection, Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import bs58 from "bs58";
 import { AGENT_ADDRESS, HARVO_CREATOR, HARVO_MINT, MEMO_PROGRAM } from "./constants.js";
 import { buyExactIx, feePayoutIxs, readFeeSplit, readPool, type PoolState } from "./pumpfees.js";
 import { sendChecked } from "./send.js";
@@ -24,14 +25,22 @@ export const BUYBACK = {
   maxAbovePct: 5,
   /** Network fee and account rent a buy may cost on top of the amount spent. */
   maxExtra: LAMPORTS / 250n,
+  /** The most a fee payout may cost the wallet: the network fee and the rent of one account. */
+  maxPayoutCost: (LAMPORTS * 3n) / 1000n,
+  /** The buyback wallet's part of the creator fees, in hundredths of a percent. */
+  shareBps: 5000,
 } as const;
 export const HARVO_DECIMALS = 6;
 export const BUYBACK_MEMO = "harvo buyback and burn";
 
+/** The first line of an error. An address with a key in it can sit inside a network error, so links are left out. */
+export const reasonOf = (e: unknown): string => ((e as Error)?.message || (e as Error)?.name || "unknown error").split("\n")[0]!.replace(/https?:\S+/g, "(address)");
+
 /** What to spend from this balance: everything above the reserve up to the cap, or nothing while it is too little. */
-export function spendFrom(balance: bigint): bigint {
+export function spendFrom(balance: bigint, cap: bigint = BUYBACK.max): bigint {
   const free = balance - BUYBACK.reserve;
-  return free < BUYBACK.min ? 0n : free > BUYBACK.max ? BUYBACK.max : free;
+  const most = cap < BUYBACK.max ? cap : BUYBACK.max;
+  return free < BUYBACK.min || most < BUYBACK.min ? 0n : free > most ? most : free;
 }
 
 /** Coins to ask for so that `maxSol` surely covers them with their fees. */
@@ -107,12 +116,24 @@ export function simProblem(s: SimResult, wallet: string, spend: bigint, burn: bi
   return null;
 }
 
-/** The buyback burns every $HARVO in its wallet, so it only runs on a wallet that is nobody's. */
+/** The buyback spends all the SOL its wallet gets, so it only runs on a wallet that is nobody's. */
 export function walletProblem(wallet: string): string | null {
   return wallet === HARVO_CREATOR || wallet === AGENT_ADDRESS ? "this wallet is used for something else; the buyback needs its own" : null;
 }
 
+/** What is wrong with the fee split on chain, or null. It cannot be changed once set, so it is checked at every run. */
+export function splitProblem(shares: Array<{ address: PublicKey; bps: number }>, wallet: string): string | null {
+  const bps = shares.filter((s) => s.address.toBase58() === wallet).reduce((n, s) => n + s.bps, 0);
+  return bps === BUYBACK.shareBps ? null : `the fee split gives this wallet ${bps / 100}%, not ${BUYBACK.shareBps / 100}%`;
+}
+
 export interface BuybackResult {
+  /** The coin has a fee split that names this wallet for its half. */
+  split: boolean;
+  /** The burn sent, landed or not; the burns page checks it on chain. */
+  sent: string | null;
+  /** There was enough SOL to buy, and no buy was made. */
+  held: boolean;
   paidOut: string | null;
   bought: { signature: string; status: string; solAtMost: string; burned: string } | null;
   said: string;
@@ -121,9 +142,9 @@ export interface BuybackResult {
 }
 
 /** One run: pay out the creator fees when the coin has a fee split, then buy and burn with what is there. */
-export async function runBuyback(o: { connection: Connection; wallet: PublicKey; key: Keypair | null; prices: () => Promise<{ solUsd: number; coinUsd: number }> }): Promise<BuybackResult> {
+export async function runBuyback(o: { connection: Connection; wallet: PublicKey; key: Keypair | null; cap?: bigint; beforeSend?: (signature: string) => void; prices: () => Promise<{ solUsd: number; coinUsd: number }> }): Promise<BuybackResult> {
   const { connection: c, wallet, key } = o;
-  const out: BuybackResult = { paidOut: null, bought: null, said: "", failed: false };
+  const out: BuybackResult = { split: false, sent: null, held: false, paidOut: null, bought: null, said: "", failed: false };
   const say = (text: string, failed = false): BuybackResult => {
     out.said = `${out.said} ${text}`.trim();
     out.failed ||= failed;
@@ -136,18 +157,25 @@ export async function runBuyback(o: { connection: Connection; wallet: PublicKey;
   // A payout that fails is reported, and never stops the buy that follows.
   try {
     const split = await readFeeSplit(c, mint);
-    if (split && split.waiting >= BUYBACK.min) {
+    const wrongSplit = split ? splitProblem(split.shares, wallet.toBase58()) : null;
+    out.split = Boolean(split) && !wrongSplit;
+    if (wrongSplit) say(`No payout: ${wrongSplit}.`, true);
+    else if (split && split.waiting >= BUYBACK.min) {
       const { blockhash } = await c.getLatestBlockhash("confirmed");
       const tx = new VersionedTransaction(new TransactionMessage({ payerKey: wallet, recentBlockhash: blockhash, instructions: feePayoutIxs(wallet, mint, split) }).compileToV0Message());
-      const sim = await c.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true });
+      const before = BigInt(await c.getBalance(wallet, "confirmed"));
+      const sim = await c.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, accounts: { encoding: "base64", addresses: [wallet.toBase58()] } });
+      const after = sim.value.accounts?.[0]?.lamports;
       if (sim.value.err) say(`The fee payout did not pass its simulation: ${JSON.stringify(sim.value.err)}.`, true);
+      else if (after === undefined || before - BigInt(after) > BUYBACK.maxPayoutCost) say("The fee payout would cost this wallet more than it should.", true);
       else if (key) out.paidOut = (await sendChecked(c, key, tx)).signature;
     }
   } catch (e) {
-    say(`The fee payout failed: ${(e as Error).message.split("\n")[0]!.replace(/https?:\S+/g, "(address)")}.`, true);
+    say(`The fee payout failed: ${reasonOf(e)}.`, true);
   }
-  let maxSol = spendFrom(BigInt(await c.getBalance(wallet, "confirmed")));
-  if (maxSol === 0n) return say("Not enough SOL for a buy yet.");
+  let maxSol = spendFrom(BigInt(await c.getBalance(wallet, "confirmed")), o.cap);
+  if (maxSol === 0n) return say(o.cap !== undefined && o.cap < BUYBACK.min ? "The limit for one run is below the smallest buy." : "Not enough SOL for a buy yet.");
+  out.held = true;
   const { solUsd, coinUsd } = await o.prices();
   const pool = await readPool(c, mint);
   let coins = 0n;
@@ -163,7 +191,17 @@ export async function runBuyback(o: { connection: Connection; wallet: PublicKey;
   const bad = simProblem(await simulateBuyBurn(c, wallet, b), wallet.toBase58(), maxSol, coins);
   if (bad) return say(`No buy: ${bad}.`, true);
   if (!key) return say(`Would spend at most ${Number(maxSol) / 1e9} SOL and burn ${Number(coins) / 10 ** HARVO_DECIMALS} HARVO. Nothing was sent.`);
-  const sent = await sendChecked(c, key, b.tx);
+  // Its signature is written down before it goes out, so a run that is cut off cannot lose a burn from the list.
+  b.tx.sign([key]);
+  out.sent = bs58.encode(b.tx.signatures[0]!);
+  o.beforeSend?.(out.sent);
+  let sent: Awaited<ReturnType<typeof sendChecked>>;
+  try {
+    sent = await sendChecked(c, key, b.tx);
+  } catch (e) {
+    return say(`The buy was not confirmed: ${reasonOf(e)}.`, true);
+  }
+  out.held = sent.status !== "CONFIRMED";
   out.bought = { ...sent, solAtMost: maxSol.toString(), burned: coins.toString() };
   return say(sent.status === "CONFIRMED" ? "Bought and burned." : "Sent, not confirmed yet.");
 }

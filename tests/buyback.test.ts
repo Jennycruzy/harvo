@@ -1,7 +1,7 @@
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import { readBurn, type ParsedTx } from "../agent/burns.js";
-import { BUYBACK, BUYBACK_MEMO, coinsFor, priceProblem, runBuyback, simProblem, spendFrom, walletProblem, type SimResult } from "../agent/buyback.js";
+import { BUYBACK, BUYBACK_MEMO, coinsFor, priceProblem, runBuyback, simProblem, spendFrom, splitProblem, walletProblem, type SimResult } from "../agent/buyback.js";
 import { AGENT_ADDRESS, HARVO_CREATOR, HARVO_MINT } from "../agent/constants.js";
 import { decodeSplit, poolAddress } from "../agent/pumpfees.js";
 
@@ -9,10 +9,15 @@ const SOL = 1_000_000_000n;
 
 describe("what a buyback spends", () => {
   it("keeps the reserve, waits for enough, and stops at the cap", () => {
-    expect([0n, SOL / 50n, SOL / 20n, (SOL * 7n) / 100n - 1n].map(spendFrom)).toEqual([0n, 0n, 0n, 0n]);
+    expect([0n, SOL / 50n, SOL / 20n, (SOL * 7n) / 100n - 1n].map((b) => spendFrom(b))).toEqual([0n, 0n, 0n, 0n]);
     expect(spendFrom((SOL * 7n) / 100n)).toBe(SOL / 20n);
     expect(spendFrom(SOL / 5n)).toBe(SOL / 5n - BUYBACK.reserve);
     expect(spendFrom(50n * SOL)).toBe(SOL / 2n);
+  });
+  it("can be held to less for one run, never to more", () => {
+    expect(spendFrom(SOL, SOL / 20n)).toBe(SOL / 20n);
+    expect(spendFrom(50n * SOL, 10n * SOL)).toBe(SOL / 2n);
+    expect([0n, -1n].map((x) => spendFrom(SOL, x))).toEqual([0n, 0n]);
   });
   const pool = { coinReserve: 200_000_000_000_000n, solReserve: 95n * SOL };
   it("asks for coins the SOL surely covers, fees and a small price move included", () => {
@@ -50,7 +55,7 @@ describe("what a simulated buyback must show", () => {
 });
 
 describe("the buyback's own wallet", () => {
-  it("never runs on the creator's or the agent's wallet, since it burns everything it finds", async () => {
+  it("never runs on the creator's or the agent's wallet, since it spends all it holds", async () => {
     expect(walletProblem(HARVO_CREATOR)).not.toBeNull();
     expect(walletProblem(AGENT_ADDRESS)).not.toBeNull();
     expect(walletProblem(Keypair.generate().publicKey.toBase58())).toBeNull();
@@ -75,6 +80,12 @@ describe("the fee split", () => {
     expect(decodeSplit(data(0), mint)).toBeNull();
     expect(decodeSplit(data(1, a), mint)).toBeNull();
     expect(decodeSplit(data().subarray(0, 100), mint)).toBeNull();
+  });
+  it("is wrong unless it gives the buyback wallet exactly half", () => {
+    const w = b.toBase58();
+    expect(splitProblem([{ address: a, bps: 5000 }, { address: b, bps: 5000 }], w)).toBeNull();
+    expect(splitProblem([{ address: a, bps: 10_000 }], w)).toMatch(/0%/);
+    expect(splitProblem([{ address: a, bps: 4000 }, { address: b, bps: 6000 }], w)).toMatch(/60%/);
   });
   it("finds the coin's real pool", () => expect(poolAddress(mint).toBase58()).toBe("AH7Cyi853HAvhdHd7JVgXj4GFFS2mzuo9fSRvSXuNJiq"));
 });
