@@ -78,3 +78,20 @@ describe("listBlocks", () => {
     expect(more.every((b) => b.kind !== "run")).toBe(true);
   });
 });
+
+describe("a stopped permission", () => {
+  const day = (n: number, codes: string[]) => run(n, `2026-12-24T${String(n).padStart(2, "0")}:00:00Z`, codes);
+  it("gets one card when it happens, and later runs that only repeat it fold away", () => {
+    const b = blocksOf([day(5, ["REVOKED", "NOTHING_TO_DO"]), day(4, ["REVOKED", "NOTHING_TO_DO"]), day(3, ["REVOKED", "NOTHING_TO_DO"]), day(2, ["NOTHING_TO_DO", "NOTHING_TO_DO"])]);
+    expect(b.map((x) => (x.kind === "run" ? `card ${x.run.n}` : `quiet ${x.runs.map((r) => r.n).join()}`))).toEqual(["quiet 5,4", "card 3", "quiet 2"]);
+  });
+  it("still shows a second coin that stops later", () => {
+    const b = blocksOf([day(3, ["REVOKED", "REVOKED"]), day(2, ["REVOKED", "NOTHING_TO_DO"]), day(1, ["REVOKED", "NOTHING_TO_DO"])]);
+    expect(b[0]).toMatchObject({ kind: "run", run: { n: 3 } });
+  });
+  it("leaves the recorded outcome as it was", () => {
+    const b = blocksOf([day(3, ["REVOKED"]), day(2, ["REVOKED"])]);
+    expect(b[0]).toMatchObject({ kind: "quiet" });
+    expect(b[0]!.kind === "quiet" && b[0]!.runs[0]!.owners[0]!.coins[0]!.code).toBe("REVOKED");
+  });
+});

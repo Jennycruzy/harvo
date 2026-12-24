@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const n = Number(q.get("n"));
     const hash = q.get("hash") ?? "";
     if (!/^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(sig) || !Number.isInteger(n) || !/^[0-9a-f]{64}$/.test(hash)) return json({ error: "Bad request." }, 400);
-    const tx = await rpc().getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+    const tx = await rpc().getTransaction(sig, { maxSupportedTransactionVersion: 1, commitment: "confirmed" });
     const logs = tx?.meta?.logMessages ?? [];
     return json({ found: Boolean(tx) && !tx?.meta?.err, matches: logs.join("\n").includes(`harvo run ${n} ${hash}`) });
   } catch (e) {

@@ -1,3 +1,4 @@
+import { MAX_COST_PCT } from "@agent/limits";
 import { cgClient, rpc } from "@/lib/server/clients";
 import { dryRun, reasonOptions } from "@/lib/server/dryrun";
 import { json, limited } from "@/lib/server/http";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
       const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
       try {
         send({ step: "Starting a read-only simulation. Nothing will be sent." });
-        const result = await dryRun(rpc(), cgClient(), wallet, undefined, reasonOptions(), await resetsFor(wallet.trim()), (step) => send({ step }));
+        const result = await dryRun(rpc(), cgClient(), wallet, undefined, reasonOptions(), await resetsFor(wallet.trim()), (step) => send({ step }), MAX_COST_PCT);
         send({ result });
       } catch (e) {
         console.error("dry run stream error:", (e as Error).message?.replace(/api-key=[^&\s]+/g, "api-key=…"));

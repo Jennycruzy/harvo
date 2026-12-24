@@ -5,6 +5,7 @@ import { settingsHash } from "@agent/hash";
 import type { OwnerFile } from "@agent/owners";
 import { spentCoins } from "@agent/topup";
 import type { RunFile, RunIndex } from "@agent/record";
+import { REPAIR_WINDOW, sentHarvest, snapshotEntries } from "@agent/pick";
 import { mapLimit } from "@agent/pool";
 import { env } from "./env";
 
@@ -24,6 +25,37 @@ async function readText(rel: string): Promise<string | null> {
     next: { revalidate: 60 },
   });
   return res.ok ? res.text() : null;
+}
+
+/**
+ * The record as it is this second. Files read by branch name can be minutes old, so this asks GitHub for the newest
+ * commit and reads the files of that commit, which can never be stale.
+ */
+export async function freshReader(): Promise<(rel: string) => Promise<string | null>> {
+  const repo = env("DATA_REPO");
+  if (env("DATA_DIR") || !repo) return readText;
+  const branch = env("DATA_BRANCH") ?? "data";
+  const refs = await fetch(`https://github.com/${repo}/info/refs?service=git-upload-pack`, { cache: "no-store" });
+  const sha = refs.ok ? (await refs.text()).match(new RegExp(`([0-9a-f]{40}) refs/heads/${branch}\\b`))?.[1] : undefined;
+  if (!sha) return readText;
+  return async (rel) => {
+    const r = await fetch(`https://raw.githubusercontent.com/${repo}/${sha}/${rel}`, { cache: "no-store" });
+    return r.ok ? r.text() : null;
+  };
+}
+
+/** The first run that checked this wallet under the permission with this settings hash, among the newest runs since it was signed. */
+export async function firstRunFor(owner: string, hash: string, since: number): Promise<RunFile | null> {
+  const read = await freshReader();
+  const t = await read("runs/index.json");
+  if (!t) return null;
+  const recent = (JSON.parse(t) as RunIndex).runs.slice(-4).filter((e) => Date.parse(e.slot) >= Math.max(since, Date.now() - 3_600_000) && !e.missed);
+  for (const e of recent) {
+    const f = await read(e.file);
+    const run = f ? (JSON.parse(f) as RunFile) : null;
+    if (run?.owners.some((o) => o.owner === owner && o.settingsHash === hash)) return run;
+  }
+  return null;
 }
 
 /** The index changes every half hour, so it is kept for a minute; concurrent readers share one read. */
@@ -59,25 +91,42 @@ function readRunFile(file: string): Promise<RunFile | null> {
 
 const READ_AT_ONCE = 8;
 
+/** When a run beyond the kept index was last looked for; anyone can ask for one, so it is done at most every ten seconds. */
+let lookedAhead = 0;
+
 export async function loadRun(n: number): Promise<RunFile | null> {
-  const entry = (await loadIndex()).runs.find((r) => r.n === n);
-  return entry ? readRunFile(entry.file) : null;
+  const index = (await loadIndex()).runs;
+  const entry = index.find((r) => r.n === n);
+  if (entry) return readRunFile(entry.file);
+  // A run published a moment ago may not be in the kept index yet.
+  const last = index.at(-1)?.n ?? 0;
+  if (n <= last || n > last + 5 || Date.now() - lookedAhead < 10_000) return null;
+  lookedAhead = Date.now();
+  const read = await freshReader();
+  const t = await read("runs/index.json");
+  const fresh = t ? (JSON.parse(t) as RunIndex).runs.find((r) => r.n === n) : undefined;
+  const f = fresh ? await read(fresh.file) : null;
+  return f ? (JSON.parse(f) as RunFile) : null;
 }
 
-export async function loadAllRuns(limit = 200): Promise<RunFile[]> {
-  const idx = (await loadIndex()).runs.slice(-limit);
-  return (await mapLimit(idx, READ_AT_ONCE, (e) => readRunFile(e.file))).filter((r): r is RunFile => r !== null);
+export async function loadEntries(entries: Array<{ file: string }>): Promise<RunFile[]> {
+  return (await mapLimit(entries, READ_AT_ONCE, (e) => readRunFile(e.file))).filter((r): r is RunFile => r !== null);
 }
 
-/** The index and the run files it lists, read once together, so counters built from it always agree. */
+/** One run and the later ones that may have posted its receipt again. */
+export async function loadRunWithRepairs(run: RunFile): Promise<RunFile[]> {
+  const later = (await loadIndex()).runs.filter((e) => e.n > run.n && e.n <= run.n + REPAIR_WINDOW);
+  return [run, ...(await loadEntries(later))];
+}
+
+/** The whole index and the run files the counters need, read once together, so counters built from it always agree. */
 export interface Snapshot {
   index: RunIndex["runs"];
   runs: RunFile[];
 }
-export async function loadSnapshot(limit = 1000): Promise<Snapshot> {
-  const index = (await loadIndex()).runs.slice(-limit);
-  const runs = (await mapLimit(index, READ_AT_ONCE, (e) => readRunFile(e.file))).filter((r): r is RunFile => r !== null);
-  return { index, runs };
+export async function loadSnapshot(newest = 300): Promise<Snapshot> {
+  const index = (await loadIndex()).runs;
+  return { index, runs: await loadEntries(snapshotEntries(index, newest)) };
 }
 
 /** The grant of the owner in the latest run, read from owners/ in the record. Null when there is none or it does not match its hash. */
@@ -96,8 +145,7 @@ export async function loadLiveGrant(): Promise<OwnerFile | null> {
 
 /** Only the runs that sent a harvest, found from the index so the rest are never fetched. */
 export async function loadHarvestRuns(): Promise<RunFile[]> {
-  const wanted = (await loadIndex()).runs.filter((e) => e.codes.HARVESTED || e.codes.PENDING);
-  return (await mapLimit(wanted, READ_AT_ONCE, (e) => readRunFile(e.file))).filter((r): r is RunFile => r !== null);
+  return loadEntries((await loadIndex()).runs.filter(sentHarvest));
 }
 
 /** One owner's grant from owners/ in the record, or null when there is none or it does not match its hash. */

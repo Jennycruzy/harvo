@@ -3,7 +3,8 @@ import type { CgClient } from "./cg.js";
 import { AGENT_ADDRESS } from "./constants.js";
 import { screen, sentenceFor, type Numbers } from "./decide.js";
 import { prepareHarvest } from "./harvest.js";
-import { readTokenAccount } from "./onchain.js";
+import { limitNeeded, MAX_COST_PCT, STANDARD_COST_PCT } from "./limits.js";
+import { readTokenAccount, withChainAuthorities } from "./onchain.js";
 import type { CoinRecord } from "./record.js";
 import type { CgRef, Settings } from "./types.js";
 import { dipWindow, rangeText, type DipWindow } from "./dip.js";
@@ -19,6 +20,17 @@ export interface DryRunSteps {
   similar: { pick: Similar | null; refs: CgRef[]; error?: string; categories?: string[]; /** The coin's own CoinGecko category names. */ own?: string[]; /** The three deepest coins that were looked at and set aside, with the check that stopped each. */ rejected?: Rejected[] } | null;
   /** The dip in the last 24 hours and the typical daily range, from CoinGecko hourly candles. */
   dip: { window: DipWindow; pool: string; refs: CgRef[]; error?: string } | null;
+}
+
+export interface CostView {
+  pct: number;
+  usd: number;
+  /** The most it could cost once slippage is counted. */
+  worstPct: number;
+  /** The smallest cost limit that lets it through, or null when it is above the highest one. */
+  limitPct: number | null;
+  soldUsd: number;
+  lossUsd: number;
 }
 
 export interface DryRunTry {
@@ -43,6 +55,8 @@ export interface DryRunResult {
   steps: DryRunSteps;
   /** Plain-English reason for the result, written after it was decided. */
   reason: Reason | null;
+  /** What the round trip costs and the cost limit it needs. Null when there was no quote. */
+  cost?: CostView | null;
   harvest: Pick<CoinRecord, "quote" | "checks" | "sim" | "before" | "after"> | null;
   refs: CgRef[];
   at: string;
@@ -51,26 +65,27 @@ export interface DryRunResult {
 /** How many coins are simulated before the walk stops, to keep the page fast. */
 export const MAX_DRY_RUN_COINS = 4;
 
-type CoinResult = Pick<DryRunResult, "outcome" | "harvest">;
+type CoinResult = Pick<DryRunResult, "outcome" | "harvest" | "cost">;
 
 /** Called as each step of the dry run starts, in plain words, so a page can show progress. */
 export type OnStep = (message: string) => void;
 
-async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: PortfolioRow, onStep: OnStep = () => {}): Promise<CoinResult> {
+async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: PortfolioRow, onStep: OnStep = () => {}, maxCostPct = STANDARD_COST_PCT): Promise<CoinResult> {
   onStep(`${picked.symbol}: reading its price and your cost from CoinGecko`);
-  const settings: Settings = { owner: pf.wallet, coins: [], thresholdPct: 5, minLossUsd: 0.5, maxCostPct: 1, country: "US" };
+  const settings: Settings = { owner: pf.wallet, coins: [], thresholdPct: 5, minLossUsd: 0.5, maxCostPct, country: "US" };
   const coin = { mint: picked.mint, symbol: picked.symbol, decimals: picked.decimals, ata: picked.ata, budget: picked.balanceRaw, pack: "same" as const };
   settings.coins.push(coin);
   const onchain = await readTokenAccount(c, picked.ata);
   const balance = onchain.balance;
   const sol = (await cg.solUsd()).json.solana.usd;
+  const { info } = await withChainAuthorities(c, picked.mint, parseInfo(await cg.tokenInfo(picked.mint)));
   const s = screen({
     settings,
     coin,
     agent: AGENT_ADDRESS,
     // The real flow signs the permission first. Here the permission is placed inside the simulated transaction.
     onchain: { delegate: AGENT_ADDRESS, delegatedAmount: balance, balance },
-    cg: { avgCostUsd: picked.avgCostUsd, priceUsd: picked.priceUsd, info: parseInfo(await cg.tokenInfo(picked.mint)), poolReserveUsd: picked.poolReserveUsd },
+    cg: { avgCostUsd: picked.avgCostUsd, priceUsd: picked.priceUsd, info, poolReserveUsd: picked.poolReserveUsd },
     harvestedToday: false,
     spentRaw: 0n,
   });
@@ -79,19 +94,45 @@ async function simulateCoin(c: Connection, cg: CgClient, pf: Portfolio, picked: 
   onStep(`${picked.symbol}: getting the swap route, then simulating the sell and buy back on mainnet and running the 7 checks`);
   const attempt = await prepareHarvest({
     connection: c, owner: pf.wallet, coin, settings, amountRaw: s.amountRaw, priceUsd: picked.priceUsd, twinPriceUsd: null,
-    solUsd: sol, poolReserveUsd: picked.poolReserveUsd!, withApprove: true, memo: "harvo dry run",
+    solUsd: sol, poolReserveUsd: picked.poolReserveUsd!, lossUsd: s.numbers.lossUsd, withApprove: true, memo: "harvo dry run",
   });
   const harvest = { quote: attempt.partial.quote, checks: attempt.partial.checks, sim: attempt.partial.sim, before: attempt.partial.before, after: attempt.partial.after };
   const code = attempt.ok ? "WOULD_HARVEST" : attempt.code;
-  return { outcome: { code, sentence: sentenceFor(code), numbers: s.numbers }, harvest };
+  return { outcome: { code, sentence: sentenceFor(code, maxCostPct), numbers: s.numbers }, harvest, cost: costView(harvest.quote, s.numbers) };
+}
+
+function costView(q: CoinRecord["quote"], n: Numbers): CostView | null {
+  if (!q || n.valueUsd === undefined || n.lossUsd === undefined) return null;
+  const worstPct = q.worstCostPct ?? q.costPct;
+  return { pct: q.costPct, usd: (n.valueUsd * q.costPct) / 100, worstPct, limitPct: limitNeeded(q.costPct, q.gapPct, worstPct), soldUsd: n.valueUsd, lossUsd: n.lossUsd };
+}
+
+export interface CoinCheck {
+  symbol: string;
+  mint: string;
+  /** True when the whole harvest passes every check in simulation, at the cost limit below. */
+  works: boolean;
+  sentence: string;
+  cost: CostView | null;
+}
+
+/** Can the agent harvest this one coin, and what would it cost? Simulated at the highest limit an owner can approve; nothing is sent. */
+export async function checkCoin(c: Connection, cg: CgClient, wallet: string, mint: string, resets?: ResetLookup): Promise<CoinCheck | null> {
+  const pf = await portfolio(c, cg, wallet, 8, resets);
+  const row = pf.rows.find((r) => r.mint === mint);
+  if (!row) return null;
+  const about = { symbol: row.symbol, mint };
+  if (!row.eligible) return { ...about, works: false, sentence: row.reason ?? "Could not check this coin right now.", cost: null };
+  const r = await simulateCoin(c, cg, pf, row, undefined, MAX_COST_PCT);
+  return { ...about, works: r.outcome!.code === "WOULD_HARVEST", sentence: r.outcome!.sentence, cost: r.cost ?? null };
 }
 
 /**
  * Read any wallet, walk its eligible coins from the biggest loss down and simulate the real transaction
  * for each, stopping at the first that passes every check. Nothing is sent.
  */
-export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions, resets?: ResetLookup, onStep: OnStep = () => {}): Promise<DryRunResult> {
-  const w = await walk(c, cg, wallet, onlyMint, resets, onStep);
+export async function dryRun(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, explain?: ReasonOptions, resets?: ResetLookup, onStep: OnStep = () => {}, maxCostPct = STANDARD_COST_PCT): Promise<DryRunResult> {
+  const w = await walk(c, cg, wallet, onlyMint, resets, onStep, maxCostPct);
   onStep(w.picked ? `Looking for a similar coin and the recent dip for ${w.picked.symbol}` : "No coin to look at further");
   const steps = await stepsFor(cg, w.picked);
   const r = { ...w, steps, refs: cg.refs };
@@ -132,7 +173,7 @@ async function reasonFor(r: Omit<DryRunResult, "reason">, explain?: ReasonOption
   return writeReason({ symbol: r.picked.symbol, code: r.outcome.code as never, sentence: r.outcome.sentence, numbers, quote: r.harvest?.quote, checks: r.harvest?.checks }, explain, extra);
 }
 
-async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, resets?: ResetLookup, onStep: OnStep = () => {}): Promise<Omit<DryRunResult, "reason" | "steps">> {
+async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: string, resets?: ResetLookup, onStep: OnStep = () => {}, maxCostPct = STANDARD_COST_PCT): Promise<Omit<DryRunResult, "reason" | "steps">> {
   onStep("Reading your coins and what you paid for them from CoinGecko");
   const pf = await portfolio(c, cg, wallet, 8, resets);
   onStep(`Found ${pf.rows.length} ${pf.rows.length === 1 ? "coin" : "coins"} below cost; checking each coin's safety and pool depth`);
@@ -143,7 +184,7 @@ async function walk(c: Connection, cg: CgClient, wallet: string, onlyMint?: stri
   for (const row of queue) {
     let res: CoinResult;
     try {
-      res = await simulateCoin(c, cg, pf, row, onStep);
+      res = await simulateCoin(c, cg, pf, row, onStep, maxCostPct);
     } catch {
       res = { outcome: { code: "FAILED_RPC", sentence: sentenceFor("FAILED_RPC"), numbers: {} }, harvest: null };
     }

@@ -8,6 +8,7 @@ import { tidyNote } from "@agent/notetext";
 import { isOlderNote, OLDER_NOTE_LABEL } from "@agent/note";
 import { pctText } from "@agent/pct";
 import { walletLabel } from "@agent/wallets";
+import { cardPath, harvestCards } from "@agent/card";
 import { soldSentence } from "@agent/sold";
 import { venueLine } from "@agent/venues";
 import { Chip } from "./Chip";
@@ -20,6 +21,7 @@ import { TopUpHint } from "./TopUp";
 export function RunCard({ run, states = {}, harvestOnly = false, budgetNote = true }: { run: RunFile; states?: Record<string, HarvestState>; harvestOnly?: boolean; budgetNote?: boolean }) {
   const coins = run.owners.flatMap((o) => o.coins);
   const harvested = coins.filter((c) => c.code === "HARVESTED");
+  const cards = harvestCards(run, states);
   const missed = run.alerts?.includes("MISSED");
   // The reason is drawn inside the wallet group of the coin it explains.
   const main = mainCoin(coins, harvested);
@@ -31,7 +33,7 @@ export function RunCard({ run, states = {}, harvestOnly = false, budgetNote = tr
         </p>
         <span className={`chip ${run.mode === "live" ? "chip-grey" : "chip-amber"}`}>{run.mode === "live" ? "Live" : "SIMULATED, NOTHING SENT"}</span>
       </div>
-      <p className="mt-1 text-sm text-muted">{runKind(run.n).label}</p>
+      <p className="mt-1 text-sm text-muted">{runKind(run.n, run.trigger).label}</p>
       {missed ? <p className="mt-3">The runner did not check in on time. This slot was recorded as missed.</p> : null}
       {!missed && run.owners.length === 0 ? <p className="mt-3 text-muted">No coins were being watched in this slot.</p> : null}
       {!missed ? run.owners.map((o) => {
@@ -51,6 +53,7 @@ export function RunCard({ run, states = {}, harvestOnly = false, budgetNote = tr
                     <a href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">
                       receipt ↗
                     </a>
+                    {cards.filter((k) => k.tx === c.tx!.signature).map((k) => <span key={k.id}>{" · "}<Link href={cardPath(k.id)}>share card</Link></span>)}
                   </>
                 ) : null}
               </p>

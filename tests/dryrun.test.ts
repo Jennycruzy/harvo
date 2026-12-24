@@ -8,7 +8,7 @@ const results: Record<string, { ok: boolean; code?: string }> = {};
 const prepared: string[] = [];
 
 vi.mock("../agent/portfolio.js", () => ({ portfolio: async () => ({ wallet: "W", rows, belowCostCount: rows.length, totalLossUsd: 0, refs: [] }) }));
-vi.mock("../agent/onchain.js", () => ({ readTokenAccount: async () => ({ balance: 1_000_000n }) }));
+vi.mock("../agent/onchain.js", () => ({ readTokenAccount: async () => ({ balance: 1_000_000n }), withChainAuthorities: async (_c: never, _m: string, info: unknown) => ({ info, fromChain: false }) }));
 vi.mock("../agent/harvest.js", () => ({
   prepareHarvest: async (r: { coin: { symbol: string } }) => {
     prepared.push(r.coin.symbol);

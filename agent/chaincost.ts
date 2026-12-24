@@ -81,7 +81,7 @@ export async function chainTrades(c: Connection, cg: CgClient, owner: string, to
   const swaps: OwnerSwap[] = [];
   for (const s of sigs) {
     if (s.err) continue;
-    const tx = await c.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+    const tx = await c.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 1, commitment: "confirmed" });
     const sw = tx ? swapFromTx(tx, owner, mint) : null;
     if (sw) swaps.push(sw);
   }

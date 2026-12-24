@@ -73,10 +73,10 @@ export function VerifyView() {
       for (const f of runs) {
         for (const l of problems.get(f.n) ?? []) say(l);
         const hash = hashes.get(f.n)!;
-        if (f.memoSig && has(f.memoSig, f.n, hash)) { say(`Run ${f.n} (${runKind(f.n).label}): hash links and the on-chain receipt carries it.`); continue; }
+        if (f.memoSig && has(f.memoSig, f.n, hash)) { say(`Run ${f.n} (${runKind(f.n, f.trigger).label}): hash links and the on-chain receipt carries it.`); continue; }
         const fix = repairs.get(f.n);
         if (fix && fix.hash === hash && has(fix.sig, f.n, hash)) {
-          say(`Run ${f.n} (${runKind(f.n).label}): hash links. Its own receipt did not land the first time, so run ${fix.by} posted it again. The repair is on chain.`);
+          say(`Run ${f.n} (${runKind(f.n, f.trigger).label}): hash links. Its own receipt did not land the first time, so run ${fix.by} posted it again. The repair is on chain.`);
           continue;
         }
         ok = false;

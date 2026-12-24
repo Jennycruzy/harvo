@@ -11,7 +11,7 @@ export const setVerifyPause = (ms: number) => { pauseMs = ms; };
 async function memoCarries(c: Connection, sig: string, text: string): Promise<boolean> {
   // The public Solana endpoint rate-limits, so wait between reads and retry a refused one.
   await new Promise((r) => setTimeout(r, pauseMs));
-  const tx = await withRetry(() => c.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }), 6, 1500);
+  const tx = await withRetry(() => c.getParsedTransaction(sig, { maxSupportedTransactionVersion: 1, commitment: "confirmed" }), 6, 1500);
   if (!tx || tx.meta?.err) return false;
   return (tx.meta?.logMessages ?? []).join("\n").includes(text);
 }

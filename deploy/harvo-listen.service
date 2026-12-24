@@ -1,0 +1,17 @@
+[Unit]
+Description=Harvo agent: start a run when an owner signs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=__APP_DIR__
+Environment=HARVO_ENV=__ENV_FILE__
+ExecStart=/usr/bin/env node --import tsx agent/listen.ts
+User=__RUN_USER__
+MemoryMax=250M
+Restart=always
+RestartSec=20
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

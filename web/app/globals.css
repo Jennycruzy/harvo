@@ -138,6 +138,21 @@ a.slot:focus-visible { outline-offset: 3px; }
   .strip > .ph-hide { display: none; }
 }
 
+/* the harvest ticket: drawn in container units, so it is the same picture at any width */
+.ticket { container-type: inline-size; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow); }
+@media (max-width: 640px) { .ticket { border-radius: 16px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-stub { animation: tear 900ms 450ms both; }
+  @media (hover: hover) { .ticket-stub { transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); } .ticket:hover .ticket-stub { rotate: 3deg; translate: 0.6cqw 0.8cqw; } }
+}
+/* Whole, a small tug, then it comes off and settles where the picture has it. */
+@keyframes tear {
+  0% { transform: translate(-2.7cqw, -1.5cqw) rotate(0deg); animation-timing-function: var(--ease-io); }
+  35% { transform: translate(-2.5cqw, -1.5cqw) rotate(1.5deg); animation-timing-function: var(--ease-out); }
+  70% { transform: translate(0.5cqw, 0.4cqw) rotate(9.5deg); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(7deg); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .fade-in { animation: fade 500ms var(--ease-out) both; }
   @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

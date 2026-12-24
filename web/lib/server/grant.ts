@@ -4,6 +4,7 @@ import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransac
 import { ata, tokenProgramFor } from "@agent/build";
 import { AGENT_ADDRESS, MEMO_PROGRAM, USDC_MINT } from "@agent/constants";
 import { cgClient } from "./clients";
+import { MAX_COST_PCT, STANDARD_COST_PCT } from "@agent/limits";
 import { settingsHash } from "@agent/hash";
 import { encodeGrantMemo } from "@agent/grants";
 import { revokeMemo } from "@agent/owners";
@@ -40,7 +41,8 @@ export function validateGrant(r: GrantRequest): void {
   if (!r.coins.length || r.coins.length > 5) throw new Error("Pick between 1 and 5 coins.");
   if (!(r.thresholdPct >= 1 && r.thresholdPct <= 90)) throw new Error("Threshold must be between 1% and 90%.");
   if (!(r.minLossUsd >= 0.5 && r.minLossUsd <= 100000)) throw new Error("Minimum loss must be at least $0.50.");
-  if (!(r.maxCostPct > 0 && r.maxCostPct <= 1)) throw new Error("Cost limit must be above 0 and at most 1%.");
+  if (!(r.maxCostPct > 0 && r.maxCostPct <= MAX_COST_PCT)) throw new Error(`Cost limit must be above 0 and at most ${MAX_COST_PCT}%.`);
+  if (r.maxCostPct > STANDARD_COST_PCT && r.coins.some((k) => k.pack === "wait31")) throw new Error(`Cost limit is at most ${STANDARD_COST_PCT}% in the 31-day mode, because that mode trades twice.`);
   for (const k of r.coins) if (!(k.multiple >= 1 && k.multiple <= 3)) throw new Error("Budget must be 1 to 3 times the position.");
 }
 

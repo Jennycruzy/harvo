@@ -6,13 +6,15 @@ import { CgClient, topPool, parseTokenInfo, type BalancesResponse, type PnlRespo
 import { screen, sentenceFor, utcDate, type CgInputs } from "./decide.js";
 import { ata } from "./build.js";
 import { prepareHarvest, prepareRebuy, type HarvestAttempt } from "./harvest.js";
-import { readTokenAccount } from "./onchain.js";
+import { readTokenAccount, withChainAuthorities } from "./onchain.js";
 import { type ScanResult } from "./grants.js";
 import { loadOwners, type OwnerFile } from "./owners.js";
 import { chainTrades } from "./chaincost.js";
 import { resetLookup, resetText, type ResetLookup } from "./costreset.js";
 import { sigsToCheck } from "./landed.js";
 import { averageCost, parseTrades, type Trade } from "./cost.js";
+import { costLimitFor } from "./limits.js";
+import { nearSlot } from "./nextcheck.js";
 import { harvestedOn, harvestEvents, readAllRuns, noteDue, pendingRebuy, runsOfDay, recordRun, runsNeedingRepair, shortError, type MemoRepair, spentUnderGrant, type CoinRecord, type OwnerRecord, type RunFile } from "./record.js";
 import { sendChecked, sendMemo, signatureStatus } from "./send.js";
 import { streamPrice } from "./stream.js";
@@ -101,9 +103,11 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   const alerts: string[] = [];
   const owners: OwnerRecord[] = [];
   let ownerFiles: OwnerFile[] = [];
+  let signed = false;
   if (o.scan) {
     try {
       const r = await o.scan();
+      signed = r.found.length > 0 && !nearSlot(now);
       if (r.found.length) alerts.push(`new permission read from the chain for ${count(r.found.length, "wallet")}`);
     } catch (e) {
       alerts.push(`grant scan failed: ${(e as Error).message.slice(0, 120)}`);
@@ -195,11 +199,14 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
 
     let info = null;
     let infoRef = null;
+    let authorityFromChain = false;
     let reserve: number | null = null;
     let poolRef = null;
     try {
       const i = await o.cg.tokenInfo(coin.mint);
-      info = parseTokenInfo(i.json);
+      const known = await withChainAuthorities(o.connection, coin.mint, parseTokenInfo(i.json));
+      info = known.info;
+      authorityFromChain = known.fromChain;
       infoRef = i.ref;
       const p = await o.cg.tokenPools(coin.mint);
       reserve = topPool(p.json)?.reserveUsd ?? null;
@@ -268,7 +275,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
           return { ...meta, code: "REBUY_BLOCKED", sentence: "The buy back is due, but the USDC permission or balance is not there, so nothing was sent.", numbers: nums };
         }
         const att = await (o.prepareRebuy ?? prepareRebuy)({ connection: o.connection, owner, coin, settings: ownerFile.settings, usdcRaw: pend.usdcRaw, priceUsd: cgIn.priceUsd!, poolReserveUsd: reserve, withApprove: false, memo: `harvo rebuy ${coin.symbol}` });
-        if (!att.ok) return { ...meta, code: att.code, sentence: sentenceFor(att.code), ...att.partial, numbers: nums };
+        if (!att.ok) return { ...meta, code: att.code, sentence: sentenceFor(att.code, costLimitFor(ownerFile.settings.maxCostPct, coin.pack)), ...att.partial, numbers: nums };
         if (!live) return { ...meta, code: "WOULD_HARVEST", sentence: sentenceFor("WOULD_HARVEST"), ...att.partial, numbers: nums };
         const sent = await (o.send ?? sendChecked)(o.connection, o.agent!, att.build.tx);
         const code: OutcomeCode = sent.status === "CONFIRMED" ? "REBOUGHT" : "PENDING";
@@ -285,7 +292,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       harvestedToday: harvestedOn(o.root, owner, coin.mint, day),
       spentRaw: spentUnderGrant(o.root, owner, coin.mint, ownerFile.hash),
     });
-    const withSource = { ...s.numbers, ...(costSource ? { costSource } : {}) };
+    const withSource = { ...s.numbers, ...(costSource ? { costSource } : {}), ...(authorityFromChain ? { authoritySource: "Solana mint account" } : {}) };
     if (!s.proceed) return { mint: coin.mint, symbol: coin.symbol, code: s.code, sentence: s.sentence, numbers: withSource, cg: cgRefs };
 
     const twinRaw = coin.twinMint ? a.prices[coin.twinMint] : null;
@@ -298,6 +305,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       priceUsd: cgIn.priceUsd!,
       twinPriceUsd: twinRaw != null ? Number(twinRaw) : null,
       solUsd: a.solUsd,
+      lossUsd: s.numbers.lossUsd,
       poolReserveUsd: reserve!,
       withApprove: false,
       memo: `harvo harvest ${coin.symbol}`,
@@ -305,7 +313,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       streamPrice: o.streamPrice ?? (process.env.CG_API_KEY ? (m) => streamPrice(process.env.CG_API_KEY!, m) : undefined),
     });
     const base = { mint: coin.mint, symbol: coin.symbol, numbers: withSource, cg: cgRefs };
-    if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code), ...attempt.partial, numbers: { ...withSource, ...(attempt.partial.numbers ?? {}) } };
+    if (!attempt.ok) return { ...base, code: attempt.code, sentence: sentenceFor(attempt.code, costLimitFor(ownerFile.settings.maxCostPct, coin.pack)), ...attempt.partial, numbers: { ...withSource, ...(attempt.partial.numbers ?? {}) } };
 
     if (!live) {
       // Simulation only: report what would have happened, without a transaction signature.
@@ -330,7 +338,8 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
   }
 
   let watched: Watched | undefined;
-  if (o.watch) {
+  // A run started by a new permission is there to answer that owner, so it skips the sample wallets.
+  if (o.watch && !signed) {
     try {
       watched = await o.watch();
     } catch {
@@ -366,7 +375,7 @@ export async function runSlot(o: RunOptions): Promise<RunFile> {
       console.error(`receipt repair check failed: ${shortError(e)}`);
     }
   }
-  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(watched ? { watched } : {}), ...(memoRepairs.length ? { memoRepairs } : {}), ...(memoRepairErrors.length ? { memoRepairErrors } : {}) };
+  const body = { slot: now.toISOString(), version: o.version, mode: live ? ("live" as const) : ("simulate" as const), ...(signed ? { trigger: "signed" as const } : {}), owners, durationMs: Date.now() - started, ...(alerts.length ? { alerts } : {}), ...(note ? { note } : {}), ...(watched ? { watched } : {}), ...(memoRepairs.length ? { memoRepairs } : {}), ...(memoRepairErrors.length ? { memoRepairErrors } : {}) };
   const memo = live ? (text: string) => (o.memo ?? sendMemo)(o.connection, o.agent!, text) : undefined;
   return recordRun(o.root, body, memo);
 }

@@ -1,3 +1,4 @@
+import { MAX_COST_PCT } from "@agent/limits";
 import { cgClient, rpc } from "@/lib/server/clients";
 import { dryRun, reasonOptions } from "@/lib/server/dryrun";
 import { fail, json, limited } from "@/lib/server/http";
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   const blocked = limited(req, "dryrun", 10);
   if (blocked) return blocked;
   try {
-    return json(await dryRun(rpc(), cgClient(), wallet, undefined, reasonOptions(), await resetsFor(wallet.trim())));
+    return json(await dryRun(rpc(), cgClient(), wallet, undefined, reasonOptions(), await resetsFor(wallet.trim()), undefined, MAX_COST_PCT));
   } catch (e) {
     return fail(e);
   }

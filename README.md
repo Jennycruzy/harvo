@@ -101,7 +101,7 @@ close the agent's coin account
 memo
 ```
 
-Before it is sent, the transaction is simulated on mainnet and seven checks must pass: no error; at least 99% comes back; your SOL is unchanged; the agent keeps nothing; the only thing leaving your accounts is the one transfer; nothing else is debited and only expected programs run; the agent pays no more than 0.002 SOL. Each leg has at most 0.5% slippage, so two legs still return at least 99%.
+Before it is sent, the transaction is simulated on mainnet and seven checks must pass: no error; at least 99% comes back, or the share the owner approved; your SOL is unchanged; the agent keeps nothing; the only thing leaving your accounts is the one transfer; nothing else is debited and only expected programs run; the agent pays no more than 0.002 SOL. Each leg has at most 0.5% slippage, so two legs still return at least 99%.
 
 ## How CoinGecko API is used
 
@@ -137,13 +137,23 @@ Run files keep only the fields that were used plus the response hashes. Data by 
 
 ## The agent on its own
 
-- **Schedule.** A systemd timer runs one slot every 30 minutes. A watchdog runs every 10 minutes: if the last run is older than 40 minutes it publishes a `MISSED` record and restarts the runner.
+- **Schedule.** A systemd timer runs one slot every 30 minutes, and a small listener starts one right after an owner signs, so nobody waits for the next half hour. A watchdog runs every 10 minutes: if the last run is older than 40 minutes it publishes a `MISSED` record and restarts the runner.
 - **Every slot is published.** Harvest, skip, failure or missed slot. Each run file is chained: its hash covers the hash of the run before it, and a memo on chain carries the hash.
-- **Outcome codes.** Each coin in each run has one: `HARVESTED`, `NOTHING_TO_DO`, `BELOW_MIN_LOSS`, `COST_ABOVE_LIMIT`, `PRICE_GAP`, `SIZE_CAP`, `SAFETY_CHECK`, `COST_UNKNOWN`, `BUDGET_SPENT`, `DELEGATE_REPLACED`, `REVOKED`, `ALREADY_TODAY`, `TOKEN2022_UNSUPPORTED`, `FAILED_RPC`, `DROPPED`, `MISSED`, `PENDING`, `REBUY_SCHEDULED`, `REBOUGHT`, `REBUY_BLOCKED`, `SIM_FAILED:<check>` and, for runs without a key, `WOULD_HARVEST`. Each has a plain sentence on the run page.
+- **Outcome codes.** Each coin in each run has one: `HARVESTED`, `NOTHING_TO_DO`, `BELOW_MIN_LOSS`, `COST_ABOVE_LIMIT`, `COST_VS_LOSS`, `PRICE_GAP`, `SIZE_CAP`, `SAFETY_CHECK`, `COST_UNKNOWN`, `BUDGET_SPENT`, `DELEGATE_REPLACED`, `REVOKED`, `ALREADY_TODAY`, `TOKEN2022_UNSUPPORTED`, `FAILED_RPC`, `NO_ROUTE`, `NOT_TRADABLE`, `DROPPED`, `MISSED`, `PENDING`, `REBUY_SCHEDULED`, `REBOUGHT`, `REBUY_BLOCKED`, `SIM_FAILED:<check>` and, for runs without a key, `WOULD_HARVEST`. Each has a plain sentence on the run page.
 - **Rules decide, the AI explains.** Plain code makes every trade decision. After the decision, a free language model writes a short reason for each coin in each run (and the daily note) from numbered facts taken from the run itself; a checker rejects any text with a number it was not given, and then the template is used and labelled "Written from template". The reason is part of the hashed run file, so it cannot be changed later. Only free models are allowed, and the model never sees anything it could change.
 - **What it can never do.** Send a transaction that fails a check, spend more than the grant, act on an account whose permission it does not hold, touch your SOL, send anything but a harvest, a buy back, a memo or its own account housekeeping, harvest the same coin twice in a UTC day, or act on a coin that fails the safety check.
 
+## The cost limit
+
+Every permission starts with a cost limit of 1%. Pools for newer coins charge more than that, so the setup page simulates the round trip first and shows its cost in dollars next to the loss it books. An owner can approve a higher limit, up to 6%, and that number is part of what they sign. The price gap, the slippage and the least that must come back all follow from it. Above 1% the agent acts only when the loss is at least 10 times the most the round trip can cost.
+
+## Share a harvest
+
+Every harvest that landed, booked a loss and left the coin in the wallet has its own card at `/h/<run>`, drawn as a torn ticket: the loss comes off, the coin stays. The page and its 1200 by 630 picture are made from the run file, so the figures are the recorded ones. A card names no wallet, and one from the demo wallet says so.
+
 ## Rule packs and country choice
+
+The 31-day pack trades twice, so its cost limit stays at 1% whatever the permission says.
 
 Your own settings, never advice. The country picker only sets the default.
 
@@ -219,7 +229,7 @@ Scripts for the demo wallet are in `scripts/live/`. Each one simulates by defaul
 - You give the agent a capped permission on chosen coins. It can move at most that cap. It uses it only through a one-step sell and buy back that it simulates and checks before sending. If the agent's key were stolen, up to the cap could be moved. That is why the cap is small and you can revoke in one tap.
 - A token account holds one permission. If another app asks for one on the same coin, ours is replaced and the agent stops for that coin.
 - In the US the wash-sale rule does not cover crypto today, so buying the same coin back is not blocked by it. A tax adviser may still ask whether a trade had a purpose besides the tax, and a proposed US bill would bring crypto under the rule. In the UK, Canada and Australia same-coin buy back does not book the loss, so choose the 31-day pack there. This is not tax advice.
-- The round trip resets your cost basis with near-zero net volume. The buy back asks Jupiter to avoid the venues the sell used. When Jupiter has no other route, it uses the same venue and the run file records `sameVenue: true`; run 59 sold and bought back on Raydium. Each trade is capped at 0.5% of pool liquidity.
+- The round trip resets your cost basis with near-zero net volume. The buy back asks Jupiter to avoid the venues the sell used. When Jupiter has no other route at about the same price, it uses the same venue and the run file records `sameVenue: true`; run 59 sold and bought back on Raydium. Each trade is capped at 0.5% of pool liquidity.
 - One harvest per grant, by design: selling uses the budget, and the harvest resets the coin's cost, so there is nothing left to harvest on it until it falls again. Top up in one tap when it does.
 - The limit is enforced on chain by the SPL token program (the capped permission), by the seven checks on every simulation before sending, and by the public record.
 - Average cost, not lots. There is no tax form; the CSV export lists realised losses for your records.

@@ -46,6 +46,8 @@ export interface CheckInput {
   /** Sold value and received value in USD at CoinGecko prices (twin and 31-day packs). */
   soldValueUsd: number;
   receivedValueUsd: number | null;
+  /** Share of the sold value that must come back, percent. The standard share when left out. */
+  minReturnPct?: number;
   /** The owner permission is inside this transaction (dry runs and tests only). */
   withApprove: boolean;
   /** The destination account did not exist before and the agent pays its rent. */
@@ -117,15 +119,18 @@ export function runChecks(i: CheckInput): CheckResult[] {
   add("simulation", i.simErr === null || i.simErr === undefined, i.simErr ? JSON.stringify(i.simErr).slice(0, 200) : "no error");
 
   // 2. Value comes back.
+  const minReturn = i.minReturnPct ?? LIMITS.minReturnPct;
+  // The standard share is not repeated in the text; one the owner approved is.
+  const share = minReturn === LIMITS.minReturnPct ? "" : ` (${minReturn}%)`;
   if (i.pack === "same") {
     const before = amountOf(i.pre, i.ownerSrcAta);
     const after = amountOf(i.post, i.ownerSrcAta);
-    const floor = before - i.amountRaw + (i.amountRaw * BigInt(LIMITS.minReturnPct)) / 100n;
-    add("return", after >= floor, `owner balance ${before} -> ${after}, needs at least ${floor}`);
+    const floor = before - i.amountRaw + (i.amountRaw * BigInt(Math.round(minReturn * 100))) / 10_000n;
+    add("return", after >= floor, `owner balance ${before} -> ${after}, needs at least ${floor}${share}`);
   } else {
     const got = i.receivedValueUsd;
-    const need = (i.soldValueUsd * LIMITS.minReturnPct) / 100;
-    add("return", got !== null && got >= need, got === null ? "received value unknown" : `received $${got.toFixed(6)}, needs at least $${need.toFixed(6)}`);
+    const need = (i.soldValueUsd * minReturn) / 100;
+    add("return", got !== null && got >= need, got === null ? "received value unknown" : `received $${got.toFixed(6)}, needs at least $${need.toFixed(6)}${share}`);
   }
 
   // 3. The owner never pays.

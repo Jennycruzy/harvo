@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { RunFile } from "@agent/record";
 import { isHarvestTx, type HarvestState } from "@agent/landed";
 import { isTestHarvest } from "@agent/decide";
+import { cardPath, harvestCards } from "@agent/card";
 import { soldSentence, valueSold, soldMoney } from "@agent/sold";
 import { pctText } from "@agent/pct";
 import { unitsShort } from "@agent/units";
@@ -40,6 +41,7 @@ export function RealHarvest({ run, states }: { run: RunFile; states: Record<stri
       <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold">
         <a className="underline" href={solscanTx(c.tx.signature)} target="_blank" rel="noreferrer">See the transaction on Solscan ↗</a>
         <Link className="underline" href={`/app/runs/${run.n}`}>See run {run.n}</Link>
+        {harvestCards(run, states).filter((k) => k.tx === c.tx!.signature).map((k) => <Link key={k.id} className="underline" href={cardPath(k.id)}>Share this harvest</Link>)}
       </p>
     </div>
   );

@@ -25,6 +25,9 @@ export interface CoinRecord {
     cgPriceUsd: number;
     gapPct: number;
     costPct: number;
+    /** The same cost in USD, and the most it could be once slippage is counted. */
+    costUsd?: number;
+    worstCostPct?: number;
     sameVenue: boolean;
     /** Pool price from the CoinGecko WebSocket at execution; null when only REST was available. */
     streamPriceUsd?: number | null;
@@ -48,6 +51,8 @@ export interface RunBody {
   slot: string;
   version: string;
   mode: "live" | "simulate";
+  /** Set when a new permission started this run, instead of the half-hour timer. */
+  trigger?: "signed";
   owners: OwnerRecord[];
   durationMs: number;
   alerts?: string[];
@@ -161,7 +166,9 @@ export async function recordRun(
       console.error(`run ${n}: receipt memo failed: ${file.memoError}`);
     }
   }
-  const rel = runFileName(body.slot);
+  // Two runs can start in the same minute. A published file is never written over.
+  const named = runFileName(body.slot);
+  const rel = existsSync(join(root, named)) ? named.replace(/\.json$/, `-${n}.json`) : named;
   const abs = join(root, rel);
   mkdirSync(dirname(abs), { recursive: true });
   writeFileSync(abs, JSON.stringify(file, null, 2) + "\n");

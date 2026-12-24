@@ -8,6 +8,12 @@ export function nextCheck(now: Date = new Date()): string {
   return next.toISOString().slice(11, 16);
 }
 
+/** True within `minutes` after a half hour mark, when the timer itself starts the run. */
+export const nearSlot = (now: Date, minutes = 1): boolean => now.getTime() % (SLOT_MINUTES * 60_000) < minutes * 60_000;
+
+/** Milliseconds until the next half hour mark. */
+export const msToNextSlot = (now: Date): number => SLOT_MINUTES * 60_000 - (now.getTime() % (SLOT_MINUTES * 60_000));
+
 /** What to show for the loss total: the amount, or a plain sentence while nothing has been booked. */
 export function lossTotalText(totalUsd: number, now: Date = new Date()): { value: string; note: string | null } {
   return totalUsd > 0

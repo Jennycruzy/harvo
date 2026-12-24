@@ -1,3 +1,4 @@
+import { displaySentence } from "@agent/decide";
 import { hasReason, reasonLabel, withoutStatusRepeat, type Reason } from "@agent/reason";
 import type { CoinRecord } from "@agent/record";
 import type { ReactNode } from "react";
@@ -5,6 +6,9 @@ import type { ReactNode } from "react";
 /** The plain-English reason for an outcome, with how it was written. Shown only when the record has one with words in it. */
 export function ReasonBlock({ reason, symbol, folded = false, coin }: { reason?: Reason | null; symbol?: string; folded?: boolean; coin?: CoinRecord }) {
   if (!hasReason(reason)) return null;
+  const text = coin ? withoutStatusRepeat(reason, coin) : reason.text;
+  // A template reason that is word for word the sentence above it adds nothing.
+  if (coin && !symbol && !folded && reason.source === "template" && text.trim() === displaySentence(coin).trim()) return null;
   const label = reasonLabel(reason);
   if (folded)
     return (
@@ -15,7 +19,7 @@ export function ReasonBlock({ reason, symbol, folded = false, coin }: { reason?:
     );
   return (
     <p className="mt-2 rounded-2xl bg-white p-3 text-sm">
-      <strong>{symbol ? `${symbol}.` : "Why."}</strong> {coin ? withoutStatusRepeat(reason, coin) : reason.text}
+      <strong>{symbol ? `${symbol}.` : "Why."}</strong> {text}
       <span className="mt-1 block text-muted">
         <span title={label.title}>{label.text}</span>. It explains the decision; the rules made it.
       </span>

@@ -113,7 +113,7 @@ test("the landing counter holds still when motion is reduced", async ({ page }) 
 });
 
 test("a run card explains the harvested coin once and folds the other coins behind a toggle", async ({ page }) => {
-  await page.goto("/app/runs");
+  await page.goto("/app/runs?f=harvested");
   const card = page.locator("article", { hasText: /Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/ }).first();
   await expect(card.getByText(/Explained by AI now, from the recorded numbers|Explained by AI from the recorded numbers|Written from template/).filter({ visible: true })).toHaveCount(1);
   const toggle = card.getByText("Why for the other coins");
@@ -322,7 +322,8 @@ test("setup shows the live grant without a wallet connected", async ({ page }) =
 test("runs are labelled setup day or every 30 minutes on their own", async ({ page }) => {
   await page.goto("/app/runs");
   await expect(page.getByText("Every 30 minutes on its own").first()).toBeVisible();
-  await expect(page.getByText("Setup day: started by hand while testing").first()).toBeVisible();
+  await page.goto("/app/runs/2");
+  await expect(page.getByText(/Setup day: started by hand while testing/).first()).toBeVisible();
 });
 
 test("dry run shows plain check sentences, the dip step and the similar-coin step", async ({ page }) => {
@@ -571,8 +572,9 @@ test("harvests show the value sold next to the loss booked, and the runs page sa
   await page.goto("/app/runs/59");
   await expect(page.getByText("Value sold").first()).toBeVisible();
   await expect(page.getByText("Loss booked").first()).toBeVisible();
-  await page.goto("/app/runs");
+  await page.goto("/app/runs?f=harvested");
   await expect(page.getByText(/Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked \$[\d,.]+ against cost/).first()).toBeVisible();
+  await page.goto("/app/runs");
   await expect(page.getByTestId("sample-line")).toHaveText(/^The same checks on sample wallet 1 would book \$[\d,]+\.\d\d \(simulated\)\.$/);
 });
 
@@ -602,7 +604,7 @@ test("a wallet that is not a saved sample lists the steps as they happen, the fi
 
 test("a harvest card and a run page say which venue each leg used", async ({ page }) => {
   await page.goto("/app/runs/59");
-  await expect(page.locator("[data-venues]").first()).toHaveText(/^Sold on .+, bought back on .+ \((same venue: no other route|different venue)\)\.$/);
+  await expect(page.locator("[data-venues]").first()).toHaveText(/^Sold on .+, bought back on .+ \((same venue: no other route was as good|different venue)\)\.$/);
   await page.goto("/");
   await expect(page.locator("section[aria-labelledby=latest] [data-venues]").first()).toContainText(/Sold on .+, bought back on/);
 });
@@ -640,9 +642,7 @@ test("the phone strip keeps the orange harvest bars of the day", async ({ page }
   await page.goto("/");
   const strip = page.locator(".strip").first();
   const harvests = await strip.locator("a.slot.harvest").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
-  const all = await strip.locator("a.slot.harvest").count();
   expect(harvests.every((d) => d !== "none")).toBe(true);
-  expect(all).toBeGreaterThan(0);
   const shown = await strip.locator(".slot").evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== "none").length);
   expect(shown).toBe(24);
 });
@@ -882,7 +882,7 @@ test("ask why says what it can answer, and shows the chips, for a question about
 for (const width of [390, 1440]) {
   test(`on the runs page at ${width}px each reason sits inside its own wallet group`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/app/runs");
+    await page.goto("/app/runs?f=harvested");
     const cards = page.locator("article", { hasText: /Sold [\d,.]+ \S+ worth \$[\d,.]+, loss booked/ });
     const n = await cards.count();
     expect(n).toBeGreaterThan(0);

@@ -7,6 +7,7 @@ import { Chip } from "./Chip";
 import { ReasonBlock } from "./ReasonBlock";
 import { PlainCheckText } from "./PlainCheckText";
 import { DryRunSteps } from "./DryRunSteps";
+import { CostLine } from "./CostLine";
 import { CostResetNotes } from "./CostResetNotes";
 import { pct2, units, usd, utcStamp } from "@/lib/format";
 import type { DryRunResult } from "@/lib/server/dryrun";
@@ -133,7 +134,7 @@ function Inner({ samples, saved, real }: { samples: Samples; saved: Record<strin
             </p>
           ) : null}
           {!res.picked ? (
-            <p className="card">No coin in this wallet is both below its average cost and eligible for the agent. {res.portfolio.rows.length ? "The coins that were checked are listed below with the reason." : "Either nothing is below cost or CoinGecko has no cost for it."}</p>
+            <p className="card">No coin in this wallet is both below its average cost and eligible for the agent. {res.portfolio.rows.length ? "Each coin below says why." : "Either nothing is below cost or CoinGecko has no cost for it."}</p>
           ) : (
             <>
               {res.canHarvest ? (
@@ -154,6 +155,7 @@ function Inner({ samples, saved, real }: { samples: Samples; saved: Record<strin
               {res.outcome ? (
                 <p className="flex flex-wrap items-center gap-2"><Chip code={res.outcome.code} /> <span>{res.outcome.sentence}</span></p>
               ) : null}
+              {res.cost ? <CostLine cost={res.cost} className="card" /> : null}
               {h?.quote ? (
                 <div className="card">
                   <dl className="num grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">

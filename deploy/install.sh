@@ -23,10 +23,19 @@ if ! (cd "$APP_DIR" && node -e "require('bigint-buffer')" >/dev/null 2>&1); then
   rm -rf "$APP_DIR/node_modules/bigint-buffer/build"
   (cd "$APP_DIR" && node -e "require('bigint-buffer')") || { echo "bigint-buffer still fails" >&2; exit 1; }
 fi
+sed -e "s|__APP_DIR__|$APP_DIR|g" -e "s|__ENV_FILE__|$ENV_FILE|g" -e "s|__RUN_USER__|$RUN_USER|g" \
+  "$APP_DIR/deploy/harvo-listen.service" > "$UNIT_DIR/harvo-listen.service"
+# The buyback is installed only when its own wallet is set, and is started by hand.
+if grep -q "^BUYBACK_KEYPAIR_PATH=." "$ENV_FILE"; then
+  for kind in service timer; do
+    sed -e "s|__APP_DIR__|$APP_DIR|g" -e "s|__ENV_FILE__|$ENV_FILE|g" -e "s|__RUN_USER__|$RUN_USER|g" \
+      "$APP_DIR/deploy/harvo-buyback.$kind" > "$UNIT_DIR/harvo-buyback.$kind"
+  done
+fi
 systemctl daemon-reload
 if [ "$START" = "--start" ]; then
-  systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer
+  systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer harvo-listen.service
 else
-  echo "units installed but not started. Start with: systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer"
+  echo "units installed but not started. Start with: systemctl enable --now harvo-run.timer harvo-watchdog.timer harvo-health.timer harvo-listen.service"
 fi
 systemctl list-timers 'harvo-*' --no-pager || true

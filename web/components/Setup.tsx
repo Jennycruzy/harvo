@@ -3,17 +3,21 @@ import { pctText } from "@agent/pct";
 import { useWallet } from "@solana/wallet-adapter-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Attribution } from "./Attribution";
 import { usePortfolio } from "./Portfolio";
 import { useSigner } from "./SignFlow";
 import { WalletButton } from "./WalletButton";
+import { CostLine } from "./CostLine";
+import { FirstRun } from "./FirstRun";
 import { CostResetNotes } from "./CostResetNotes";
 import { TopUpHint, useBudget } from "./TopUp";
 import { BUDGET_WHY, TOPUP_LINE } from "@agent/topup";
 import { AGENT_ADDRESS as AGENT } from "@agent/constants";
+import { MAX_COST_PCT, STANDARD_COST_PCT } from "@agent/limits";
 import { capText, phantomLine, signPreview, worstCaseText } from "@agent/signpreview";
 import { short, units, usd } from "@/lib/format";
+import type { CoinCheck } from "@/lib/server/dryrun";
 import type { Built } from "@/lib/server/grant";
 
 interface Twin { mint: string; symbol: string; decimals: number; reserveUsd: number }
@@ -31,13 +35,16 @@ function Inner({ live }: { live?: ReactNode }) {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [threshold, setThreshold] = useState(10);
   const [minLoss, setMinLoss] = useState(1);
-  const [maxCost, setMaxCost] = useState(1);
+  // The limit follows what the chosen coins need until the owner types one.
+  const [typedCost, setTypedCost] = useState<number | null>(null);
+  const [checks, setChecks] = useState<Record<string, CoinCheck | "checking" | { error: string }>>({});
+  const [accepted, setAccepted] = useState<string | null>(null);
   const [multiple, setMultiple] = useState(1);
   const [country, setCountry] = useState<Country>("US");
   const [nonUsPack, setNonUsPack] = useState<"wait31" | "twin">("wait31");
   const [twinFor, setTwinFor] = useState<Record<string, Twin | null>>({});
   const [twinList, setTwinList] = useState<Record<string, Twin[]>>({});
-  const [done, setDone] = useState<{ signature: string; stored: boolean | string } | null>(null);
+  const [done, setDone] = useState<{ signature: string; hash: string | null; at: number } | null>(null);
 
   const eligible = useMemo(() => data?.rows.filter((r) => r.eligible) ?? [], [data]);
   const chosen = eligible.filter((r) => picked[r.mint]);
@@ -50,9 +57,34 @@ function Inner({ live }: { live?: ReactNode }) {
     }
   }, [chosen, country, nonUsPack, twinList]);
 
+  // Another wallet starts from nothing: no coin, cost or yes carries over.
+  const shownFor = useRef(address);
+  useEffect(() => {
+    if (shownFor.current === address) return;
+    shownFor.current = address;
+    setPicked({}); setChecks({}); setAccepted(null); setTypedCost(null); setTwinFor({}); setDone(null); setRenewed(null);
+  }, [address]);
+
+  async function check(mint: string) {
+    const wallet = address;
+    setChecks((c) => ({ ...c, [mint]: "checking" }));
+    const r = await fetch(`/api/coin-check?wallet=${encodeURIComponent(address!)}&mint=${mint}`).then(async (x) => (x.ok ? ((await x.json()) as CoinCheck) : { error: ((await x.json().catch(() => ({}))) as { error?: string }).error ?? "Could not check this coin right now." })).catch(() => ({ error: "Could not reach the server." }));
+    if (shownFor.current === wallet) setChecks((c) => ({ ...c, [mint]: r }));
+  }
+  const checkOf = (mint: string): CoinCheck | null => { const c = checks[mint]; return c && c !== "checking" && "works" in c ? c : null; };
+  const checking = chosen.some((r) => checks[r.mint] === "checking");
+  const costs = chosen.map((r) => checkOf(r.mint)).filter((c): c is CoinCheck => Boolean(c?.works && c.cost));
+  const waits = country !== "US" && nonUsPack === "wait31";
+  const topCost = waits ? STANDARD_COST_PCT : MAX_COST_PCT;
+  const maxCost = typedCost !== null ? Math.min(typedCost, topCost) : waits ? STANDARD_COST_PCT : Math.max(STANDARD_COST_PCT, ...costs.map((c) => c.cost!.limitPct ?? STANDARD_COST_PCT));
+  // A limit above the standard one needs a yes to exactly these coins at exactly this limit.
+  const raised = maxCost > STANDARD_COST_PCT;
+  const asked = `${address} ${maxCost} ${multiple} ${chosen.map((r) => r.mint).join(" ")}`;
+  const mostUsd = (chosen.reduce((s, r) => s + r.valueUsd, 0) * multiple * maxCost) / 100;
+
   const needsTwin = country !== "US" && nonUsPack === "twin";
   const preview = signPreview(chosen, multiple);
-  const ready = chosen.length > 0 && canSign && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
+  const ready = chosen.length > 0 && canSign && !checking && maxCost > 0 && maxCost <= MAX_COST_PCT && (!raised || accepted === asked) && (!needsTwin || chosen.every((r) => twinFor[r.mint]));
 
   async function topUp() {
     if (!budget?.topUp) return;
@@ -76,8 +108,7 @@ function Inner({ live }: { live?: ReactNode }) {
         thresholdPct: threshold, minLossUsd: minLoss, maxCostPct: maxCost, country,
       });
       const signature = await signAndSend(built.transaction);
-      const stored = true;
-      return { signature, stored };
+      return { signature, hash: built.hash ?? null, at: Date.now() };
     });
     if (res) { setDone(res); setStatus(null); window.dispatchEvent(new Event("harvo:signed")); }
   }
@@ -131,9 +162,10 @@ function Inner({ live }: { live?: ReactNode }) {
               {eligible.map((r) => (
                 <li key={r.mint} className="card-line">
                   <label className="flex cursor-pointer items-center gap-3">
-                    <input type="checkbox" className="h-6 w-6" checked={!!picked[r.mint]} onChange={(e) => setPicked((p) => ({ ...p, [r.mint]: e.target.checked }))} />
+                    <input type="checkbox" className="h-6 w-6" checked={!!picked[r.mint]} onChange={(e) => { setPicked((p) => ({ ...p, [r.mint]: e.target.checked })); if (e.target.checked && !checkOf(r.mint)?.works && checks[r.mint] !== "checking") void check(r.mint); }} />
                     <span className="flex-1"><strong>{r.symbol}</strong> <span className="num text-muted">{units(r.units)} held, down {usd(r.lossUsd)} ({pctText(r.lossPct)})</span></span>
                   </label>
+                  {picked[r.mint] ? <CoinCheckLine c={checks[r.mint]} waits={waits} /> : null}
                   {picked[r.mint] && needsTwin ? (
                     <div className="mt-3 pl-9">
                       <label className="text-sm font-semibold" htmlFor={`tw-${r.mint}`}>Buy back a similar coin instead (same CoinGecko category)</label>
@@ -154,7 +186,7 @@ function Inner({ live }: { live?: ReactNode }) {
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div><label htmlFor="th" className="font-semibold">Act when a coin is down at least (%)</label><input id="th" type="number" min={1} max={90} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></div>
               <div><label htmlFor="ml" className="font-semibold">Minimum loss to book ($)</label><input id="ml" type="number" min={0.5} step={0.5} value={minLoss} onChange={(e) => setMinLoss(Number(e.target.value))} /></div>
-              <div><label htmlFor="mc" className="font-semibold">Highest cost of the round trip (%)</label><input id="mc" type="number" min={0.1} max={1} step={0.1} value={maxCost} onChange={(e) => setMaxCost(Number(e.target.value))} /></div>
+              <div><label htmlFor="mc" className="font-semibold">Highest cost of the round trip (%)</label><input id="mc" type="number" min={0.1} max={topCost} step={0.1} value={maxCost} onChange={(e) => setTypedCost(Number(e.target.value))} /><p className="mt-1 text-sm text-muted">{waits ? `The 31-day mode trades twice, once now and once after 31 days, so each trade stays within ${STANDARD_COST_PCT}%.` : `1% suits big coins. Newer coins cost more to swap, so this follows the coins you choose, up to ${MAX_COST_PCT}%.`}</p></div>
               <div><label htmlFor="bm" className="font-semibold">Harvest budget, times your position</label><select id="bm" value={multiple} onChange={(e) => setMultiple(Number(e.target.value))}><option value={1}>1×</option><option value={2}>2×</option><option value={3}>3×</option></select></div>
               <div className="sm:col-span-2">
                 <label htmlFor="ct" className="font-semibold">Tax country</label>
@@ -199,6 +231,12 @@ function Inner({ live }: { live?: ReactNode }) {
                 <p className="mt-3 rounded-2xl bg-panel p-3 text-sm" data-testid="phantom-line"><strong>Your wallet may warn you.</strong> {phantomLine(preview)}</p>
               </>
             )}
+            {chosen.length && raised ? (
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-panel p-3" data-testid="accept-cost">
+                <input type="checkbox" className="mt-1 h-6 w-6 shrink-0" checked={accepted === asked} onChange={(e) => setAccepted(e.target.checked ? asked : null)} />
+                <span>I accept that selling and buying back can cost up to <strong>{maxCost}%</strong> of what is sold. For {multiple > 1 ? `the whole ${multiple}× budget` : "these coins"} that is at most about <strong>{usd(mostUsd)}</strong> at today&apos;s prices, and I would end up with that much less of the coins.</span>
+              </label>
+            ) : null}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button className="btn" disabled={!ready || !!status} onClick={grant}>Sign the permission</button>
               {status ? <span role="status" className="text-muted">{status}</span> : null}
@@ -208,7 +246,7 @@ function Inner({ live }: { live?: ReactNode }) {
               <div className="mt-4 rounded-2xl bg-white p-4" role="status">
                 <p className="font-bold">Permission signed.</p>
                 <p className="text-sm"><a href={`https://solscan.io/tx/${done.signature}`} target="_blank" rel="noreferrer">See it on Solscan ↗</a></p>
-                <p className="text-sm text-muted">The agent reads your settings from this transaction and picks the permission up at its next run, within 30 minutes.</p>
+                {done.hash && publicKey ? <FirstRun owner={publicKey.toBase58()} hash={done.hash} signedAt={done.at} /> : null}
               </div>
             ) : null}
           </section>
@@ -217,6 +255,16 @@ function Inner({ live }: { live?: ReactNode }) {
       ) : null}
     </div>
   );
+}
+
+/** Under a chosen coin: whether the agent can harvest it now and what that costs in dollars. */
+function CoinCheckLine({ c, waits }: { c: CoinCheck | "checking" | { error: string } | undefined; waits: boolean }) {
+  if (!c) return null;
+  if (c === "checking") return <p className="mt-3 text-sm text-muted" role="status">Checking that this coin can be sold and bought back, and what it costs. About 10 seconds.</p>;
+  if ("error" in c) return <p className="mt-3 text-sm text-[var(--red)]" role="alert">{c.error}</p>;
+  if (!c.works) return <div className="mt-3 text-sm" data-testid="coin-cannot"><p><strong>The agent cannot harvest this coin right now.</strong> {c.sentence}</p>{c.cost ? <p className="mt-1 text-muted">It would cost about {usd(c.cost.usd)} to book a loss of {usd(c.cost.lossUsd)}.</p> : null}</div>;
+  if (waits && (c.cost?.limitPct ?? 0) > STANDARD_COST_PCT) return <p className="mt-3 text-sm" data-testid="coin-cannot"><strong>The agent cannot harvest this coin in the 31-day mode.</strong> Its pools charge more than {STANDARD_COST_PCT}%, and that mode trades twice.</p>;
+  return c.cost ? <CostLine cost={c.cost} className="mt-3 text-sm" /> : null;
 }
 
 export function SetupView({ live }: { live?: ReactNode }) {

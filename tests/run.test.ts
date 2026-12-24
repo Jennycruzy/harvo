@@ -435,3 +435,41 @@ describe("stats", () => {
     expect(stats(root)).toMatchObject({ harvests: 1, testHarvests: 1, runs: 3, receipts: 3 });
   });
 });
+
+describe("a run started by a new permission", () => {
+  const scan = async () => ({ found: [OWNER], checked: 1 });
+  it("says so, and leaves the sample wallets to the timer", async () => {
+    const watch = vi.fn();
+    const f = await runSlot(opts({ scan, watch, now: new Date("2026-12-14T10:10:00Z") }));
+    expect(f.trigger).toBe("signed");
+    expect(watch).not.toHaveBeenCalled();
+    expect(f.owners[0]!.owner).toBe(OWNER);
+    expect(verifyChain(root)).toEqual([]);
+  });
+  it("a timer run that finds one is still a timer run", async () => {
+    const f = await runSlot(opts({ scan, now: new Date("2026-12-14T10:00:03Z") }));
+    expect(f.trigger).toBeUndefined();
+  });
+  it("two runs in the same minute keep both files and an intact chain", async () => {
+    await runSlot(opts({ now: new Date("2026-12-14T10:10:05Z") }));
+    await runSlot(opts({ now: new Date("2026-12-14T10:10:45Z") }));
+    expect(readIndex(root).runs.map((r) => r.file)).toEqual(["runs/2026-12-14/1010.json", "runs/2026-12-14/1010-2.json"]);
+    expect(verifyChain(root)).toEqual([]);
+  });
+});
+
+describe("a coin whose authorities CoinGecko does not know", () => {
+  const TOKENS = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  const chain = (mintAuthority: string | null) => ({ getParsedAccountInfo: async () => ({ value: { owner: { toBase58: () => TOKENS }, data: { parsed: { info: { mintAuthority, freezeAuthority: null } } } } }) }) as never;
+  const unknown = (async (...a: [string]) => {
+    const r = await (fakeFetch(0.5, 1) as unknown as (...x: [string]) => Promise<Response>)(...a);
+    return new Response((await r.text()).replace(/"(mint_authority|freeze_authority)":"no"/g, '"$1":null'));
+  }) as never;
+  const prepare = async () => ({ ok: true as const, build: {} as never, sim: {} as never, checks: [], partial: { checks: [] } });
+  it("is judged by its mint", async () => {
+    const good = await runSlot(opts({ prepare, connection: chain(null), now: new Date("2026-12-14T10:00:00Z") }, unknown));
+    expect(good.owners[0]!.coins[0]!).toMatchObject({ code: "WOULD_HARVEST", numbers: { authoritySource: "Solana mint account" } });
+    const bad = await runSlot(opts({ prepare, connection: chain("Issuer"), now: new Date("2026-12-14T10:30:00Z") }, unknown));
+    expect(bad.owners[0]!.coins[0]!.code).toBe("SAFETY_CHECK");
+  });
+});

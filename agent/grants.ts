@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { ata } from "./build.js";
 import { AGENT_ADDRESS, MEMO_PROGRAM, TOKEN_PROGRAM, USDC_MINT } from "./constants.js";
 import { settingsHash } from "./hash.js";
+import { mayBeGrant, readNewTx, signaturesSince } from "./newtx.js";
 import type { CoinSetting, Pack, Settings } from "./types.js";
 
 export const MAX_MEMO_BYTES = 500;
@@ -112,11 +113,14 @@ export interface ScanResult {
 export async function scanGrants(c: Connection, root: string, agent = AGENT_ADDRESS): Promise<ScanResult> {
   const sp = statePath(root);
   const state: ScanState = existsSync(sp) ? (JSON.parse(readFileSync(sp, "utf8")) as ScanState) : { lastSignature: null };
-  const sigs = await c.getSignaturesForAddress(new PublicKey(agent), { until: state.lastSignature ?? undefined, limit: 100 }, "confirmed");
+  const sigs = await signaturesSince(c, agent, state.lastSignature);
+  let done = state.lastSignature;
   const result: ScanResult = { found: [], checked: sigs.length };
-  for (const s of [...sigs].reverse()) {
-    if (s.err) continue;
-    const tx = await c.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+  for (const s of sigs) {
+    const tx = mayBeGrant(s) ? await readNewTx(c, s) : null;
+    // Not readable yet: stop here, so the next scan starts with this one instead of losing it.
+    if (tx === "later") break;
+    done = s.signature;
     const g = tx ? readGrantTx(tx) : null;
     if (!g || !g.memo.startsWith("harvo grant ")) continue;
     const parsed = settingsFromGrant(g.owner, g.memo, g.approvals, agent);
@@ -126,9 +130,9 @@ export async function scanGrants(c: Connection, root: string, agent = AGENT_ADDR
     writeFileSync(join(dir, `${g.owner}.json`), JSON.stringify({ settings: parsed.settings, hash: parsed.hash, grantSig: s.signature }, null, 2) + "\n");
     result.found.push(g.owner);
   }
-  if (sigs[0]) {
+  if (done && done !== state.lastSignature) {
     mkdirSync(join(root, "state"), { recursive: true });
-    writeFileSync(sp, JSON.stringify({ lastSignature: sigs[0].signature } satisfies ScanState) + "\n");
+    writeFileSync(sp, JSON.stringify({ lastSignature: done } satisfies ScanState) + "\n");
   }
   return result;
 }

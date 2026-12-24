@@ -3,6 +3,7 @@ import { PublicKey } from "@solana/web3.js";
 import { parseWallet } from "./portfolio";
 import type { GrantRequest } from "./grant";
 import { NONE_BELOW_COST, NO_PERMISSION, agentDelegations, pickGrantCoins } from "@agent/actions";
+import { STANDARD_COST_PCT } from "@agent/limits";
 import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "@agent/constants";
 import { portfolio } from "./portfolio";
 import { cgClient, rpc } from "./clients";
@@ -13,6 +14,9 @@ export async function grantFromQuery(q: URLSearchParams, owner: string): Promise
   const mints = (q.get("coins") ?? "").split(",").filter(Boolean);
   const cg = cgClient();
   const coins: GrantRequest["coins"] = [];
+  // A link cannot show the dollar cost before signing, so a higher limit can only be approved on the setup page.
+  const maxCostPct = Number(q.get("maxCost") ?? String(STANDARD_COST_PCT));
+  if (maxCostPct > STANDARD_COST_PCT) throw new Error(`Cost limit in a link can be at most ${STANDARD_COST_PCT}%. Approve a higher one on the Harvo setup page.`);
   const multiple = Number(q.get("multiple") ?? "1");
   if (!mints.length) {
     // No coins named: take the account's own eligible coins below cost, the same way the app lists them.
@@ -31,7 +35,7 @@ export async function grantFromQuery(q: URLSearchParams, owner: string): Promise
     coins,
     thresholdPct: Number(q.get("threshold") ?? "10"),
     minLossUsd: Number(q.get("minLoss") ?? "1"),
-    maxCostPct: Number(q.get("maxCost") ?? "1"),
+    maxCostPct,
     country: "US",
   };
 }

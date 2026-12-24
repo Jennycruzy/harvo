@@ -28,11 +28,11 @@ export function plainCheck(name: string, pass: boolean, detail: string, decimals
     case "simulation":
       return { title, sentence: pass ? "The whole transaction ran on mainnet in simulation with no error." : `The transaction failed in simulation: ${detail}` };
     case "return":
-      if ((m = detail.match(/^owner balance (\d+) -> (\d+), needs at least (\d+)$/))) {
+      if ((m = detail.match(/^owner balance (\d+) -> (\d+), needs at least (\d+)(?: \(([\d.]+)%\))?$/))) {
         const [a, b, c] = [m[1]!, m[2]!, m[3]!].map((x) => coins(x, decimals));
-        return { title, sentence: `You hold ${a} ${symbol} before and ${b} after. At least ${c} had to come back, which is 99% of what was sold.${pass ? "" : " Less than that came back, so nothing is sent."}` };
+        return { title, sentence: `You hold ${a} ${symbol} before and ${b} after. At least ${c} had to come back, which is ${m[4] ?? 99}% of what was sold.${pass ? "" : " Less than that came back, so nothing is sent."}` };
       }
-      if ((m = detail.match(/^received \$([\d.]+), needs at least \$([\d.]+)$/))) return { title, sentence: `The coin you end up with is worth $${dollarFigure(Number(m[1]))} and at least $${dollarFigure(Number(m[2]))} had to come back (99% of what was sold).${pass ? "" : " Less than that came back, so nothing is sent."}` };
+      if ((m = detail.match(/^received \$([\d.]+), needs at least \$([\d.]+)(?: \(([\d.]+)%\))?$/))) return { title, sentence: `The coin you end up with is worth $${dollarFigure(Number(m[1]))} and at least $${dollarFigure(Number(m[2]))} had to come back (${m[3] ?? 99}% of what was sold).${pass ? "" : " Less than that came back, so nothing is sent."}` };
       return { title, sentence: pass ? "At least 99% of the value came back." : `Less than 99% of the value came back, so nothing is sent. ${detail}` };
     case "owner_sol":
       if ((m = detail.match(/^owner SOL (\d+) -> (\d+) lamports$/))) {

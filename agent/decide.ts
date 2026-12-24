@@ -1,5 +1,6 @@
 import { BUDGET_WHY, TOPUP_LINE } from "./topup.js";
 import { LIMITS } from "./constants.js";
+import { limitsFor, MAX_COST_PCT, MIN_LOSS_TO_COST, STANDARD_COST_PCT, worstCostPct } from "./limits.js";
 import type { CoinSetting, OutcomeCode, Settings, TokenInfo } from "./types.js";
 
 /** Plain-words sentence for every outcome code, shown on the runs page. */
@@ -8,6 +9,7 @@ export const SENTENCES: Record<string, string> = {
   NOTHING_TO_DO: "The coin is not down enough against your cost, so nothing was done.",
   BELOW_MIN_LOSS: "The loss is smaller than the minimum you set, so nothing was done.",
   COST_ABOVE_LIMIT: "The round trip would cost more than the limit you set, so nothing was sent.",
+  COST_VS_LOSS: `The loss is less than ${MIN_LOSS_TO_COST} times what the round trip could cost, so it is not worth it and nothing was sent.`,
   PRICE_GAP: "The swap price and the CoinGecko price differ by more than 1%, so nothing was sent.",
   SIZE_CAP: "The trade would be too large for the pool, so nothing was sent.",
   SAFETY_CHECK: "CoinGecko's token check did not pass, so the agent left the coin alone.",
@@ -18,7 +20,8 @@ export const SENTENCES: Record<string, string> = {
   ALREADY_TODAY: "This coin was already harvested today (UTC). One harvest per coin per day.",
   TOKEN2022_UNSUPPORTED: "This coin uses a token type the agent does not handle.",
   FAILED_RPC: "The Solana network did not answer in time. Nothing was sent.",
-  NO_ROUTE: "The swap service has no route for this coin right now, so nothing was sent.",
+  NO_ROUTE: "The swap service has no route for this coin that fits in one transaction right now, so nothing was sent.",
+  NOT_TRADABLE: "Jupiter, the swap service the agent uses, does not trade this coin, so it cannot be sold and bought back.",
   DROPPED: "The transaction was sent but did not land.",
   MISSED: "The runner did not check in at this time.",
   PENDING: "The transaction was sent and is waiting to be confirmed.",
@@ -39,7 +42,11 @@ export const isTestHarvest = (c: { code: string; numbers: Record<string, unknown
 export const displaySentence = (c: { code: string; sentence: string; numbers: Record<string, unknown> }): string =>
   isTestHarvest(c) ? TEST_HARVEST_SENTENCE : c.code === "BUDGET_SPENT" ? SENTENCES.BUDGET_SPENT! : c.sentence;
 
-export const sentenceFor = (code: OutcomeCode): string => {
+/** The sentence for a code. With the owner's cost limit, the sentence names the limit that applied. */
+export const sentenceFor = (code: OutcomeCode, maxCostPct: number = STANDARD_COST_PCT): string => {
+  const limits = limitsFor(maxCostPct);
+  if (code === "PRICE_GAP" && limits.raised) return `The swap price and the CoinGecko price differ by more than ${limits.priceGapPct}%, so nothing was sent.`;
+  if (code === "COST_ABOVE_LIMIT" && limits.costPct === MAX_COST_PCT) return `The round trip could cost more than ${MAX_COST_PCT}%, the highest limit Harvo allows, so nothing was sent.`;
   if (code.startsWith("SIM_FAILED:")) {
     return `The simulation failed the "${code.slice("SIM_FAILED:".length)}" check, so nothing was sent.`;
   }
@@ -94,6 +101,15 @@ const skip = (code: OutcomeCode, numbers: Numbers = {}): Screen => ({
   sentence: sentenceFor(code),
   numbers,
 });
+
+/** Fills in what CoinGecko does not know about the mint and freeze authority with what the mint itself says on chain. */
+export function fillAuthorities(info: TokenInfo, chain: Pick<TokenInfo, "mintAuthority" | "freezeAuthority">): TokenInfo {
+  return {
+    ...info,
+    mintAuthority: info.mintAuthority === "unknown" ? chain.mintAuthority : info.mintAuthority,
+    freezeAuthority: info.freezeAuthority === "unknown" ? chain.freezeAuthority : info.freezeAuthority,
+  };
+}
 
 /** Which of the three parts of the mint authority rule a token misses, in plain words. Empty when it meets all three. */
 export function mintAuthorityGaps(info: TokenInfo, reserveUsd: number | null): string[] {
@@ -209,6 +225,10 @@ export interface QuoteView {
   cgPriceUsd: number;
   /** Optional second price source (pool price over WebSocket), USD per unit. */
   streamPriceUsd?: number | null;
+  /** Share of the quote the swaps guarantee after slippage, 0 to 1. */
+  assured?: number;
+  /** Loss this harvest would book, USD. */
+  lossUsd?: number;
 }
 
 export type QuoteJudgement = { ok: true; costPct: number; gapPct: number } | { ok: false; code: OutcomeCode; costPct: number; gapPct: number };
@@ -217,12 +237,18 @@ export type QuoteJudgement = { ok: true; costPct: number; gapPct: number } | { o
 export function judgeQuote(view: QuoteView, settings: Settings): QuoteJudgement {
   const gapPct = (Math.abs(view.impliedPriceUsd - view.cgPriceUsd) / view.cgPriceUsd) * 100;
   const costPct = ((view.soldValueUsd - view.returnedValueUsd) / view.soldValueUsd) * 100;
-  if (gapPct > LIMITS.maxPriceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct };
+  const limits = limitsFor(settings.maxCostPct);
+  if (gapPct > limits.priceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct };
   if (view.streamPriceUsd != null) {
     const streamGap = (Math.abs(view.streamPriceUsd - view.cgPriceUsd) / view.cgPriceUsd) * 100;
-    if (streamGap > LIMITS.maxPriceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct: streamGap };
+    if (streamGap > limits.priceGapPct) return { ok: false, code: "PRICE_GAP", costPct, gapPct: streamGap };
   }
-  if (costPct > settings.maxCostPct) return { ok: false, code: "COST_ABOVE_LIMIT", costPct, gapPct };
+  if (costPct > limits.costPct) return { ok: false, code: "COST_ABOVE_LIMIT", costPct, gapPct };
+  if (limits.raised) {
+    const worst = worstCostPct(costPct, view.assured ?? 1);
+    if (worst > limits.costPct) return { ok: false, code: "COST_ABOVE_LIMIT", costPct, gapPct };
+    if (costPct > STANDARD_COST_PCT && view.lossUsd !== undefined && ((view.soldValueUsd * worst) / 100) * MIN_LOSS_TO_COST > view.lossUsd) return { ok: false, code: "COST_VS_LOSS", costPct, gapPct };
+  }
   return { ok: true, costPct, gapPct };
 }
 

@@ -3,7 +3,7 @@ import { ata } from "./build.js";
 import { parseTokenInfo, topPool, type CgClient } from "./cg.js";
 import { LIMITS } from "./constants.js";
 import type { CostReset, ResetLookup } from "./costreset.js";
-import { safetyFailure, safetyNote, sellableValueUsd } from "./decide.js";
+import { fillAuthorities, safetyFailure, safetyNote, sellableValueUsd } from "./decide.js";
 import { readMintExtensions, readTokenAccount } from "./onchain.js";
 import type { CgRef } from "./types.js";
 
@@ -97,7 +97,7 @@ export async function portfolio(c: Connection, cg: CgClient, walletAddr: string,
       const [info, pools, ext] = await Promise.all([cg.tokenInfo(x.b.address), cg.tokenPools(x.b.address), readMintExtensions(c, x.b.address)]);
       reserve = topPool(pools.json)?.reserveUsd ?? null;
       program = ext.program;
-      const parsedInfo = parseTokenInfo(info.json);
+      const parsedInfo = fillAuthorities(parseTokenInfo(info.json), ext);
       const fail = safetyFailure(parsedInfo, reserve, sellableValueUsd(Number(x.b.value_usd), reserve));
       note = safetyNote(parsedInfo, reserve);
       if (ext.unsupported.length) reason = "This token type is not supported.";

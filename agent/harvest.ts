@@ -1,9 +1,10 @@
 import { PublicKey, type Connection } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { ata, buildHarvest, buildRebuy, tokenProgramFor, type HarvestBuild, type RebuyBuild } from "./build.js";
+import { ata, buildHarvest, buildRebuy, minimumReturn, tokenProgramFor, type HarvestBuild, type RebuyBuild } from "./build.js";
 import { allPass, firstFailure, runChecks, type CheckResult } from "./checks.js";
 import { AGENT_ADDRESS, WSOL_MINT } from "./constants.js";
 import { judgeQuote, slippageBps } from "./decide.js";
+import { costLimitFor, limitsFor, worstCostPct } from "./limits.js";
 import { readMintExtensions } from "./onchain.js";
 import { simulate, type SimOutcome } from "./sim.js";
 import type { CoinRecord } from "./record.js";
@@ -19,6 +20,8 @@ export interface HarvestRequest {
   twinPriceUsd: number | null;
   solUsd: number;
   poolReserveUsd: number;
+  /** Loss this harvest would book, USD. Compared with the cost when the owner approved a higher limit. */
+  lossUsd?: number;
   /** Put the owner permission inside the transaction (dry runs only). */
   withApprove: boolean;
   memo: string;
@@ -39,6 +42,7 @@ const logsTail = (s: SimOutcome) => s.logs.slice(-6);
  */
 export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt> {
   const { connection: c, coin } = r;
+  const settings = { ...r.settings, maxCostPct: costLimitFor(r.settings.maxCostPct, coin.pack) };
   const mint = new PublicKey(coin.mint);
 
   const ext = await readMintExtensions(c, coin.mint);
@@ -68,7 +72,8 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     });
   } catch (e) {
     // The swap service cannot route this coin (for example a pool it does not index). That is a skip, not a crash.
-    if (/MARKET_NOT_FOUND|COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|TOKEN_NOT_TRADABLE/.test(String(e))) return { ok: false, code: "NO_ROUTE", partial: {} };
+    if (/TOKEN_NOT_TRADABLE/.test(String(e))) return { ok: false, code: "NOT_TRADABLE", partial: {} };
+    if (/MARKET_NOT_FOUND|COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|^Error: transaction is \d+ bytes, over/.test(String(e))) return { ok: false, code: "NO_ROUTE", partial: {} };
     throw e;
   }
 
@@ -87,8 +92,9 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     returnedValueUsd = (Number(build.quote2!.outAmount) / 10 ** coin.decimals) * r.priceUsd;
   }
 
+  const assured = minimumReturn(build.quote1, build.quote2);
   const stream = r.streamPrice ? await r.streamPrice(coin.mint).catch(() => null) : null;
-  const verdict = judgeQuote({ soldValueUsd, returnedValueUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd, streamPriceUsd: stream?.priceUsd ?? null }, r.settings);
+  const verdict = judgeQuote({ soldValueUsd, returnedValueUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd, streamPriceUsd: stream?.priceUsd ?? null, assured, lossUsd: r.lossUsd }, settings);
   const quote: CoinRecord["quote"] = {
     leg1: { in: build.quote1.inAmount, out: build.quote1.outAmount, venues: build.quote1.routePlan.map((x) => x.swapInfo.label) },
     leg2: build.quote2 ? { in: build.quote2.inAmount, out: build.quote2.outAmount, venues: build.quote2.routePlan.map((x) => x.swapInfo.label) } : undefined,
@@ -96,6 +102,8 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     cgPriceUsd: r.priceUsd,
     gapPct: round(verdict.gapPct),
     costPct: round(verdict.costPct),
+    costUsd: round((soldValueUsd * verdict.costPct) / 100),
+    worstCostPct: round(worstCostPct(verdict.costPct, assured)),
     sameVenue: build.sameVenue,
     streamPriceUsd: stream?.priceUsd ?? null,
   };
@@ -125,6 +133,7 @@ export async function prepareHarvest(r: HarvestRequest): Promise<HarvestAttempt>
     pack: coin.pack,
     soldValueUsd,
     receivedValueUsd,
+    minReturnPct: limitsFor(settings.maxCostPct).minReturnPct,
     withApprove: r.withApprove,
     destAtaCreated: coin.pack !== "same" && !sim.pre.get(destKey),
   });
@@ -159,6 +168,7 @@ export type RebuyAttempt =
 /** Buy the coin back after the waiting period. Same rules as a harvest: quote, compare with CoinGecko, simulate, check. */
 export async function prepareRebuy(r: RebuyRequest): Promise<RebuyAttempt> {
   const { connection: c, coin } = r;
+  const settings = { ...r.settings, maxCostPct: costLimitFor(r.settings.maxCostPct, coin.pack) };
   const mint = new PublicKey(coin.mint);
   const ext = await readMintExtensions(c, coin.mint);
   if (ext.unsupported.length) return { ok: false, code: "TOKEN2022_UNSUPPORTED", partial: {} };
@@ -170,7 +180,7 @@ export async function prepareRebuy(r: RebuyRequest): Promise<RebuyAttempt> {
   });
   const outUnits = Number(build.quote.outAmount) / 10 ** coin.decimals;
   const impliedPriceUsd = spendUsd / outUnits;
-  const verdict = judgeQuote({ soldValueUsd: spendUsd, returnedValueUsd: outUnits * r.priceUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd }, r.settings);
+  const verdict = judgeQuote({ soldValueUsd: spendUsd, returnedValueUsd: outUnits * r.priceUsd, impliedPriceUsd, cgPriceUsd: r.priceUsd, assured: minimumReturn(build.quote, null) }, settings);
   const quote: CoinRecord["quote"] = {
     leg1: { in: build.quote.inAmount, out: build.quote.outAmount, venues: build.quote.routePlan.map((x) => x.swapInfo.label) },
     impliedPriceUsd: round(impliedPriceUsd), cgPriceUsd: r.priceUsd, gapPct: round(verdict.gapPct), costPct: round(verdict.costPct), sameVenue: false, streamPriceUsd: null,
@@ -186,7 +196,7 @@ export async function prepareRebuy(r: RebuyRequest): Promise<RebuyAttempt> {
     simErr: sim.err, pre: sim.pre, post: sim.post, ixs: sim.ixs, signers: sim.signers, owner: r.owner, agent: AGENT_ADDRESS,
     ownerSrcAta: a.ownerUsdcAta.toBase58(), ownerDestAta: coinKey, agentCoinAta: a.agentUsdcAta.toBase58(), agentWsolAta: wsolAta,
     amountRaw: r.usdcRaw, pack: "twin", soldValueUsd: spendUsd, receivedValueUsd: (Number(delta) / 10 ** coin.decimals) * r.priceUsd,
-    withApprove: r.withApprove, destAtaCreated: !sim.pre.get(coinKey),
+    minReturnPct: limitsFor(settings.maxCostPct).minReturnPct, withApprove: r.withApprove, destAtaCreated: !sim.pre.get(coinKey),
   });
   const partial: Partial<CoinRecord> = {
     quote, checks,

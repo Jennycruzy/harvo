@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { soldMoney, valueSold } from "@agent/sold";
 import { watchedLine } from "@agent/watch";
 import { pctText } from "@agent/pct";
@@ -13,6 +14,7 @@ import { fieldText } from "@agent/fieldtext";
 import { hasReason } from "@agent/reason";
 import { ReasonBlock } from "./ReasonBlock";
 import { ReasonView } from "./ReasonNow";
+import { cardPath, harvestCards } from "@agent/card";
 import { runKind, TIMER_NOTE } from "@agent/runkind";
 import { TopUpHint } from "./TopUp";
 import { PlainCheckText } from "./PlainCheckText";
@@ -38,7 +40,7 @@ function Pair({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-export function CoinStory({ run, c, decimals, state = null, watched = [] }: { run: number; c: CoinRecord; decimals: number | null; state?: HarvestState | null; watched?: string[] }) {
+export function CoinStory({ run, c, decimals, state = null, watched = [], card }: { card?: string; run: number; c: CoinRecord; decimals: number | null; state?: HarvestState | null; watched?: string[] }) {
   const n = c.numbers;
   const isTest = isTestHarvest(c);
   const sold = n.amountRaw != null && decimals !== null ? rawUnits(String(n.amountRaw), decimals) : n.units != null ? Number(n.units) : null;
@@ -54,6 +56,7 @@ export function CoinStory({ run, c, decimals, state = null, watched = [] }: { ru
         <Chip code={c.code} state={state} />
       </div>
       <p>{sentence}</p>
+      {card ? <p><Link className="btn btn-quiet" href={cardPath(card)}>Share this harvest</Link></p> : null}
       {c.code === "BUDGET_SPENT" ? <TopUpHint watched={watched} noLine /> : null}
       {c.tx ? (
         <ReasonView run={run} coin={c} folded={state === "did_not_land"} />
@@ -162,6 +165,7 @@ export function CoinStory({ run, c, decimals, state = null, watched = [] }: { ru
 }
 
 export function RunStory({ run, decimals = {}, recorded = false, states = {}, receipt }: { run: RunFile; decimals?: Record<string, number>; recorded?: boolean; states?: Record<string, HarvestState>; receipt?: Receipt }) {
+  const cards = harvestCards(run, states);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -172,7 +176,7 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
       {run.owners.map((o) => (
         <section key={o.owner} className="wallet-group space-y-6" aria-label={walletLabel(o.owner).label}>
           <WalletHead owner={o.owner} className="" />
-          {o.coins.map((c) => <CoinStory key={o.owner + c.mint} run={run.n} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} />)}
+          {o.coins.map((c) => <CoinStory key={o.owner + c.mint} run={run.n} c={c} decimals={decimals[c.mint] ?? null} state={c.tx ? states[c.tx.signature] ?? null : null} watched={o.coins.map((x) => x.mint)} card={cards.find((k) => k.tx === c.tx?.signature)?.id} />)}
         </section>
       ))}
       {run.watched ? (
@@ -201,7 +205,7 @@ export function RunStory({ run, decimals = {}, recorded = false, states = {}, re
             </p>
           );
         })()}
-        <p className="mt-2 text-sm text-muted">{run.version === "manual" ? `${runKind(run.n).label}. ${TIMER_NOTE}` : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
+        <p className="mt-2 text-sm text-muted">{run.version === "manual" ? `${runKind(run.n, run.trigger).label}. ${TIMER_NOTE}` : `Agent version ${run.version}. Run took ${(run.durationMs / 1000).toFixed(1)} s.`}</p>
       </section>
     </div>
   );

@@ -59,16 +59,16 @@ export const testNote = (tests: number): string | null => (tests > 0 ? `plus ${t
 
 /**
  * Every counter of the landing and runs pages, worked out from one index and the run files read with it.
- * Only runs that are in both count, so "receipts" can never be more than "runs".
+ * A run counts when its file was read, or when the index carries its receipt, so "receipts" can never be more than "runs".
  */
 export function counters(
-  index: Array<Pick<IndexEntry, "n" | "harvested" | "lossUsd"> & { tests?: number }>,
+  index: Array<Pick<IndexEntry, "n" | "harvested" | "lossUsd"> & { tests?: number; memoSig?: string | null }>,
   runs: RunFile[],
   receipts: Map<number, Receipt>,
 ): { runs: number; anchored: number; harvests: number; tests: number } {
   const have = new Set(runs.map((r) => r.n));
-  const entries = index.filter((e) => have.has(e.n));
+  const entries = index.filter((e) => have.has(e.n) || e.memoSig);
   const h = harvestCounts(entries);
-  const anchored = entries.filter((e) => (receipts.get(e.n)?.kind ?? "none") !== "none").length;
+  const anchored = entries.filter((e) => (have.has(e.n) ? (receipts.get(e.n)?.kind ?? "none") !== "none" : true)).length;
   return { runs: entries.length, anchored, harvests: h.real, tests: h.tests };
 }

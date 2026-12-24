@@ -17,7 +17,7 @@ import {
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import { LIMITS, MEMO_PROGRAM, USDC_MINT, WSOL_MINT } from "./constants.js";
-import { getQuote, getSwapIxs, routeLabels, toInstruction, type JupIx, type JupQuote, type JupSwapIxs } from "./jupiter.js";
+import { getQuote, getSwapIxs, routeLabels, toInstruction, type JupIx, type JupQuote, type JupSwapIxs, type QuoteParams } from "./jupiter.js";
 import type { Pack } from "./types.js";
 
 export interface HarvestParams {
@@ -75,24 +75,52 @@ export const tokenProgramFor = async (c: Connection, mint: PublicKey): Promise<P
 export const ata = (mint: PublicKey, owner: PublicKey, program: PublicKey): PublicKey =>
   getAssociatedTokenAddressSync(mint, owner, true, program);
 
+/** Room for two routed swaps in one transaction. Some routes for newer coins use a little over 400,000. */
+const HARVEST_CU_LIMIT = 700_000;
+
 const SIZE_ATTEMPTS: Array<{ maxAccounts?: number; onlyDirectRoutes?: boolean }> = [
   {},
+  { maxAccounts: 50 },
+  { maxAccounts: 44 },
   { maxAccounts: 36 },
   { maxAccounts: 28, onlyDirectRoutes: true },
 ];
 
 export async function buildHarvest(p: HarvestParams): Promise<HarvestBuild> {
   let lastErr: unknown;
+  let tooBig: Error | null = null;
   for (const attempt of SIZE_ATTEMPTS) {
     try {
       const built = await buildOnce(p, attempt);
       if (built.bytes <= LIMITS.maxTxBytes) return built;
-      lastErr = new Error(`transaction is ${built.bytes} bytes, over the ${LIMITS.maxTxBytes} limit`);
+      lastErr = tooBig = new Error(`transaction is ${built.bytes} bytes, over the ${LIMITS.maxTxBytes} limit`);
     } catch (e) {
       lastErr = e;
     }
   }
-  throw lastErr;
+  // A route was found but never fitted: say that, not whatever the last and smallest attempt ran into.
+  throw tooBig ?? lastErr;
+}
+
+/** Jupiter saying there is no route, as opposed to not answering. */
+export const NO_ROUTE_ERROR = /MARKET_NOT_FOUND|COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND/;
+
+/** How much worse, as a share, the buy back may be on another venue before the best route is used instead. */
+export const OTHER_VENUE_ALLOWANCE = 0.0025;
+
+/**
+ * The buy back quote. A venue the sell did not use is preferred, but only at about the same price:
+ * for many newer coins the other pools are nearly empty and would give back far less.
+ */
+export async function buyBackQuote(q: QuoteParams, soldOn: string[], quote: typeof getQuote = getQuote): Promise<{ quote: JupQuote; sameVenue: boolean; excluded: string[] }> {
+  const [other, best] = await Promise.all([quote({ ...q, excludeDexes: soldOn }).catch(() => null), quote(q).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))]);
+  if (best instanceof Error) {
+    // Only when there is truly no open route may the other venue stand alone. After any other error its price cannot be compared, so try again.
+    if (!other || !NO_ROUTE_ERROR.test(String(best))) throw best;
+    return { quote: other, sameVenue: false, excluded: soldOn };
+  }
+  if (other && Number(other.outAmount) >= Number(best.outAmount) * (1 - OTHER_VENUE_ALLOWANCE)) return { quote: other, sameVenue: false, excluded: soldOn };
+  return { quote: best, sameVenue: routeLabels(best).some((l) => soldOn.includes(l)), excluded: [] };
 }
 
 async function buildOnce(
@@ -153,18 +181,12 @@ async function buildOnce(
     leg1 = await getSwapIxs({ quote: quote1, user: agent.toBase58(), useTokenLedger: false });
     excludedDexes = routeLabels(quote1);
     const q2base = { inputMint: WSOL_MINT, outputMint: destMint.toBase58(), amount: quote1.outAmount, slippageBps: p.slippageBps, ...size };
-    try {
-      quote2 = await getQuote({ ...q2base, excludeDexes: excludedDexes });
-    } catch {
-      quote2 = await getQuote(q2base);
-      sameVenue = true;
-      excludedDexes = [];
-    }
+    ({ quote: quote2, sameVenue, excluded: excludedDexes } = await buyBackQuote(q2base, excludedDexes));
     leg2 = await getSwapIxs({ quote: quote2, user: agent.toBase58(), useTokenLedger: true, destinationTokenAccount: ownerDestAta.toBase58() });
   }
 
   ixs.push(
-    ComputeBudgetProgram.setComputeUnitLimit({ units: p.cuLimit ?? 400_000 }),
+    ComputeBudgetProgram.setComputeUnitLimit({ units: p.cuLimit ?? HARVEST_CU_LIMIT }),
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Math.min(p.priorityMicroLamports ?? 0, LIMITS.maxPriorityMicroLamports) }),
   );
   if (p.withApprove) {
