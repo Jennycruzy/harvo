@@ -78,6 +78,8 @@ export function Footer() {
           <BlinkLinks compact />
           <p><Link href="/#limits">Limits and safety</Link></p>
           <p><Link href="/burns">$HARVO burns</Link></p>
+          <p><Link href="/about">About Harvo</Link></p>
+          <p><a href="https://x.com/use_harvo" target="_blank" rel="noreferrer">Harvo on X</a></p>
         </div>
       </div>
     </footer>
